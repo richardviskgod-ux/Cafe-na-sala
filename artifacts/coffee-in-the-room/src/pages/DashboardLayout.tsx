@@ -1,9 +1,10 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef } from "react";
 import { Link, useLocation } from "wouter";
 import {
   Coffee, Users, ShoppingBag, LogOut, Shield, Wrench, Calendar,
   MessageCircle, TrendingUp, Wallet, ChevronLeft, ChevronRight,
-  BarChart3, BookOpen, UserCheck, ClipboardList,
+  BarChart3, BookOpen, UserCheck, ClipboardList, Palette,
+  Sun, Moon, Contrast, Type, X, Minus, Plus,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@workspace/replit-auth-web";
@@ -40,9 +41,77 @@ const navGroups = [
   },
 ];
 
+const STORAGE_KEY = "citr-customize";
+
+interface CustomSettings {
+  brightness: number;
+  lightMode: boolean;
+  highContrast: boolean;
+  largeText: boolean;
+}
+
+const defaults: CustomSettings = {
+  brightness: 100,
+  lightMode: false,
+  highContrast: false,
+  largeText: false,
+};
+
+function loadSettings(): CustomSettings {
+  try {
+    const saved = localStorage.getItem(STORAGE_KEY);
+    if (saved) return { ...defaults, ...JSON.parse(saved) };
+  } catch {}
+  return defaults;
+}
+
+function applySettings(s: CustomSettings) {
+  const root = document.documentElement;
+  const body = document.body;
+
+  body.style.filter = s.brightness !== 100 ? `brightness(${s.brightness / 100})` : "";
+
+  if (s.lightMode) {
+    root.style.setProperty("--color-background", "hsl(230 20% 96%)");
+    root.style.setProperty("--color-foreground", "hsl(270 30% 12%)");
+    root.style.setProperty("--color-card", "rgba(0,0,0,0.04)");
+    root.style.setProperty("--color-card-foreground", "hsl(270 30% 12%)");
+    root.style.setProperty("--color-muted-foreground", "hsl(270 15% 42%)");
+    root.style.setProperty("--color-border", "rgba(0,0,0,0.14)");
+    root.style.setProperty("--color-input", "rgba(0,0,0,0.07)");
+    root.style.setProperty("--color-secondary", "rgba(0,0,0,0.07)");
+    root.style.setProperty("--color-muted", "rgba(0,0,0,0.05)");
+    body.style.backgroundImage = "none";
+    body.style.backgroundColor = "hsl(230 20% 96%)";
+  } else {
+    [
+      "--color-background", "--color-foreground", "--color-card",
+      "--color-card-foreground", "--color-muted-foreground", "--color-border",
+      "--color-input", "--color-secondary", "--color-muted",
+    ].forEach(v => root.style.removeProperty(v));
+    body.style.backgroundImage = "";
+    body.style.backgroundColor = "";
+  }
+
+  if (s.highContrast && !s.lightMode) {
+    root.style.setProperty("--color-muted-foreground", "hsl(280 15% 88%)");
+    root.style.setProperty("--color-border", "rgba(255,255,255,0.30)");
+    root.style.setProperty("--color-foreground", "hsl(0 0% 100%)");
+  } else if (s.highContrast && s.lightMode) {
+    root.style.setProperty("--color-muted-foreground", "hsl(270 20% 18%)");
+    root.style.setProperty("--color-border", "rgba(0,0,0,0.35)");
+    root.style.setProperty("--color-foreground", "hsl(270 30% 5%)");
+  }
+
+  root.style.fontSize = s.largeText ? "18px" : "";
+}
+
 export function DashboardLayout({ children }: { children: React.ReactNode }) {
   const [location] = useLocation();
   const [navCollapsed, setNavCollapsed] = useState(false);
+  const [showCustom, setShowCustom] = useState(false);
+  const [settings, setSettings] = useState<CustomSettings>(loadSettings);
+  const panelRef = useRef<HTMLDivElement>(null);
   const { user, logout } = useAuth();
   const { data: clients } = useListClients();
   const { data: cashflow = [] } = useListCashFlow();
@@ -50,6 +119,21 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
 
   const balance = (cashflow as any[]).reduce((acc: number, e: any) =>
     e.type === "income" ? acc + e.amount : acc - e.amount, 0);
+
+  useEffect(() => {
+    applySettings(settings);
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(settings));
+  }, [settings]);
+
+  useEffect(() => {
+    function handleClick(e: MouseEvent) {
+      if (panelRef.current && !panelRef.current.contains(e.target as Node)) {
+        setShowCustom(false);
+      }
+    }
+    if (showCustom) document.addEventListener("mousedown", handleClick);
+    return () => document.removeEventListener("mousedown", handleClick);
+  }, [showCustom]);
 
   useEffect(() => {
     if (!clients) return;
@@ -69,6 +153,9 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [clients]);
+
+  const update = (patch: Partial<CustomSettings>) => setSettings(s => ({ ...s, ...patch }));
+  const resetSettings = () => setSettings(defaults);
 
   const displayName = [user?.firstName, user?.lastName].filter(Boolean).join(" ") || user?.email || "Usuário";
 
@@ -173,7 +260,148 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
         </nav>
 
         {/* Bottom actions */}
-        <div className="hidden md:flex flex-col gap-1 p-2 border-t border-white/5">
+        <div className="hidden md:flex flex-col gap-1 p-2 border-t border-white/5 relative">
+
+          {/* Customization Panel */}
+          {showCustom && (
+            <div
+              ref={panelRef}
+              className="absolute bottom-full left-0 right-0 mb-2 mx-2 bg-[#1a0a2e] border border-white/10 rounded-2xl shadow-2xl shadow-black/50 overflow-hidden z-50"
+            >
+              <div className="flex items-center justify-between px-4 py-3 border-b border-white/5">
+                <span className="text-sm font-semibold text-white">Personalização</span>
+                <div className="flex items-center gap-2">
+                  <button onClick={resetSettings} className="text-xs text-muted-foreground hover:text-white transition-colors px-2 py-0.5 rounded-lg hover:bg-white/5">
+                    Resetar
+                  </button>
+                  <button onClick={() => setShowCustom(false)} className="text-muted-foreground hover:text-white transition-colors">
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
+              </div>
+
+              <div className="p-4 space-y-5">
+                {/* Brightness */}
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-2 text-sm text-white/80">
+                      <Sun className="w-4 h-4 text-yellow-400" />
+                      <span>Brilho</span>
+                    </div>
+                    <span className="text-xs text-muted-foreground">{settings.brightness}%</span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <button onClick={() => update({ brightness: Math.max(40, settings.brightness - 10) })}
+                      className="w-7 h-7 rounded-lg bg-white/5 hover:bg-white/10 flex items-center justify-center text-white/70 hover:text-white transition-colors">
+                      <Minus className="w-3 h-3" />
+                    </button>
+                    <input
+                      type="range" min={40} max={100} step={5}
+                      value={settings.brightness}
+                      onChange={e => update({ brightness: parseInt(e.target.value) })}
+                      className="flex-1 accent-primary h-1.5 rounded-full cursor-pointer"
+                    />
+                    <button onClick={() => update({ brightness: Math.min(100, settings.brightness + 10) })}
+                      className="w-7 h-7 rounded-lg bg-white/5 hover:bg-white/10 flex items-center justify-center text-white/70 hover:text-white transition-colors">
+                      <Plus className="w-3 h-3" />
+                    </button>
+                  </div>
+                </div>
+
+                {/* Theme toggle */}
+                <div className="space-y-2">
+                  <div className="flex items-center gap-2 text-sm text-white/80 mb-2">
+                    {settings.lightMode ? <Sun className="w-4 h-4 text-amber-400" /> : <Moon className="w-4 h-4 text-blue-400" />}
+                    <span>Tema</span>
+                  </div>
+                  <div className="grid grid-cols-2 gap-2">
+                    <button
+                      onClick={() => update({ lightMode: false })}
+                      className={cn(
+                        "flex flex-col items-center gap-1.5 py-3 rounded-xl border text-xs font-medium transition-all",
+                        !settings.lightMode
+                          ? "border-primary/50 bg-primary/10 text-primary"
+                          : "border-white/10 bg-white/5 text-muted-foreground hover:bg-white/10"
+                      )}
+                    >
+                      <Moon className="w-4 h-4" />
+                      Escuro
+                    </button>
+                    <button
+                      onClick={() => update({ lightMode: true })}
+                      className={cn(
+                        "flex flex-col items-center gap-1.5 py-3 rounded-xl border text-xs font-medium transition-all",
+                        settings.lightMode
+                          ? "border-primary/50 bg-primary/10 text-primary"
+                          : "border-white/10 bg-white/5 text-muted-foreground hover:bg-white/10"
+                      )}
+                    >
+                      <Sun className="w-4 h-4" />
+                      Claro
+                    </button>
+                  </div>
+                </div>
+
+                {/* High contrast */}
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-2 text-sm text-white/80">
+                    <Contrast className="w-4 h-4 text-purple-400" />
+                    <span>Alto Contraste</span>
+                  </div>
+                  <button
+                    onClick={() => update({ highContrast: !settings.highContrast })}
+                    className={cn(
+                      "relative w-11 h-6 rounded-full transition-colors",
+                      settings.highContrast ? "bg-primary" : "bg-white/10"
+                    )}
+                  >
+                    <span className={cn(
+                      "absolute top-0.5 w-5 h-5 rounded-full bg-white shadow transition-transform",
+                      settings.highContrast ? "translate-x-5.5 left-0.5" : "left-0.5"
+                    )} style={{ transform: settings.highContrast ? "translateX(20px)" : "translateX(0)" }} />
+                  </button>
+                </div>
+
+                {/* Large text */}
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-2 text-sm text-white/80">
+                    <Type className="w-4 h-4 text-green-400" />
+                    <span>Texto Maior</span>
+                  </div>
+                  <button
+                    onClick={() => update({ largeText: !settings.largeText })}
+                    className={cn(
+                      "relative w-11 h-6 rounded-full transition-colors",
+                      settings.largeText ? "bg-primary" : "bg-white/10"
+                    )}
+                  >
+                    <span
+                      className="absolute top-0.5 left-0.5 w-5 h-5 rounded-full bg-white shadow transition-transform"
+                      style={{ transform: settings.largeText ? "translateX(20px)" : "translateX(0)" }}
+                    />
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* Personalizar button */}
+          <button
+            onClick={() => setShowCustom(v => !v)}
+            className={cn(
+              "flex items-center gap-3 px-3 py-2.5 rounded-xl transition-colors",
+              navCollapsed ? "justify-center px-2" : "",
+              showCustom
+                ? "bg-primary/20 text-primary"
+                : "text-muted-foreground hover:text-white hover:bg-white/5"
+            )}
+            title="Personalizar"
+          >
+            <Palette className="w-5 h-5 shrink-0" />
+            {!navCollapsed && <span className="font-medium text-sm">Personalizar</span>}
+          </button>
+
+          {/* Support */}
           <a href="https://wa.me/5527995833635" target="_blank" rel="noopener noreferrer"
             className={cn(
               "flex items-center gap-3 px-3 py-2.5 text-muted-foreground hover:text-emerald-400 hover:bg-emerald-500/10 rounded-xl transition-colors",
@@ -182,6 +410,8 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
             <MessageCircle className="w-5 h-5 shrink-0" />
             {!navCollapsed && <span className="font-medium text-sm">Suporte</span>}
           </a>
+
+          {/* Logout */}
           <button onClick={logout}
             className={cn(
               "flex items-center gap-3 px-3 py-2.5 text-muted-foreground hover:text-destructive hover:bg-destructive/10 rounded-xl transition-colors",
