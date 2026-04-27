@@ -2094,3 +2094,53 @@ export const useDeleteQuote = <TError = ErrorType<unknown>, TContext = unknown>(
     ...options?.mutation,
   });
 };
+
+// ─── Orders (Ordens de Serviço) ───────────────────────────────────────────────
+
+export type ServiceOrderEntry = {
+  id: number; clientId: number | null; clientName: string; device: string;
+  problem: string; service: string; price: number; status: string;
+  notes: string | null; createdAt: string; createdAtFormatted: string;
+};
+
+export const getListOrdersQueryKey = () => [`/api/orders`] as const;
+
+export const useListOrders = <TData = ServiceOrderEntry[]>(
+  options?: { query?: UseQueryOptions<ServiceOrderEntry[], ErrorType<unknown>, TData> }
+): UseQueryResult<TData, ErrorType<unknown>> => {
+  const { query: queryOptions } = options ?? {};
+  const queryKey = queryOptions?.queryKey ?? getListOrdersQueryKey();
+  const queryFn: QueryFunction<ServiceOrderEntry[]> = ({ signal }) =>
+    customFetch<ServiceOrderEntry[]>(`/api/orders`, { signal });
+  return useQuery({ queryKey, queryFn, ...queryOptions } as UseQueryOptions<ServiceOrderEntry[], ErrorType<unknown>, TData>) as UseQueryResult<TData, ErrorType<unknown>>;
+};
+
+export const useCreateOrder = <TError = ErrorType<unknown>, TContext = unknown>(
+  options?: { mutation?: UseMutationOptions<ServiceOrderEntry, TError, { data: Partial<ServiceOrderEntry> }, TContext> }
+): UseMutationResult<ServiceOrderEntry, TError, { data: Partial<ServiceOrderEntry> }, TContext> => {
+  return useMutation({
+    mutationKey: ["createOrder"],
+    mutationFn: ({ data }) => customFetch<ServiceOrderEntry>(`/api/orders`, { method: "POST", body: JSON.stringify(data) }),
+    ...options?.mutation,
+  });
+};
+
+export const useUpdateOrderStatus = <TError = ErrorType<unknown>, TContext = unknown>(
+  options?: { mutation?: UseMutationOptions<ServiceOrderEntry, TError, { id: number; status: string }, TContext> }
+): UseMutationResult<ServiceOrderEntry, TError, { id: number; status: string }, TContext> => {
+  return useMutation({
+    mutationKey: ["updateOrderStatus"],
+    mutationFn: ({ id, status }) => customFetch<ServiceOrderEntry>(`/api/orders/${id}/status`, { method: "PATCH", body: JSON.stringify({ status }) }),
+    ...options?.mutation,
+  });
+};
+
+export const useDeleteOrder = <TError = ErrorType<unknown>, TContext = unknown>(
+  options?: { mutation?: UseMutationOptions<{ success: boolean }, TError, { id: number }, TContext> }
+): UseMutationResult<{ success: boolean }, TError, { id: number }, TContext> => {
+  return useMutation({
+    mutationKey: ["deleteOrder"],
+    mutationFn: ({ id }) => customFetch<{ success: boolean }>(`/api/orders/${id}`, { method: "DELETE" }),
+    ...options?.mutation,
+  });
+};
