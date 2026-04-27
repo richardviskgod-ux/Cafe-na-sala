@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { formatCurrency } from "@/lib/utils";
 import { useGetClientByCode } from "@workspace/api-client-react";
-import { User, ShoppingBag, Wallet, ArrowLeft } from "lucide-react";
+import { User, ShoppingBag, Wallet, ArrowLeft, Store } from "lucide-react";
 import { Link } from "wouter";
 
 export default function ClientPortal() {
@@ -152,6 +152,12 @@ export default function ClientPortal() {
                     )}
                   </CardContent>
                 </Card>
+
+                <Link href="/catalogo">
+                  <Button className="w-full">
+                    <Store className="w-4 h-4 mr-2" /> Ver Catálogo
+                  </Button>
+                </Link>
 
                 <Button
                   variant="outline"

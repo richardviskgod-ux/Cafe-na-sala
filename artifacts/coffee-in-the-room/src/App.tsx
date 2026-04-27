@@ -17,6 +17,7 @@ import Relatorios from "./pages/Relatorios";
 import Contas from "./pages/Contas";
 import Vendedores from "./pages/Vendedores";
 import Propostas from "./pages/Propostas";
+import Catalogo from "./pages/Catalogo";
 import NotFound from "./pages/not-found";
 
 const queryClient = new QueryClient();
@@ -37,6 +38,7 @@ function AuthenticatedRoutes() {
       <Switch>
         <Route path="/login" component={Login} />
         <Route path="/portal" component={ClientPortal} />
+        <Route path="/catalogo" component={Catalogo} />
         <Route>{() => <Redirect to="/login" />}</Route>
       </Switch>
     );
@@ -46,6 +48,7 @@ function AuthenticatedRoutes() {
     <Switch>
       <Route path="/login">{() => <Redirect to="/products" />}</Route>
       <Route path="/portal" component={ClientPortal} />
+      <Route path="/catalogo" component={Catalogo} />
       <Route path="/products" component={Products} />
       <Route path="/clients" component={Clients} />
       <Route path="/sales" component={Sales} />
