@@ -67,42 +67,9 @@ function loadSettings(): CustomSettings {
 
 function applySettings(s: CustomSettings) {
   const root = document.documentElement;
-  const body = document.body;
-
-  body.style.filter = s.brightness !== 100 ? `brightness(${s.brightness / 100})` : "";
-
-  if (s.lightMode) {
-    root.style.setProperty("--color-background", "hsl(230 20% 96%)");
-    root.style.setProperty("--color-foreground", "hsl(270 30% 12%)");
-    root.style.setProperty("--color-card", "rgba(0,0,0,0.04)");
-    root.style.setProperty("--color-card-foreground", "hsl(270 30% 12%)");
-    root.style.setProperty("--color-muted-foreground", "hsl(270 15% 42%)");
-    root.style.setProperty("--color-border", "rgba(0,0,0,0.14)");
-    root.style.setProperty("--color-input", "rgba(0,0,0,0.07)");
-    root.style.setProperty("--color-secondary", "rgba(0,0,0,0.07)");
-    root.style.setProperty("--color-muted", "rgba(0,0,0,0.05)");
-    body.style.backgroundImage = "none";
-    body.style.backgroundColor = "hsl(230 20% 96%)";
-  } else {
-    [
-      "--color-background", "--color-foreground", "--color-card",
-      "--color-card-foreground", "--color-muted-foreground", "--color-border",
-      "--color-input", "--color-secondary", "--color-muted",
-    ].forEach(v => root.style.removeProperty(v));
-    body.style.backgroundImage = "";
-    body.style.backgroundColor = "";
-  }
-
-  if (s.highContrast && !s.lightMode) {
-    root.style.setProperty("--color-muted-foreground", "hsl(280 15% 88%)");
-    root.style.setProperty("--color-border", "rgba(255,255,255,0.30)");
-    root.style.setProperty("--color-foreground", "hsl(0 0% 100%)");
-  } else if (s.highContrast && s.lightMode) {
-    root.style.setProperty("--color-muted-foreground", "hsl(270 20% 18%)");
-    root.style.setProperty("--color-border", "rgba(0,0,0,0.35)");
-    root.style.setProperty("--color-foreground", "hsl(270 30% 5%)");
-  }
-
+  document.body.style.filter = s.brightness !== 100 ? `brightness(${s.brightness / 100})` : "";
+  root.classList.toggle("light-theme", s.lightMode);
+  root.classList.toggle("high-contrast", s.highContrast);
   root.style.fontSize = s.largeText ? "18px" : "";
 }
 

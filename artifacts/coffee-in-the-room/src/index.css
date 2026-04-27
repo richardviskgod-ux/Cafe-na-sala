@@ -1,7 +1,7 @@
 @import url('https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&family=Inter:wght@400;500;600&display=swap');
 @import "tailwindcss";
 
-@theme inline {
+@theme {
   --font-sans: 'Inter', sans-serif;
   --font-display: 'Outfit', sans-serif;
 
@@ -58,7 +58,48 @@
 .animate-steam-2 { animation: rise 3s infinite ease-in-out 1s; }
 .animate-steam-3 { animation: rise 3s infinite ease-in-out 2s; }
 
-/* Custom Scrollbar for Glass UI */
+/* ── Light Theme ─────────────────────────────────────── */
+.light-theme {
+  --color-background: hsl(220 20% 97%);
+  --color-foreground: hsl(270 30% 12%);
+  --color-muted-foreground: hsl(270 15% 40%);
+  --color-border: rgba(0, 0, 0, 0.12);
+  --color-input: rgba(0, 0, 0, 0.06);
+  --color-card: rgba(0, 0, 0, 0.03);
+  --color-secondary: rgba(0, 0, 0, 0.06);
+  --color-muted: rgba(0, 0, 0, 0.04);
+}
+.light-theme body {
+  background-color: hsl(220 20% 97%) !important;
+  background-image: none !important;
+}
+.light-theme .text-white { color: hsl(270 30% 12%) !important; }
+.light-theme .text-white\/80 { color: hsl(270 25% 22%) !important; }
+.light-theme .text-white\/70 { color: hsl(270 20% 28%) !important; }
+.light-theme .text-white\/60 { color: hsl(270 15% 35%) !important; }
+.light-theme .text-white\/50 { color: hsl(270 15% 42%) !important; }
+.light-theme .text-white\/40 { color: hsl(270 10% 52%) !important; }
+.light-theme .text-white\/20 { color: hsl(270 10% 65%) !important; }
+.light-theme .bg-black\/20 { background-color: rgba(255,255,255,0.75) !important; }
+.light-theme .bg-black\/30 { background-color: rgba(255,255,255,0.85) !important; }
+.light-theme .bg-black\/40 { background-color: rgba(255,255,255,0.9) !important; }
+.light-theme .bg-white\/5  { background-color: rgba(0,0,0,0.04) !important; }
+.light-theme .bg-white\/10 { background-color: rgba(0,0,0,0.07) !important; }
+.light-theme .border-white\/5  { border-color: rgba(0,0,0,0.07) !important; }
+.light-theme .border-white\/10 { border-color: rgba(0,0,0,0.12) !important; }
+.light-theme aside { background-color: rgba(255,255,255,0.80) !important; backdrop-filter: blur(24px); }
+.light-theme .backdrop-blur-2xl { background-color: rgba(255,255,255,0.85) !important; }
+
+/* ── High Contrast ───────────────────────────────────── */
+.high-contrast:not(.light-theme) .text-white { color: #ffffff !important; }
+.high-contrast:not(.light-theme) .text-muted-foreground { color: hsl(280 15% 85%) !important; }
+.high-contrast:not(.light-theme) .border-white\/10 { border-color: rgba(255,255,255,0.28) !important; }
+.high-contrast:not(.light-theme) .border-white\/5  { border-color: rgba(255,255,255,0.18) !important; }
+.high-contrast.light-theme .text-white { color: hsl(270 30% 5%) !important; }
+.high-contrast.light-theme .text-muted-foreground { color: hsl(270 20% 20%) !important; }
+.high-contrast.light-theme .border-white\/10 { border-color: rgba(0,0,0,0.30) !important; }
+
+/* ── Custom Scrollbar for Glass UI ───────────────────── */
 ::-webkit-scrollbar {
   width: 8px;
   height: 8px;
