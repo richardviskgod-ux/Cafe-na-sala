@@ -31,6 +31,7 @@ router.get("/clients", async (req, res) => {
   const clients = await db
     .select()
     .from(clientsTable)
+    .where(eq(clientsTable.userId, req.user.id))
     .orderBy(clientsTable.id);
   res.json(clients.map(formatClient));
 });
@@ -42,7 +43,7 @@ router.post("/clients", async (req, res) => {
   const [existing] = await db
     .select()
     .from(clientsTable)
-    .where(eq(clientsTable.cpf, body.cpf));
+    .where(and(eq(clientsTable.cpf, body.cpf), eq(clientsTable.userId, req.user.id)));
 
   if (existing) {
     const addAmount = body.initialPurchase ?? 0;
@@ -51,7 +52,7 @@ router.post("/clients", async (req, res) => {
     const [updated] = await db
       .update(clientsTable)
       .set({ name: body.name, phone: body.phone, birthday: body.birthday ?? null, totalPurchases: String(newTotal), balance: String(newBalance) })
-      .where(eq(clientsTable.cpf, body.cpf))
+      .where(and(eq(clientsTable.cpf, body.cpf), eq(clientsTable.userId, req.user.id)))
       .returning();
     res.status(200).json(formatClient(updated));
     return;
@@ -69,7 +70,7 @@ router.post("/clients", async (req, res) => {
 router.delete("/clients/:id", async (req, res) => {
   if (!req.isAuthenticated()) { res.status(401).json({ error: "Unauthorized" }); return; }
   const { id } = DeleteClientParams.parse({ id: parseInt(req.params.id) });
-  await db.delete(clientsTable).where(eq(clientsTable.id, id));
+  await db.delete(clientsTable).where(and(eq(clientsTable.id, id), eq(clientsTable.userId, req.user.id)));
   res.json({ success: true });
 });
 
@@ -77,14 +78,14 @@ router.post("/clients/:id/purchase", async (req, res) => {
   if (!req.isAuthenticated()) { res.status(401).json({ error: "Unauthorized" }); return; }
   const { id } = RegisterPurchaseParams.parse({ id: parseInt(req.params.id) });
   const { amount } = RegisterPurchaseBody.parse(req.body);
-  const [client] = await db.select().from(clientsTable).where(eq(clientsTable.id, id));
+  const [client] = await db.select().from(clientsTable).where(and(eq(clientsTable.id, id), eq(clientsTable.userId, req.user.id)));
   if (!client) { res.status(404).json({ error: "Client not found" }); return; }
   const newTotal = parseFloat(client.totalPurchases) + amount;
   const newBalance = newTotal - parseFloat(client.totalPaid);
   const [updated] = await db
     .update(clientsTable)
     .set({ totalPurchases: String(newTotal), balance: String(newBalance) })
-    .where(eq(clientsTable.id, id))
+    .where(and(eq(clientsTable.id, id), eq(clientsTable.userId, req.user.id)))
     .returning();
   res.json(formatClient(updated));
 });
@@ -93,14 +94,14 @@ router.post("/clients/:id/payment", async (req, res) => {
   if (!req.isAuthenticated()) { res.status(401).json({ error: "Unauthorized" }); return; }
   const { id } = RegisterPaymentParams.parse({ id: parseInt(req.params.id) });
   const { amount } = RegisterPaymentBody.parse(req.body);
-  const [client] = await db.select().from(clientsTable).where(eq(clientsTable.id, id));
+  const [client] = await db.select().from(clientsTable).where(and(eq(clientsTable.id, id), eq(clientsTable.userId, req.user.id)));
   if (!client) { res.status(404).json({ error: "Client not found" }); return; }
   const newPaid = parseFloat(client.totalPaid) + amount;
   const newBalance = parseFloat(client.totalPurchases) - newPaid;
   const [updated] = await db
     .update(clientsTable)
     .set({ totalPaid: String(newPaid), balance: String(newBalance) })
-    .where(eq(clientsTable.id, id))
+    .where(and(eq(clientsTable.id, id), eq(clientsTable.userId, req.user.id)))
     .returning();
   res.json(formatClient(updated));
 });
