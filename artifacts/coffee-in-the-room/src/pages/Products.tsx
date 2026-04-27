@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Plus, Package, Trash2, Zap, Pencil } from "lucide-react";
+import { Plus, Package, Trash2, Zap, Pencil, FileText } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { DashboardLayout } from "./DashboardLayout";
 import { Button } from "@/components/ui/button";
@@ -113,6 +113,38 @@ export default function Products() {
 
   const isPending = createProduct.isPending || updateProduct.isPending;
 
+  const printCardapio = () => {
+    const w = window.open("", "_blank", "width=700,height=900");
+    if (!w) return;
+    const rows = products?.map(p => `
+      <tr>
+        <td style="padding:10px 16px;font-weight:600;color:#111;">${p.name}</td>
+        <td style="padding:10px 16px;text-align:center;color:#555;">${p.stock} un.</td>
+        <td style="padding:10px 16px;text-align:right;font-weight:700;color:#6d28d9;font-size:15px;">R$ ${p.price.toFixed(2)}</td>
+      </tr>`).join("") ?? "";
+    w.document.write(`<!DOCTYPE html>
+<html><head><meta charset="utf-8"/><title>Cardápio</title>
+<style>*{margin:0;padding:0;box-sizing:border-box;}body{font-family:Georgia,serif;padding:32px;background:#fff;}
+.header{text-align:center;margin-bottom:28px;border-bottom:3px solid #6d28d9;padding-bottom:16px;}
+.header h1{font-size:28px;color:#6d28d9;letter-spacing:3px;}
+.header p{color:#888;font-size:13px;margin-top:4px;}
+table{width:100%;border-collapse:collapse;}
+th{background:#6d28d9;color:#fff;padding:10px 16px;text-align:left;font-size:13px;letter-spacing:1px;text-transform:uppercase;}
+th:last-child{text-align:right;}th:nth-child(2){text-align:center;}
+tr:nth-child(even){background:#f5f3ff;}
+tr:last-child td{border-bottom:2px solid #6d28d9;}
+.footer{text-align:center;margin-top:24px;color:#aaa;font-size:12px;}
+@media print{.no-print{display:none}}</style>
+</head><body>
+<div class="header"><h1>☕ COFFEE IN THE ROOM</h1><p>Cardápio — ${new Date().toLocaleDateString("pt-BR")}</p></div>
+<table><thead><tr><th>Produto</th><th>Estoque</th><th>Preço</th></tr></thead>
+<tbody>${rows}</tbody></table>
+<div class="footer">Coffee in the Room — Todos os preços em R$</div>
+<script>window.onload=()=>{window.print();}<\/script>
+</body></html>`);
+    w.document.close();
+  };
+
   return (
     <DashboardLayout>
       <div className="flex justify-between items-center mb-8">
@@ -120,10 +152,16 @@ export default function Products() {
           <h1 className="text-4xl font-display font-bold text-white mb-2">Produtos</h1>
           <p className="text-muted-foreground">Gerencie o estoque e cardápio</p>
         </div>
-        <Button onClick={openAdd}>
-          <Plus className="w-5 h-5 mr-2" />
-          Novo Produto
-        </Button>
+        <div className="flex gap-2">
+          <Button variant="outline" className="border-white/10 text-muted-foreground hover:text-white" onClick={printCardapio}>
+            <FileText className="w-4 h-4 mr-2" />
+            Cardápio PDF
+          </Button>
+          <Button onClick={openAdd}>
+            <Plus className="w-5 h-5 mr-2" />
+            Novo Produto
+          </Button>
+        </div>
       </div>
 
       {isLoading ? (

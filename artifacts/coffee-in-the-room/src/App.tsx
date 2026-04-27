@@ -12,6 +12,7 @@ import Sales from "./pages/Sales";
 import Admin from "./pages/Admin";
 import ServiceOrders from "./pages/ServiceOrders";
 import CalendarPage from "./pages/Calendar";
+import Financeiro from "./pages/Financeiro";
 import NotFound from "./pages/not-found";
 
 const queryClient = new QueryClient();
@@ -44,6 +45,7 @@ function AuthenticatedRoutes() {
       <Route path="/products" component={Products} />
       <Route path="/clients" component={Clients} />
       <Route path="/sales" component={Sales} />
+      <Route path="/financeiro" component={Financeiro} />
       <Route path="/admin" component={Admin} />
       <Route path="/orders" component={ServiceOrders} />
       <Route path="/calendar" component={CalendarPage} />

@@ -1864,3 +1864,83 @@ export const useDeleteSale = <
 > => {
   return useMutation(getDeleteSaleMutationOptions(options));
 };
+
+// ─── Cash Flow ────────────────────────────────────────────────────────────────
+
+export type CashFlowEntry = {
+  id: number; type: string; amount: number; description: string;
+  paymentMethod: string; category: string | null; date: string; dateFormatted: string;
+};
+
+export const getListCashFlowUrl = () => `/api/cashflow`;
+export const getListCashFlowQueryKey = () => [`/api/cashflow`] as const;
+
+export const useListCashFlow = <TData = CashFlowEntry[]>(
+  options?: { query?: UseQueryOptions<CashFlowEntry[], ErrorType<unknown>, TData> }
+): UseQueryResult<TData, ErrorType<unknown>> => {
+  const { query: queryOptions } = options ?? {};
+  const queryKey = queryOptions?.queryKey ?? getListCashFlowQueryKey();
+  const queryFn: QueryFunction<CashFlowEntry[]> = ({ signal }) =>
+    customFetch<CashFlowEntry[]>(getListCashFlowUrl(), { signal });
+  return useQuery({ queryKey, queryFn, ...queryOptions } as UseQueryOptions<CashFlowEntry[], ErrorType<unknown>, TData>) as UseQueryResult<TData, ErrorType<unknown>>;
+};
+
+export const useCreateCashFlow = <TError = ErrorType<unknown>, TContext = unknown>(
+  options?: { mutation?: UseMutationOptions<CashFlowEntry, TError, { data: Omit<CashFlowEntry, "id" | "date" | "dateFormatted"> }, TContext> }
+): UseMutationResult<CashFlowEntry, TError, { data: Omit<CashFlowEntry, "id" | "date" | "dateFormatted"> }, TContext> => {
+  return useMutation({
+    mutationKey: ["createCashFlow"],
+    mutationFn: ({ data }) => customFetch<CashFlowEntry>(getListCashFlowUrl(), { method: "POST", body: JSON.stringify(data) }),
+    ...options?.mutation,
+  });
+};
+
+export const useDeleteCashFlow = <TError = ErrorType<unknown>, TContext = unknown>(
+  options?: { mutation?: UseMutationOptions<{ success: boolean }, TError, { id: number }, TContext> }
+): UseMutationResult<{ success: boolean }, TError, { id: number }, TContext> => {
+  return useMutation({
+    mutationKey: ["deleteCashFlow"],
+    mutationFn: ({ id }) => customFetch<{ success: boolean }>(`/api/cashflow/${id}`, { method: "DELETE" }),
+    ...options?.mutation,
+  });
+};
+
+// ─── Calendar Events ──────────────────────────────────────────────────────────
+
+export type CalendarEventEntry = {
+  id: number; title: string; amount: number | null; type: string;
+  notes: string | null; date: string; dateFormatted: string;
+};
+
+export const getListEventsUrl = () => `/api/events`;
+export const getListEventsQueryKey = () => [`/api/events`] as const;
+
+export const useListEvents = <TData = CalendarEventEntry[]>(
+  options?: { query?: UseQueryOptions<CalendarEventEntry[], ErrorType<unknown>, TData> }
+): UseQueryResult<TData, ErrorType<unknown>> => {
+  const { query: queryOptions } = options ?? {};
+  const queryKey = queryOptions?.queryKey ?? getListEventsQueryKey();
+  const queryFn: QueryFunction<CalendarEventEntry[]> = ({ signal }) =>
+    customFetch<CalendarEventEntry[]>(getListEventsUrl(), { signal });
+  return useQuery({ queryKey, queryFn, ...queryOptions } as UseQueryOptions<CalendarEventEntry[], ErrorType<unknown>, TData>) as UseQueryResult<TData, ErrorType<unknown>>;
+};
+
+export const useCreateEvent = <TError = ErrorType<unknown>, TContext = unknown>(
+  options?: { mutation?: UseMutationOptions<CalendarEventEntry, TError, { data: Omit<CalendarEventEntry, "id" | "dateFormatted"> }, TContext> }
+): UseMutationResult<CalendarEventEntry, TError, { data: Omit<CalendarEventEntry, "id" | "dateFormatted"> }, TContext> => {
+  return useMutation({
+    mutationKey: ["createEvent"],
+    mutationFn: ({ data }) => customFetch<CalendarEventEntry>(getListEventsUrl(), { method: "POST", body: JSON.stringify(data) }),
+    ...options?.mutation,
+  });
+};
+
+export const useDeleteEvent = <TError = ErrorType<unknown>, TContext = unknown>(
+  options?: { mutation?: UseMutationOptions<{ success: boolean }, TError, { id: number }, TContext> }
+): UseMutationResult<{ success: boolean }, TError, { id: number }, TContext> => {
+  return useMutation({
+    mutationKey: ["deleteEvent"],
+    mutationFn: ({ id }) => customFetch<{ success: boolean }>(`/api/events/${id}`, { method: "DELETE" }),
+    ...options?.mutation,
+  });
+};
