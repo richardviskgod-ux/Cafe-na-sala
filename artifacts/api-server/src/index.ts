@@ -1,28 +1,19 @@
-import express from "express";
-import path from "path";
-import { fileURLToPath } from "url";
+import app from "./app";
 
-const app = express();
+const rawPort = process.env["PORT"];
 
-// 🔥 Porta correta do Render
-const PORT = process.env.PORT || 10000;
+if (!rawPort) {
+  throw new Error(
+    "PORT environment variable is required but was not provided.",
+  );
+}
 
-// 🔥 Caminho correto do frontend buildado
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
+const port = Number(rawPort);
 
-// ⚠️ esse caminho é MUITO importante
-const frontendPath = path.join(__dirname, "../../coffee-in-the-room/dist");
+if (Number.isNaN(port) || port <= 0) {
+  throw new Error(`Invalid PORT value: "${rawPort}"`);
+}
 
-// Servir arquivos do frontend
-app.use(express.static(frontendPath));
-
-// Rota principal
-app.get("*", (req, res) => {
-  res.sendFile(path.join(frontendPath, "index.html"));
-});
-
-// Subir servidor
-app.listen(PORT, () => {
-  console.log(`🔥 Servidor rodando na porta ${PORT}`);
+app.listen(port, () => {
+  console.log(`Server listening on port ${port}`);
 });
