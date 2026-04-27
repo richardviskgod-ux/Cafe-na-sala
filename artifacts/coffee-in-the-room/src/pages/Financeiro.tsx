@@ -19,6 +19,13 @@ import {
 const CATEGORIES = ["Geral", "Vendas", "Compras", "Aluguel", "Salário", "Serviços", "Outros"];
 const PAYMENT_METHODS = ["Dinheiro", "Pix", "Cartão", "Transferência"];
 
+function sourceLabel(method: string, type: "income" | "expense") {
+  if (method === "Pix") return type === "income" ? "Banco / Chave Pix de origem" : "Banco / Chave Pix de destino";
+  if (method === "Cartão") return type === "income" ? "Bandeira / Banco" : "Bandeira / Banco";
+  if (method === "Transferência") return type === "income" ? "Banco / De quem transferiu" : "Banco / Para quem transferiu";
+  return type === "income" ? "De quem recebeu" : "Para quem pagou";
+}
+
 export default function Financeiro() {
   const [isOpen, setIsOpen] = useState(false);
   const [filter, setFilter] = useState<"all" | "income" | "expense">("all");
@@ -28,6 +35,7 @@ export default function Financeiro() {
     description: "",
     paymentMethod: "Dinheiro",
     category: "Geral",
+    source: "",
   });
 
   const { toast } = useToast();
@@ -39,7 +47,7 @@ export default function Financeiro() {
 
   const create = useCreateCashFlow({
     mutation: {
-      onSuccess: () => { refetch(); setIsOpen(false); setForm({ type: "income", amount: "", description: "", paymentMethod: "Dinheiro", category: "Geral" }); toast({ title: "Lançamento adicionado!" }); },
+      onSuccess: () => { refetch(); setIsOpen(false); setForm({ type: "income", amount: "", description: "", paymentMethod: "Dinheiro", category: "Geral", source: "" }); toast({ title: "Lançamento adicionado!" }); },
       onError: () => toast({ title: "Erro ao adicionar lançamento.", variant: "destructive" }),
     },
   });
@@ -63,7 +71,7 @@ export default function Financeiro() {
 
   const handleSubmit = (ev: React.FormEvent) => {
     ev.preventDefault();
-    create.mutate({ data: { type: form.type, amount: parseFloat(form.amount), description: form.description, paymentMethod: form.paymentMethod, category: form.category } });
+    create.mutate({ data: { type: form.type, amount: parseFloat(form.amount), description: form.description, paymentMethod: form.paymentMethod, category: form.category, source: form.source || null } });
   };
 
   return (
@@ -161,7 +169,11 @@ export default function Financeiro() {
                 </div>
                 <div className="flex-1 min-w-0">
                   <p className="text-white font-medium text-sm truncate">{e.description}</p>
-                  <p className="text-xs text-muted-foreground">{e.category} · {e.paymentMethod} · {e.dateFormatted}</p>
+                  <p className="text-xs text-muted-foreground">
+                    {e.category} · {e.paymentMethod}
+                    {e.source && <span className="text-purple-300/70"> · {e.source}</span>}
+                    {" · "}{e.dateFormatted}
+                  </p>
                 </div>
                 <span className={`font-bold text-base shrink-0 ${e.type === "income" ? "text-emerald-400" : "text-destructive"}`}>
                   {e.type === "income" ? "+" : "-"}{formatCurrency(e.amount)}
@@ -214,6 +226,24 @@ export default function Financeiro() {
                   {CATEGORIES.map(c => <option key={c} value={c} className="bg-[#2b0a3d]">{c}</option>)}
                 </select>
               </div>
+            </div>
+            <div className="space-y-2">
+              <label className="text-sm font-medium text-white/80 flex items-center gap-1">
+                {sourceLabel(form.paymentMethod, form.type)}
+                {form.paymentMethod === "Pix" && (
+                  <span className="ml-1 text-xs px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-400 font-normal">Pix</span>
+                )}
+              </label>
+              <Input
+                value={form.source}
+                onChange={e => setForm(f => ({ ...f, source: e.target.value }))}
+                placeholder={
+                  form.paymentMethod === "Pix" ? "Ex: Nubank, Itaú, CPF 123..." :
+                  form.paymentMethod === "Cartão" ? "Ex: Nubank, Itaú, Visa..." :
+                  form.paymentMethod === "Transferência" ? "Ex: Nubank → Itaú, João Silva..." :
+                  "Ex: João Silva, Mercado..."
+                }
+              />
             </div>
             <Button type="submit" className="w-full h-12 mt-2" disabled={create.isPending}>
               {create.isPending ? "Salvando..." : "Confirmar Lançamento"}

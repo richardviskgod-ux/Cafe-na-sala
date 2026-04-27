@@ -1869,7 +1869,8 @@ export const useDeleteSale = <
 
 export type CashFlowEntry = {
   id: number; type: string; amount: number; description: string;
-  paymentMethod: string; category: string | null; date: string; dateFormatted: string;
+  paymentMethod: string; category: string | null; source: string | null;
+  date: string; dateFormatted: string;
 };
 
 export const getListCashFlowUrl = () => `/api/cashflow`;

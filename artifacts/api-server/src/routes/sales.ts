@@ -28,6 +28,8 @@ router.get("/sales", async (req, res) => {
     installments: s.installments,
     totalValue: parseFloat(s.totalValue),
     installmentValue: parseFloat(s.installmentValue),
+    notes: s.notes ?? null,
+    source: s.source ?? null,
     date: formatDate(s.date),
     rawDate: s.date.toISOString(),
   })));
@@ -82,17 +84,24 @@ router.post("/sales", async (req, res) => {
       installments,
       totalValue: String(totalValue),
       installmentValue: String(installmentValue),
+      notes: body.notes || null,
+      source: body.source || null,
     })
     .returning();
 
   // Auto-lançamento no Fluxo de Caixa
+  const cashDesc = body.notes
+    ? `Venda: ${body.productName}${body.quantity > 1 ? ` (${body.quantity}x)` : ""} — ${body.clientName} | ${body.notes}`
+    : `Venda: ${body.productName}${body.quantity > 1 ? ` (${body.quantity}x)` : ""} — ${body.clientName}`;
+
   await db.insert(cashFlowTable).values({
     userId: uid,
     type: "income",
     amount: String(totalValue),
-    description: `Venda: ${body.productName}${body.quantity > 1 ? ` (${body.quantity}x)` : ""} — ${body.clientName}`,
+    description: cashDesc,
     paymentMethod: body.paymentMethod,
     category: "Vendas",
+    source: body.source || null,
   });
 
   res.status(201).json({

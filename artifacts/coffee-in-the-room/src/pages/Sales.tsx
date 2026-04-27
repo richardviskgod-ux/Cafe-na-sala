@@ -60,6 +60,13 @@ ${sale.installments > 1 ? `<div class="row"><span class="label">Parcelas:</span>
   w.document.close();
 }
 
+function getSourceLabel(method: string) {
+  if (method === "Pix") return "Banco / Chave Pix recebedora";
+  if (method === "Cartão") return "Banco / Bandeira do cartão";
+  if (method === "Transferência") return "Banco de destino / De quem";
+  return "De quem recebeu";
+}
+
 export default function Sales() {
   const [formData, setFormData] = useState({
     clientName: "",
@@ -67,6 +74,8 @@ export default function Sales() {
     paymentMethod: "Dinheiro",
     quantity: 1,
     installments: 1,
+    notes: "",
+    source: "",
   });
 
   const { toast } = useToast();
@@ -81,7 +90,7 @@ export default function Sales() {
       onSuccess: () => {
         queryClient.invalidateQueries({ queryKey: getListSalesQueryKey() });
         queryClient.invalidateQueries({ queryKey: getListProductsQueryKey() });
-        setFormData({ clientName: "", productName: "", paymentMethod: "Dinheiro", quantity: 1, installments: 1 });
+        setFormData({ clientName: "", productName: "", paymentMethod: "Dinheiro", quantity: 1, installments: 1, notes: "", source: "" });
         toast({ title: "Venda registrada com sucesso!" });
       },
       onError: (err: unknown) => {
@@ -235,6 +244,35 @@ export default function Sales() {
                   <Input type="number" min={1} required value={formData.installments}
                     onChange={(e) => setFormData({ ...formData, installments: Math.max(1, parseInt(e.target.value) || 1) })}
                     className="text-center text-xl font-bold h-12" />
+                </div>
+
+                <div className="space-y-2">
+                  <label className="text-sm font-medium text-white/80 flex items-center gap-2">
+                    {getPaymentIcon(formData.paymentMethod)}
+                    <span>{getSourceLabel(formData.paymentMethod)}</span>
+                    {formData.paymentMethod === "Pix" && (
+                      <span className="text-xs px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-400 font-normal">Pix</span>
+                    )}
+                  </label>
+                  <Input
+                    value={formData.source}
+                    onChange={(e) => setFormData({ ...formData, source: e.target.value })}
+                    placeholder={
+                      formData.paymentMethod === "Pix" ? "Ex: Nubank, Itaú, CPF 123..." :
+                      formData.paymentMethod === "Cartão" ? "Ex: Nubank, Itaú, Visa..." :
+                      formData.paymentMethod === "Transferência" ? "Ex: Nubank → Itaú, João Silva..." :
+                      "Ex: João Silva, Mercado... (opcional)"
+                    }
+                  />
+                </div>
+
+                <div className="space-y-2">
+                  <label className="text-sm font-medium text-white/80">Observações</label>
+                  <Input
+                    value={formData.notes}
+                    onChange={(e) => setFormData({ ...formData, notes: e.target.value })}
+                    placeholder="Nota extra sobre a venda (opcional)"
+                  />
                 </div>
 
                 <Button type="submit" className="w-full h-14 text-lg mt-4" disabled={createSale.isPending}>

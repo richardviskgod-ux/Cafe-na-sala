@@ -12,6 +12,7 @@ function fmt(c: typeof cashFlowTable.$inferSelect) {
     description: c.description,
     paymentMethod: c.paymentMethod,
     category: c.category,
+    source: c.source ?? null,
     date: c.date.toISOString(),
     dateFormatted: c.date.toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" }),
   };
@@ -27,7 +28,7 @@ router.get("/cashflow", async (req, res) => {
 
 router.post("/cashflow", async (req, res) => {
   if (!req.isAuthenticated()) { res.status(401).json({ error: "Unauthorized" }); return; }
-  const { type, amount, description, paymentMethod, category } = req.body;
+  const { type, amount, description, paymentMethod, category, source } = req.body;
   if (!type || !amount || !description) { res.status(400).json({ error: "Campos obrigatórios faltando" }); return; }
   const [row] = await db.insert(cashFlowTable).values({
     userId: req.user.id,
@@ -36,6 +37,7 @@ router.post("/cashflow", async (req, res) => {
     description,
     paymentMethod: paymentMethod || "Dinheiro",
     category: category || "Geral",
+    source: source || null,
   }).returning();
   res.status(201).json(fmt(row));
 });

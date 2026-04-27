@@ -8,6 +8,7 @@ export const cashFlowTable = pgTable("cash_flow", {
   description: text("description").notNull(),
   paymentMethod: text("payment_method").notNull().default("Dinheiro"),
   category: text("category").default("Geral"),
+  source: text("source"),
   date: timestamp("date").notNull().defaultNow(),
 });
 

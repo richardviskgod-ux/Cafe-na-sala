@@ -12,6 +12,8 @@ export const salesTable = pgTable("sales", {
   installments: integer("installments").notNull().default(1),
   totalValue: numeric("total_value", { precision: 10, scale: 2 }).notNull().default("0"),
   installmentValue: numeric("installment_value", { precision: 10, scale: 2 }).notNull().default("0"),
+  notes: text("notes"),
+  source: text("source"),
   date: timestamp("date").notNull().defaultNow(),
 });
 
