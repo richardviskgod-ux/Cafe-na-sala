@@ -18,6 +18,7 @@ import Contas from "./pages/Contas";
 import Vendedores from "./pages/Vendedores";
 import Propostas from "./pages/Propostas";
 import Catalogo from "./pages/Catalogo";
+import IAConsultores from "./pages/IAConsultores";
 import NotFound from "./pages/not-found";
 
 const queryClient = new QueryClient();
@@ -60,6 +61,7 @@ function AuthenticatedRoutes() {
       <Route path="/admin" component={Admin} />
       <Route path="/orders" component={ServiceOrders} />
       <Route path="/calendar" component={CalendarPage} />
+      <Route path="/ia" component={IAConsultores} />
       <Route path="/">{() => <Redirect to="/products" />}</Route>
       <Route path="/dashboard">{() => <Redirect to="/products" />}</Route>
       <Route component={NotFound} />

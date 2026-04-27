@@ -4,7 +4,7 @@ import {
   Coffee, Users, ShoppingBag, LogOut, Shield, Wrench, Calendar,
   MessageCircle, TrendingUp, Wallet, ChevronLeft, ChevronRight,
   BarChart3, BookOpen, UserCheck, ClipboardList, Palette,
-  Sun, Moon, Contrast, Type, X, Minus, Plus,
+  Sun, Moon, Contrast, Type, X, Minus, Plus, Brain,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { AiChat } from "@/components/AiChat";
@@ -38,6 +38,12 @@ const navGroups = [
       { name: "Ordens de Serviço", href: "/orders", icon: Wrench },
       { name: "Calendário", href: "/calendar", icon: Calendar },
       { name: "Admin", href: "/admin", icon: Shield },
+    ],
+  },
+  {
+    label: "Inteligência Artificial",
+    items: [
+      { name: "IA & Consultores", href: "/ia", icon: Brain },
     ],
   },
 ];
