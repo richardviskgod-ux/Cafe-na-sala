@@ -249,24 +249,17 @@ export default function ServiceOrders() {
             <div className="grid grid-cols-2 gap-4">
               <div className="col-span-2 space-y-2">
                 <label className="text-sm font-medium text-white/80">Cliente</label>
-                <select
-                  required
-                  className="flex h-11 w-full rounded-xl border border-white/10 bg-black/20 px-3 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary"
-                  value={form.clientName}
-                  onChange={e => setForm(f => ({ ...f, clientName: e.target.value }))}>
-                  <option value="" disabled className="bg-[#2b0a3d]">Selecione ou digite</option>
-                  <option value="Avulso" className="bg-[#2b0a3d] font-bold">Cliente Avulso</option>
-                  {clients.map(c => (
-                    <option key={c.id} value={c.name} className="bg-[#2b0a3d]">{c.name}</option>
-                  ))}
-                </select>
-                {/* Allow free text override */}
                 <Input
-                  placeholder="Ou digite o nome do cliente..."
-                  value={form.clientName === "Avulso" ? "" : form.clientName}
+                  required
+                  list="os-clients-list"
+                  placeholder="Digite ou selecione o cliente..."
+                  value={form.clientName}
                   onChange={e => setForm(f => ({ ...f, clientName: e.target.value }))}
-                  className="mt-1"
                 />
+                <datalist id="os-clients-list">
+                  <option value="Avulso" />
+                  {clients.map(c => <option key={c.id} value={c.name} />)}
+                </datalist>
               </div>
               <div className="space-y-2">
                 <label className="text-sm font-medium text-white/80">Aparelho</label>
