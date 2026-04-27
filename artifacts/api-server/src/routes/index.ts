@@ -9,6 +9,9 @@ import adminRouter from "./admin";
 import ordersRouter from "./orders";
 import cashflowRouter from "./cashflow";
 import eventsRouter from "./events";
+import sellersRouter from "./sellers";
+import billsRouter from "./bills";
+import quotesRouter from "./quotes";
 
 const router: IRouter = Router();
 
@@ -22,5 +25,8 @@ router.use(adminRouter);
 router.use(ordersRouter);
 router.use(cashflowRouter);
 router.use(eventsRouter);
+router.use(sellersRouter);
+router.use(billsRouter);
+router.use(quotesRouter);
 
 export default router;

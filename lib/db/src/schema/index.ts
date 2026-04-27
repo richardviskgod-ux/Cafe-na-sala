@@ -5,3 +5,6 @@ export * from "./auth";
 export * from "./orders";
 export * from "./cashflow";
 export * from "./events";
+export * from "./sellers";
+export * from "./bills";
+export * from "./quotes";
