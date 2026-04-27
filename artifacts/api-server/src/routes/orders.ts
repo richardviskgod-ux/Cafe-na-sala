@@ -1,6 +1,6 @@
 import { Router } from "express";
 import { db, ordersTable } from "@workspace/db";
-import { and, eq, desc } from "drizzle-orm";
+import { eq, desc } from "drizzle-orm";
 
 const router = Router();
 
@@ -23,7 +23,6 @@ function fmt(o: typeof ordersTable.$inferSelect) {
 router.get("/orders", async (req, res) => {
   if (!req.isAuthenticated()) { res.status(401).json({ error: "Unauthorized" }); return; }
   const orders = await db.select().from(ordersTable)
-    .where(eq(ordersTable.userId, req.user.id))
     .orderBy(desc(ordersTable.createdAt));
   res.json(orders.map(fmt));
 });
@@ -52,7 +51,7 @@ router.patch("/orders/:id/status", async (req, res) => {
   const id = parseInt(req.params.id);
   const { status } = req.body;
   const [updated] = await db.update(ordersTable).set({ status })
-    .where(and(eq(ordersTable.id, id), eq(ordersTable.userId, req.user.id))).returning();
+    .where(eq(ordersTable.id, id)).returning();
   if (!updated) { res.status(404).json({ error: "Não encontrado" }); return; }
   res.json(fmt(updated));
 });
@@ -60,7 +59,7 @@ router.patch("/orders/:id/status", async (req, res) => {
 router.delete("/orders/:id", async (req, res) => {
   if (!req.isAuthenticated()) { res.status(401).json({ error: "Unauthorized" }); return; }
   const id = parseInt(req.params.id);
-  await db.delete(ordersTable).where(and(eq(ordersTable.id, id), eq(ordersTable.userId, req.user.id)));
+  await db.delete(ordersTable).where(eq(ordersTable.id, id));
   res.json({ success: true });
 });
 
