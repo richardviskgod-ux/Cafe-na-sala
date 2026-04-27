@@ -7,6 +7,7 @@ import {
   Sun, Moon, Contrast, Type, X, Minus, Plus,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { AiChat } from "@/components/AiChat";
 import { useAuth } from "@workspace/replit-auth-web";
 import { useListClients, useListCashFlow } from "@workspace/api-client-react";
 import { useToast } from "@/hooks/use-toast";
@@ -395,6 +396,8 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
         <div className="absolute top-[-20%] right-[-10%] w-[500px] h-[500px] bg-primary/20 rounded-full mix-blend-screen filter blur-[120px] pointer-events-none" />
         <div className="relative z-10 max-w-6xl mx-auto">{children}</div>
       </main>
+
+      <AiChat />
     </div>
   );
 }

@@ -13,6 +13,7 @@ import eventsRouter from "./events";
 import sellersRouter from "./sellers";
 import billsRouter from "./bills";
 import quotesRouter from "./quotes";
+import aiRouter from "./ai";
 
 const router: IRouter = Router();
 
@@ -30,5 +31,6 @@ router.use(eventsRouter);
 router.use(sellersRouter);
 router.use(billsRouter);
 router.use(quotesRouter);
+router.use(aiRouter);
 
 export default router;
