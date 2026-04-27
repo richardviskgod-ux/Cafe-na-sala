@@ -1,5 +1,5 @@
 import { Router, type IRouter } from "express";
-import { db, salesTable, productsTable, clientsTable } from "@workspace/db";
+import { db, salesTable, productsTable, clientsTable, cashFlowTable } from "@workspace/db";
 import { and, eq } from "drizzle-orm";
 import { CreateSaleBody, DeleteProductParams } from "@workspace/api-zod";
 
@@ -84,6 +84,16 @@ router.post("/sales", async (req, res) => {
       installmentValue: String(installmentValue),
     })
     .returning();
+
+  // Auto-lançamento no Fluxo de Caixa
+  await db.insert(cashFlowTable).values({
+    userId: uid,
+    type: "income",
+    amount: String(totalValue),
+    description: `Venda: ${body.productName}${body.quantity > 1 ? ` (${body.quantity}x)` : ""} — ${body.clientName}`,
+    paymentMethod: body.paymentMethod,
+    category: "Vendas",
+  });
 
   res.status(201).json({
     id: sale.id,

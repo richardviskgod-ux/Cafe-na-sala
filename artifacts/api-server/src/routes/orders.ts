@@ -1,5 +1,5 @@
 import { Router } from "express";
-import { db, ordersTable } from "@workspace/db";
+import { db, ordersTable, cashFlowTable } from "@workspace/db";
 import { and, or, eq, desc } from "drizzle-orm";
 
 const router = Router();
@@ -54,6 +54,19 @@ router.patch("/orders/:id/status", async (req, res) => {
   const [updated] = await db.update(ordersTable).set({ status })
     .where(and(eq(ordersTable.id, id), or(eq(ordersTable.userId, req.user.id), eq(ordersTable.userId, "__catalog__")))).returning();
   if (!updated) { res.status(404).json({ error: "Não encontrado" }); return; }
+
+  // Auto-lançamento no Fluxo de Caixa ao marcar OS como "pronto" com valor
+  if (status === "pronto" && parseFloat(updated.price) > 0) {
+    await db.insert(cashFlowTable).values({
+      userId: req.user.id,
+      type: "income",
+      amount: updated.price,
+      description: `OS #${id} pronta: ${updated.device} — ${updated.clientName}`,
+      paymentMethod: "Dinheiro",
+      category: "Serviços",
+    });
+  }
+
   res.json(fmt(updated));
 });
 

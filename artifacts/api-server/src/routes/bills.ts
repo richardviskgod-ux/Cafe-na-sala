@@ -1,5 +1,5 @@
 import { Router, type IRouter } from "express";
-import { db, billsTable } from "@workspace/db";
+import { db, billsTable, cashFlowTable } from "@workspace/db";
 import { and, eq, desc } from "drizzle-orm";
 
 const router: IRouter = Router();
@@ -51,6 +51,17 @@ router.patch("/bills/:id/pay", async (req, res) => {
   const [row] = await db.update(billsTable).set({ paidAt: new Date() })
     .where(and(eq(billsTable.id, id), eq(billsTable.userId, req.user.id))).returning();
   if (!row) { res.status(404).json({ error: "Não encontrado" }); return; }
+
+  // Auto-lançamento no Fluxo de Caixa
+  await db.insert(cashFlowTable).values({
+    userId: row.userId,
+    type: row.type === "payable" ? "expense" : "income",
+    amount: row.amount,
+    description: `${row.type === "payable" ? "Pagamento" : "Recebimento"}: ${row.description}${row.clientName ? ` — ${row.clientName}` : ""}`,
+    paymentMethod: "Dinheiro",
+    category: row.category || "Contas",
+  });
+
   res.json(fmt(row));
 });
 
