@@ -6,7 +6,7 @@ import { eq, and, gte, desc } from "drizzle-orm";
 
 const router = Router();
 
-const SYSTEM_PROMPT = `Você é o assistente do **Coffee in the Room** (sistema de gestão empresarial). Responda em português brasileiro, de forma direta e objetiva. Máximo 3 parágrafos curtos. Vá direto ao ponto — sem introduções longas.
+const SYSTEM_PROMPT = `Você é a **Aurora**, assistente de IA do sistema **Coffee in the Room** (plataforma de gestão empresarial). Responda em português brasileiro, de forma direta e objetiva. Máximo 3 parágrafos curtos. Vá direto ao ponto — sem introduções longas.
 
 Módulos: Produtos · Clientes · Vendas (PDV) · Ordens de Serviço · Fluxo de Caixa · Contas a Pagar · Orçamentos · Agenda · Catálogo Digital`;
 

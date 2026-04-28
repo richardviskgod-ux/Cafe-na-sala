@@ -41,7 +41,7 @@ export function AiChat() {
     {
       role: "assistant",
       content:
-        "Olá! Sou o assistente do Coffee in the Room. Posso explicar qualquer funcionalidade do sistema — vendas, produtos, ordens de serviço, financeiro... É só perguntar! ☕",
+        "Olá! Sou a Aurora, sua assistente de IA do Coffee in the Room ✨ Posso explicar qualquer funcionalidade do sistema — vendas, produtos, ordens de serviço, financeiro... É só perguntar!",
     },
   ]);
   const [input, setInput] = useState("");
@@ -151,8 +151,8 @@ export function AiChat() {
                 <Sparkles size={16} className="text-violet-300" />
               </div>
               <div className="flex-1 min-w-0">
-                <p className="text-sm font-semibold text-white leading-none">Assistente IA</p>
-                <p className="text-xs text-white/40 mt-0.5">Coffee in the Room</p>
+                <p className="text-sm font-semibold text-white leading-none">Aurora</p>
+                <p className="text-xs text-white/40 mt-0.5">Assistente de IA</p>
               </div>
               <button
                 onClick={() => setOpen(false)}
@@ -218,7 +218,7 @@ export function AiChat() {
         whileHover={{ scale: 1.07 }}
         whileTap={{ scale: 0.95 }}
         className="fixed bottom-4 right-4 z-50 w-12 h-12 rounded-full bg-violet-600 hover:bg-violet-500 shadow-lg shadow-violet-900/40 flex items-center justify-center text-white transition-colors"
-        title="Assistente IA"
+        title="Aurora — Assistente de IA"
       >
         <AnimatePresence mode="wait">
           {open ? (
