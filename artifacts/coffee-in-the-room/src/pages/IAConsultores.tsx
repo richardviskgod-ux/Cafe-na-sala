@@ -81,6 +81,7 @@ const SPECIALISTS = [
 // ─── Marketing types ───────────────────────────────────────────────────────────
 
 const MARKETING_TYPES = [
+  { id: "todas", emoji: "🚀", label: "Todas as Redes" },
   { id: "instagram", emoji: "📸", label: "Post Instagram" },
   { id: "facebook", emoji: "👍", label: "Post Facebook" },
   { id: "whatsapp", emoji: "💬", label: "Mensagem WhatsApp" },
@@ -303,8 +304,25 @@ function MarketingGenerator() {
           {/* Type selector */}
           <div className="space-y-2">
             <label className="text-sm font-medium text-white/80">Tipo de conteúdo</label>
+            {/* "Todas as Redes" — destaque especial */}
+            <button
+              onClick={() => setType("todas")}
+              className={cn(
+                "w-full flex items-center gap-3 px-4 py-3 rounded-xl border text-sm font-bold transition-all",
+                type === "todas"
+                  ? "border-primary bg-primary/20 text-primary shadow-lg shadow-primary/20"
+                  : "border-primary/30 bg-primary/8 text-primary/70 hover:bg-primary/15 hover:text-primary hover:border-primary/50"
+              )}
+            >
+              <span className="text-xl">🚀</span>
+              <div className="text-left">
+                <div>Todas as Redes</div>
+                <div className="text-xs font-normal opacity-70">Instagram · Facebook · WhatsApp · E-mail · Story</div>
+              </div>
+              {type === "todas" && <span className="ml-auto text-xs bg-primary/30 px-2 py-0.5 rounded-full">Selecionado</span>}
+            </button>
             <div className="grid grid-cols-2 gap-2">
-              {MARKETING_TYPES.map(t => (
+              {MARKETING_TYPES.filter(t => t.id !== "todas").map(t => (
                 <button
                   key={t.id}
                   onClick={() => setType(t.id)}

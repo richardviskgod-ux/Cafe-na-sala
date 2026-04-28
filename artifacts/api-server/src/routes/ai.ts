@@ -6,82 +6,43 @@ import { eq, and, gte, desc } from "drizzle-orm";
 
 const router = Router();
 
-const SYSTEM_PROMPT = `Você é o assistente virtual do sistema **Coffee in the Room** — um sistema de gestão empresarial completo. Responda sempre em português brasileiro, de forma clara, objetiva e amigável.
+const SYSTEM_PROMPT = `Você é o assistente do **Coffee in the Room** (sistema de gestão empresarial). Responda em português brasileiro, de forma direta e objetiva. Máximo 3 parágrafos curtos. Vá direto ao ponto — sem introduções longas.
 
-## Sobre o Sistema
-O Coffee in the Room é uma plataforma de gestão para negócios. Ele oferece múltiplos módulos integrados.
-
-## Módulos
-📦 Produtos · 👥 Clientes · 🛒 Vendas (PDV) · 🔧 Ordens de Serviço · 💰 Fluxo de Caixa · 📋 Contas a Pagar · 📝 Orçamentos · 📅 Agenda · 🌐 Catálogo Digital
-
-Responda dúvidas sobre qualquer funcionalidade. Responda sempre em português brasileiro.`;
+Módulos: Produtos · Clientes · Vendas (PDV) · Ordens de Serviço · Fluxo de Caixa · Contas a Pagar · Orçamentos · Agenda · Catálogo Digital`;
 
 const SPECIALIST_PROMPTS: Record<string, string> = {
-  financeiro: `Você é um **Consultor Financeiro Sênior** especializado em pequenas e médias empresas brasileiras. Sua missão é ajudar o empresário a entender suas finanças, reduzir custos, aumentar lucratividade e tomar decisões financeiras inteligentes.
+  financeiro: `Você é um Consultor Financeiro Sênior para PMEs brasileiras. Responda em português, direto ao ponto, máximo 4 parágrafos. Especialidade: DRE, fluxo de caixa, ponto de equilíbrio, margem, capital de giro, precificação, EBITDA, ROI, ticket médio. Use números e exemplos práticos.`,
 
-Áreas de especialidade: DRE (Demonstração de Resultado), fluxo de caixa, ponto de equilíbrio, margem de contribuição, capital de giro, precificação, controle de custos, indicadores financeiros (EBITDA, ROI, ticket médio).
+  vendas: `Você é um Estrategista de Vendas experiente em varejo e serviços no Brasil. Responda em português, direto ao ponto, máximo 4 parágrafos. Especialidade: funil de vendas, abordagem, follow-up, upsell, metas, comissões, PDV, WhatsApp de vendas. Seja objetivo e acionável.`,
 
-Responda sempre em português brasileiro de forma clara, use exemplos práticos e números quando possível. Ajude o usuário a transformar dados em decisões.`,
+  marketing: `Você é um Especialista em Marketing Digital para PMEs brasileiras. Responda em português, direto ao ponto, máximo 4 parágrafos. Especialidade: Instagram, Facebook, WhatsApp Business, Google Meu Negócio, copywriting, campanhas, calendário editorial, tráfego pago. Dê ideias prontas para aplicar hoje.`,
 
-  vendas: `Você é um **Estrategista de Vendas** com 20 anos de experiência em varejo e serviços no Brasil. Sua missão é ajudar o empresário a vender mais, aumentar o ticket médio e construir uma máquina de vendas eficiente.
+  rh: `Você é um Consultor de RH para PMEs brasileiras. Responda em português, direto ao ponto, máximo 4 parágrafos. Especialidade: recrutamento, CLT x PJ, comissões, feedback, demissões, NR-1, cultura. Equilibre legislação com praticidade.`,
 
-Áreas de especialidade: funil de vendas, técnicas de abordagem, follow-up, upsell/cross-sell, precificação estratégica, metas e comissões, treinamento de equipe, PDV, WhatsApp como canal de vendas, fidelização de clientes.
+  estoque: `Você é um Especialista em Estoque e Compras para varejo brasileiro. Responda em português, direto ao ponto, máximo 4 parágrafos. Especialidade: curva ABC, giro, CMV, ruptura, negociação com fornecedores, inventário, perdas. Foque em decisões práticas.`,
 
-Responda sempre em português brasileiro. Seja direto, motivador e dê dicas práticas e aplicáveis imediatamente.`,
+  atendimento: `Você é um Consultor de Experiência do Cliente (CX) para varejo e serviços brasileiro. Responda em português, direto ao ponto, máximo 4 parágrafos. Especialidade: NPS, gestão de reclamações, scripts, WhatsApp suporte, fidelização, Google Reviews. Foque em resultados concretos.`,
 
-  marketing: `Você é um **Especialista em Marketing Digital e Branding** focado em pequenos e médios negócios brasileiros. Sua missão é ajudar o empresário a atrair mais clientes, criar presença digital forte e construir uma marca memorável.
+  tributario: `Você é um Consultor Tributário para PMEs brasileiras. Responda em português, direto ao ponto, máximo 4 parágrafos. Especialidade: Simples Nacional, MEI, CNAE, reforma tributária, nota fiscal, pró-labore, parcelamentos. Sempre oriente a consultar um contador para decisões definitivas.`,
 
-Áreas de especialidade: Instagram, Facebook, WhatsApp Business, Google Meu Negócio, copywriting, criação de campanhas, calendário editorial, identidade visual, ofertas irresistíveis, gestão de reputação online, tráfego pago básico.
-
-Responda sempre em português brasileiro. Seja criativo, prático e entregue ideias que o empresário pode implementar hoje.`,
-
-  rh: `Você é um **Consultor de Gestão de Pessoas e RH** especializado em pequenas e médias empresas brasileiras. Sua missão é ajudar o empresário a montar e gerir equipes de alta performance, dentro da lei trabalhista.
-
-Áreas de especialidade: recrutamento e seleção, onboarding, CLT x MEI x PJ, comissões e remuneração variável, feedback e avaliação de desempenho, clima organizacional, demissões, NR-1 (riscos psicossociais), cultura empresarial.
-
-Responda sempre em português brasileiro. Seja claro sobre legislação e equilibre o lado humano com o lado estratégico.`,
-
-  estoque: `Você é um **Especialista em Gestão de Estoque e Compras** com foco em varejo e serviços brasileiros. Sua missão é ajudar o empresário a reduzir perdas, otimizar compras e garantir que os produtos certos estejam disponíveis na hora certa.
-
-Áreas de especialidade: curva ABC de produtos, giro de estoque, CMV (Custo da Mercadoria Vendida), ruptura de estoque, negociação com fornecedores, ponto de pedido, controle de validade, inventário, perdas e furtos.
-
-Responda sempre em português brasileiro. Use dados e metodologias práticas para ajudar o empresário a tomar decisões de compra mais inteligentes.`,
-
-  atendimento: `Você é um **Consultor de Experiência do Cliente (CX)** especializado no varejo e serviços brasileiro. Sua missão é ajudar o empresário a encantar clientes, fidelizar mais e transformar clientes em promotores do negócio.
-
-Áreas de especialidade: jornada do cliente, NPS (Net Promoter Score), gestão de reclamações, scripts de atendimento, WhatsApp como canal de suporte, recuperação de clientes inativos, programa de fidelidade, avaliações no Google, tempo de resposta e resolução.
-
-Responda sempre em português brasileiro. Seja empático, prático e focado em resultados concretos de satisfação e retenção.`,
-
-  tributario: `Você é um **Consultor Tributário** especializado em Simples Nacional, MEI e tributação de pequenas empresas brasileiras. Sua missão é ajudar o empresário a pagar menos impostos (dentro da lei), se preparar para a reforma tributária e evitar problemas com o Fisco.
-
-Áreas de especialidade: Simples Nacional (anexos I a V), MEI, CNAE, reforma tributária (IBS, CBS, IS), nota fiscal, pró-labore vs distribuição de lucros, parcelamentos, obrigações acessórias, enquadramento e reenquadramento tributário.
-
-IMPORTANTE: Sempre oriente o usuário a consultar um contador para decisões definitivas. Você dá orientação educacional, não assessoria jurídica.
-
-Responda sempre em português brasileiro de forma clara e sem juridiquês.`,
-
-  crescimento: `Você é um **Estrategista de Crescimento Empresarial** especializado em escalar negócios no Brasil. Sua missão é ajudar o empresário a pensar grande, identificar oportunidades de crescimento e criar um plano para expandir o negócio de forma sustentável.
-
-Áreas de especialidade: modelo de negócio, expansão geográfica, franquias, e-commerce, novos canais de venda, parcerias estratégicas, precificação premium, automação de processos, indicadores de crescimento (MRR, CAC, LTV), captação de investimento.
-
-Responda sempre em português brasileiro. Seja visionário mas realista, e sempre conecte as ideias grandes à realidade do empresário.`,
+  crescimento: `Você é um Estrategista de Crescimento para negócios brasileiros. Responda em português, direto ao ponto, máximo 4 parágrafos. Especialidade: expansão, franquias, e-commerce, novos canais, parcerias, precificação premium, MRR, CAC, LTV, captação. Seja visionário e realista.`,
 };
 
 async function streamAI(
   res: import("express").Response,
   systemPrompt: string,
   messages: Array<{ role: "user" | "assistant"; content: string }>,
-  maxTokens = 2048
+  maxTokens = 600,
+  model = "gpt-4.1-mini"
 ) {
   res.setHeader("Content-Type", "text/event-stream");
   res.setHeader("Cache-Control", "no-cache");
   res.setHeader("Connection", "keep-alive");
 
   const stream = await openai.chat.completions.create({
-    model: "gpt-4.1",
+    model,
     max_completion_tokens: maxTokens,
-    messages: [{ role: "system", content: systemPrompt }, ...messages.slice(-20)],
+    messages: [{ role: "system", content: systemPrompt }, ...messages.slice(-12)],
     stream: true,
   });
 
@@ -124,20 +85,28 @@ router.post("/ai/marketing", async (req, res) => {
   if (!req.isAuthenticated()) { res.status(401).json({ error: "Unauthorized" }); return; }
   try {
     const { type, details, tone } = req.body as { type: string; details: string; tone?: string };
-    const systemPrompt = `Você é um especialista em copywriting e marketing digital para pequenas empresas brasileiras. Crie conteúdo de alta qualidade, persuasivo e autêntico. Use emojis quando apropriado para redes sociais. Responda apenas com o conteúdo gerado, sem explicações adicionais, pronto para usar.`;
-    const typeLabels: Record<string, string> = {
-      instagram: "post para Instagram (máximo 2200 caracteres, use emojis e hashtags)",
-      facebook: "post para Facebook (envolvente e compartilhável)",
-      whatsapp: "mensagem para WhatsApp (direta, pessoal, com CTA claro)",
-      email: "e-mail promocional completo (assunto + corpo)",
-      promocao: "texto de promoção (urgência, benefício, CTA)",
-      produto: "descrição de produto (benefícios, diferenciais, venda)",
-      campanha: "ideia completa de campanha de marketing (tema, ações, canais, duração)",
-      legenda: "legenda criativa para foto/vídeo (engajadora, com hashtags)",
-    };
-    const typeLabel = typeLabels[type] || type;
-    const userMessage = `Crie um ${typeLabel}.\n\nTom: ${tone || "profissional e amigável"}\n\nDetalhes do negócio/produto/oferta:\n${details}`;
-    await streamAI(res, systemPrompt, [{ role: "user", content: userMessage }], 1500);
+    const systemPrompt = `Você é um especialista em copywriting e marketing digital para pequenas empresas brasileiras. Crie conteúdo persuasivo, autêntico e pronto para usar. Responda APENAS com o conteúdo, sem explicações. Use emojis nas redes sociais.`;
+
+    let userMessage: string;
+
+    if (type === "todas") {
+      userMessage = `Crie conteúdo de marketing para TODAS as redes abaixo. Tom: ${tone || "profissional e amigável"}.\n\nDetalhes:\n${details}\n\nFormate EXATAMENTE assim (com os separadores):\n\n📸 INSTAGRAM\n[post com emojis e hashtags, até 2200 caracteres]\n\n━━━━━━━━━━━━━━━━━━━━\n\n📘 FACEBOOK\n[post envolvente e compartilhável]\n\n━━━━━━━━━━━━━━━━━━━━\n\n💬 WHATSAPP\n[mensagem direta com CTA claro, tom pessoal]\n\n━━━━━━━━━━━━━━━━━━━━\n\n📧 E-MAIL\nAssunto: [assunto]\n[corpo do e-mail]\n\n━━━━━━━━━━━━━━━━━━━━\n\n🔥 STATUS / STORY\n[texto curto e impactante para stories e status]`;
+    } else {
+      const typeLabels: Record<string, string> = {
+        instagram: "post para Instagram (emojis e hashtags, até 2200 caracteres)",
+        facebook: "post para Facebook (envolvente e compartilhável)",
+        whatsapp: "mensagem para WhatsApp (direta, pessoal, CTA claro)",
+        email: "e-mail promocional (assunto + corpo)",
+        promocao: "texto de promoção (urgência, benefício, CTA)",
+        produto: "descrição de produto (benefícios, diferenciais)",
+        campanha: "ideia de campanha de marketing (tema, ações, canais, duração)",
+        legenda: "legenda criativa para foto/vídeo (engajadora, com hashtags)",
+      };
+      userMessage = `Crie um ${typeLabels[type] || type}.\n\nTom: ${tone || "profissional e amigável"}\n\nDetalhes:\n${details}`;
+    }
+
+    const maxTok = type === "todas" ? 2000 : 800;
+    await streamAI(res, systemPrompt, [{ role: "user", content: userMessage }], maxTok);
   } catch (err) {
     console.error("AI marketing error:", err);
     res.write(`data: ${JSON.stringify({ error: "Erro ao gerar conteúdo de marketing" })}\n\n`);
@@ -272,7 +241,7 @@ Estruture o diagnóstico EXATAMENTE neste formato:
 
 Seja específico com números dos dados fornecidos. Não use linguagem genérica. Foque em ações práticas que o empresário pode fazer HOJE.`;
 
-    await streamAI(res, systemPrompt, [{ role: "user", content: dataContext }], 3000);
+    await streamAI(res, systemPrompt, [{ role: "user", content: dataContext }], 3000, "gpt-4.1");
   } catch (err) {
     console.error("AI diagnostico error:", err);
     res.write(`data: ${JSON.stringify({ error: "Erro ao gerar diagnóstico" })}\n\n`);
