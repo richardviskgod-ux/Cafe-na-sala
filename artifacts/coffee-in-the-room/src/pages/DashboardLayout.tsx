@@ -9,6 +9,7 @@ import {
 import { cn } from "@/lib/utils";
 import { AiChat } from "@/components/AiChat";
 import { ProfileModal } from "@/components/ProfileModal";
+import { LightningBolts } from "@/components/LightningBolts";
 import { useAuth } from "@workspace/replit-auth-web";
 import { useListClients, useListCashFlow } from "@workspace/api-client-react";
 import { useToast } from "@/hooks/use-toast";
@@ -137,6 +138,7 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="min-h-screen bg-background text-foreground flex flex-col md:flex-row">
+      <LightningBolts />
       {/* Sidebar */}
       <aside className={cn(
         "shrink-0 border-b md:border-b-0 md:border-r border-white/10 bg-black/20 backdrop-blur-xl flex flex-col z-20 transition-all duration-300",
