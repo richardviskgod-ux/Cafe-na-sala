@@ -1,4 +1,5 @@
 import { Router, type IRouter } from "express";
+import { addPointsToUser } from "./profile";
 import { db, salesTable, productsTable, clientsTable, cashFlowTable } from "@workspace/db";
 import { and, eq } from "drizzle-orm";
 import { CreateSaleBody, DeleteProductParams } from "@workspace/api-zod";
@@ -103,6 +104,8 @@ router.post("/sales", async (req, res) => {
     category: "Vendas",
     source: body.source || null,
   });
+
+  await addPointsToUser(uid, 10);
 
   res.status(201).json({
     id: sale.id,

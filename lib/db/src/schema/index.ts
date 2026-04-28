@@ -8,3 +8,4 @@ export * from "./events";
 export * from "./sellers";
 export * from "./bills";
 export * from "./quotes";
+export * from "./profile";

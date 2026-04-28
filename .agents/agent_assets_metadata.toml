@@ -1,5 +1,10 @@
 uploads = []
-generated = []
+
+[[generated]]
+id = "_SmBlxxQW8Xg37l2U-mJJ"
+uri = "file://artifacts/coffee-in-the-room/public/images/login-hero.png"
+type = "image"
+title = "entrepreneur with coffee and laptop"
 
 [[outputs]]
 id = "EDk4VAWwAUvctOyjjSeDR"

@@ -8,6 +8,7 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { AiChat } from "@/components/AiChat";
+import { ProfileModal } from "@/components/ProfileModal";
 import { useAuth } from "@workspace/replit-auth-web";
 import { useListClients, useListCashFlow } from "@workspace/api-client-react";
 import { useToast } from "@/hooks/use-toast";
@@ -84,6 +85,7 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
   const [location] = useLocation();
   const [navCollapsed, setNavCollapsed] = useState(false);
   const [showCustom, setShowCustom] = useState(false);
+  const [showProfile, setShowProfile] = useState(false);
   const [settings, setSettings] = useState<CustomSettings>(loadSettings);
   const panelRef = useRef<HTMLDivElement>(null);
   const { user, logout } = useAuth();
@@ -155,10 +157,10 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
         {/* User + balance */}
         {!navCollapsed && (
           <div className="hidden md:block px-3 py-3 border-b border-white/5 space-y-2">
-            <div>
-              <p className="text-xs text-muted-foreground">Olá,</p>
-              <p className="text-sm font-semibold text-white truncate">{displayName}</p>
-            </div>
+            <button onClick={() => setShowProfile(true)} className="w-full text-left hover:bg-white/5 rounded-xl px-2 py-1.5 -mx-2 transition-colors group">
+              <p className="text-xs text-muted-foreground group-hover:text-primary/70 transition-colors">Meu perfil</p>
+              <p className="text-sm font-semibold text-white truncate group-hover:text-primary transition-colors">{displayName}</p>
+            </button>
             <div className={cn(
               "flex items-center gap-2 px-3 py-2 rounded-xl border",
               balance >= 0 ? "bg-emerald-500/10 border-emerald-500/30" : "bg-destructive/10 border-destructive/30"
@@ -404,6 +406,12 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
       </main>
 
       <AiChat />
+      <ProfileModal
+        open={showProfile}
+        onClose={() => setShowProfile(false)}
+        userName={displayName}
+        userAvatar={user?.profileImageUrl ?? undefined}
+      />
     </div>
   );
 }

@@ -1,4 +1,5 @@
 import { Router } from "express";
+import { addPointsToUser } from "./profile";
 import { db, ordersTable, cashFlowTable } from "@workspace/db";
 import { and, or, eq, desc } from "drizzle-orm";
 
@@ -65,6 +66,7 @@ router.patch("/orders/:id/status", async (req, res) => {
       paymentMethod: "Dinheiro",
       category: "Serviços",
     });
+    await addPointsToUser(req.user.id, 5);
   }
 
   res.json(fmt(updated));
