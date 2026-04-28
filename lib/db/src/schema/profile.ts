@@ -5,6 +5,7 @@ export const profileTable = pgTable("profiles", {
   displayName: text("display_name"),
   avatarUrl: text("avatar_url"),
   points: integer("points").default(0).notNull(),
+  memberSince: timestamp("member_since").notNull().defaultNow(),
   updatedAt: timestamp("updated_at").notNull().defaultNow(),
 });
 

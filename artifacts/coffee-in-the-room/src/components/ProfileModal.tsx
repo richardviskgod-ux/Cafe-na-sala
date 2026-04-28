@@ -13,6 +13,24 @@ interface Profile {
   displayName: string | null;
   avatarUrl: string | null;
   points: number;
+  memberSince: string | null;
+}
+
+function formatTimeOfUse(memberSince: string | null): string {
+  if (!memberSince) return "Recém chegou!";
+  const since = new Date(memberSince);
+  const now = new Date();
+  const diffMs = now.getTime() - since.getTime();
+  const diffDays = Math.floor(diffMs / (1000 * 60 * 60 * 24));
+  const diffMonths = Math.floor(diffDays / 30);
+  const diffYears = Math.floor(diffDays / 365);
+  if (diffDays === 0) return "Começou hoje!";
+  if (diffDays === 1) return "1 dia de uso";
+  if (diffDays < 30) return `${diffDays} dias de uso`;
+  if (diffMonths === 1) return "1 mês de uso";
+  if (diffMonths < 12) return `${diffMonths} meses de uso`;
+  if (diffYears === 1) return "1 ano de uso";
+  return `${diffYears} anos de uso`;
 }
 
 function getLevel(points: number) {
@@ -213,6 +231,23 @@ export function ProfileModal({ open, onClose, userName, userAvatar }: Props) {
                       transition={{ duration: 1, ease: "easeOut" }}
                       className={cn("h-full rounded-full", level.color.replace("text-", "bg-"))}
                     />
+                  </div>
+
+                  {/* Time of use */}
+                  <div className="flex items-center gap-3 bg-white/5 rounded-2xl px-4 py-3">
+                    <span className="text-2xl">⏱️</span>
+                    <div>
+                      <p className="text-xs text-muted-foreground">Tempo de uso</p>
+                      <p className="text-sm font-bold text-white">{formatTimeOfUse(profile.memberSince)}</p>
+                    </div>
+                    {profile.memberSince && (
+                      <div className="ml-auto text-right">
+                        <p className="text-xs text-muted-foreground">Membro desde</p>
+                        <p className="text-xs text-white/60">
+                          {new Date(profile.memberSince).toLocaleDateString("pt-BR", { day: "2-digit", month: "short", year: "numeric" })}
+                        </p>
+                      </div>
+                    )}
                   </div>
 
                   {/* How to earn points */}
