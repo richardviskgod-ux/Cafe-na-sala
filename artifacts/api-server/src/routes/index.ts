@@ -15,6 +15,7 @@ import billsRouter from "./bills";
 import quotesRouter from "./quotes";
 import aiRouter from "./ai";
 import profileRouter from "./profile";
+import feedbackRouter from "./feedback";
 
 const router: IRouter = Router();
 
@@ -34,5 +35,6 @@ router.use(billsRouter);
 router.use(quotesRouter);
 router.use(aiRouter);
 router.use(profileRouter);
+router.use(feedbackRouter);
 
 export default router;

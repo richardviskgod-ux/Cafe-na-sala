@@ -4,12 +4,14 @@ import {
   Coffee, Users, ShoppingBag, LogOut, Shield, Wrench, Calendar,
   MessageCircle, TrendingUp, Wallet, ChevronLeft, ChevronRight,
   BarChart3, BookOpen, UserCheck, ClipboardList, Palette,
-  Sun, Moon, Contrast, Type, X, Minus, Plus, Brain,
+  Sun, Moon, Contrast, Type, X, Minus, Plus, Brain, Store,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { AiChat } from "@/components/AiChat";
 import { ProfileModal } from "@/components/ProfileModal";
 import { LightningBolts } from "@/components/LightningBolts";
+import { CurrencyWidget } from "@/components/CurrencyWidget";
+import { FeedbackButton } from "@/components/FeedbackButton";
 import { useAuth } from "@workspace/replit-auth-web";
 import { useListClients, useListCashFlow } from "@workspace/api-client-react";
 import { useToast } from "@/hooks/use-toast";
@@ -22,6 +24,7 @@ const navGroups = [
       { name: "Produtos", href: "/products", icon: Coffee },
       { name: "Clientes", href: "/clients", icon: Users },
       { name: "Vendas (PDV)", href: "/sales", icon: ShoppingBag },
+      { name: "Loja Interna", href: "/loja", icon: Store },
       { name: "Propostas", href: "/propostas", icon: ClipboardList },
     ],
   },
@@ -363,6 +366,9 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
             </div>
           )}
 
+          {/* Currency widgets */}
+          {!navCollapsed && <CurrencyWidget />}
+
           {/* Personalizar button */}
           <button
             onClick={() => setShowCustom(v => !v)}
@@ -408,6 +414,7 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
       </main>
 
       <AiChat />
+      <FeedbackButton />
       <ProfileModal
         open={showProfile}
         onClose={() => setShowProfile(false)}
