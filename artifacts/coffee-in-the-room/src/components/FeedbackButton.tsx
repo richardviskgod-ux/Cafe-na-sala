@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { MessageSquarePlus, X, Star, Send, Loader2, CheckCircle } from "lucide-react";
+import { X, Star, Send, Loader2, CheckCircle } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -17,8 +17,12 @@ const CATEGORIES = [
 
 const OWNER_WHATSAPP = "5527995833635";
 
-export function FeedbackButton() {
-  const [open, setOpen] = useState(false);
+interface FeedbackModalProps {
+  open: boolean;
+  onClose: () => void;
+}
+
+export function FeedbackModal({ open, onClose }: FeedbackModalProps) {
   const [rating, setRating] = useState(0);
   const [hover, setHover] = useState(0);
   const [message, setMessage] = useState("");
@@ -34,6 +38,8 @@ export function FeedbackButton() {
     setCategory("sugestao");
     setDone(false);
   };
+
+  const handleClose = () => { reset(); onClose(); };
 
   const submit = async () => {
     if (!rating || !message.trim()) {
@@ -61,123 +67,132 @@ export function FeedbackButton() {
   };
 
   return (
-    <>
-      <AnimatePresence>
-        {open && (
+    <AnimatePresence>
+      {open && (
+        <>
           <motion.div
-            initial={{ opacity: 0, scale: 0.9, y: 12 }}
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 bg-black/50 z-40"
+            onClick={handleClose}
+          />
+          <motion.div
+            initial={{ opacity: 0, scale: 0.94, y: 12 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
-            exit={{ opacity: 0, scale: 0.9, y: 12 }}
+            exit={{ opacity: 0, scale: 0.94, y: 12 }}
             transition={{ duration: 0.2 }}
-            className="fixed bottom-20 left-4 z-50 w-[320px] rounded-2xl border border-white/10 shadow-2xl overflow-hidden"
-            style={{ background: "linear-gradient(135deg, rgba(30,15,50,0.97), rgba(15,10,30,0.98))", backdropFilter: "blur(24px)" }}
+            className="fixed inset-0 z-50 flex items-center justify-center p-4 pointer-events-none"
           >
-            <div className="flex items-center gap-2 px-4 py-3 border-b border-white/10 bg-white/5">
-              <MessageSquarePlus size={16} className="text-violet-400" />
-              <div className="flex-1">
-                <p className="text-sm font-semibold text-white leading-none">Feedback</p>
-                <p className="text-xs text-white/40 mt-0.5">Sua opinião é importante</p>
-              </div>
-              <button onClick={() => { setOpen(false); reset(); }} className="text-white/40 hover:text-white transition-colors p-1 rounded-lg hover:bg-white/10">
-                <X size={16} />
-              </button>
-            </div>
-
-            <div className="p-4 space-y-4">
-              {done ? (
-                <div className="flex flex-col items-center gap-3 py-4 text-center">
-                  <CheckCircle className="w-12 h-12 text-emerald-400" />
-                  <p className="font-semibold text-white">Feedback enviado!</p>
-                  <p className="text-xs text-muted-foreground">O WhatsApp abriu para notificar o responsável.</p>
-                  <Button size="sm" variant="outline" onClick={() => { reset(); setOpen(false); }} className="mt-1">
-                    Fechar
-                  </Button>
+            <div
+              className="w-full max-w-sm rounded-2xl border border-white/10 shadow-2xl overflow-hidden pointer-events-auto"
+              style={{ background: "linear-gradient(135deg, rgba(30,15,50,0.98), rgba(15,10,30,0.99))", backdropFilter: "blur(24px)" }}
+            >
+              {/* Header */}
+              <div className="flex items-center gap-3 px-5 py-4 border-b border-white/10 bg-white/5">
+                <div className="w-8 h-8 rounded-xl bg-violet-500/20 flex items-center justify-center text-base">💬</div>
+                <div className="flex-1">
+                  <p className="text-sm font-bold text-white leading-none">Sua Opinião</p>
+                  <p className="text-xs text-white/40 mt-0.5">Ajude a melhorar o sistema</p>
                 </div>
-              ) : (
-                <>
-                  {/* Stars */}
-                  <div className="space-y-1.5">
-                    <p className="text-xs font-medium text-white/70">Avaliação geral</p>
-                    <div className="flex gap-1">
-                      {[1, 2, 3, 4, 5].map(s => (
-                        <button
-                          key={s}
-                          onMouseEnter={() => setHover(s)}
-                          onMouseLeave={() => setHover(0)}
-                          onClick={() => setRating(s)}
-                          className="transition-transform hover:scale-110"
-                        >
-                          <Star
+                <button onClick={handleClose} className="text-white/40 hover:text-white transition-colors p-1 rounded-lg hover:bg-white/10">
+                  <X size={16} />
+                </button>
+              </div>
+
+              <div className="p-5 space-y-4">
+                {done ? (
+                  <div className="flex flex-col items-center gap-3 py-6 text-center">
+                    <div className="w-14 h-14 rounded-full bg-emerald-500/15 flex items-center justify-center">
+                      <CheckCircle className="w-8 h-8 text-emerald-400" />
+                    </div>
+                    <div>
+                      <p className="font-bold text-white">Obrigado pelo feedback!</p>
+                      <p className="text-xs text-muted-foreground mt-1">O responsável será notificado agora via WhatsApp.</p>
+                    </div>
+                    <Button size="sm" variant="outline" onClick={handleClose} className="mt-2">
+                      Fechar
+                    </Button>
+                  </div>
+                ) : (
+                  <>
+                    {/* Stars */}
+                    <div className="space-y-2">
+                      <p className="text-xs font-semibold text-white/60">Avaliação geral</p>
+                      <div className="flex gap-2 justify-center">
+                        {[1, 2, 3, 4, 5].map(s => (
+                          <button
+                            key={s}
+                            onMouseEnter={() => setHover(s)}
+                            onMouseLeave={() => setHover(0)}
+                            onClick={() => setRating(s)}
+                            className="transition-all hover:scale-110 active:scale-95"
+                          >
+                            <Star
+                              className={cn(
+                                "w-8 h-8 transition-all",
+                                s <= (hover || rating)
+                                  ? "text-yellow-400 fill-yellow-400 drop-shadow-[0_0_6px_rgba(250,204,21,0.6)]"
+                                  : "text-white/15"
+                              )}
+                            />
+                          </button>
+                        ))}
+                      </div>
+                      {rating > 0 && (
+                        <p className="text-center text-xs text-white/40">
+                          {["", "Muito ruim", "Ruim", "Regular", "Bom", "Excelente!"][rating]}
+                        </p>
+                      )}
+                    </div>
+
+                    {/* Category */}
+                    <div className="space-y-2">
+                      <p className="text-xs font-semibold text-white/60">Categoria</p>
+                      <div className="grid grid-cols-2 gap-2">
+                        {CATEGORIES.map(c => (
+                          <button
+                            key={c.id}
+                            onClick={() => setCategory(c.id)}
                             className={cn(
-                              "w-7 h-7 transition-colors",
-                              s <= (hover || rating) ? "text-yellow-400 fill-yellow-400" : "text-white/20"
+                              "flex items-center gap-2 px-3 py-2 rounded-xl border text-xs font-medium transition-all",
+                              category === c.id
+                                ? "border-primary/50 bg-primary/15 text-primary"
+                                : "border-white/10 bg-white/5 text-muted-foreground hover:bg-white/10"
                             )}
-                          />
-                        </button>
-                      ))}
+                          >
+                            <span>{c.emoji}</span> {c.label}
+                          </button>
+                        ))}
+                      </div>
                     </div>
-                  </div>
 
-                  {/* Category */}
-                  <div className="space-y-1.5">
-                    <p className="text-xs font-medium text-white/70">Categoria</p>
-                    <div className="grid grid-cols-2 gap-1.5">
-                      {CATEGORIES.map(c => (
-                        <button
-                          key={c.id}
-                          onClick={() => setCategory(c.id)}
-                          className={cn(
-                            "flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border text-xs font-medium transition-all",
-                            category === c.id
-                              ? "border-primary/50 bg-primary/15 text-primary"
-                              : "border-white/10 bg-white/5 text-muted-foreground hover:bg-white/10"
-                          )}
-                        >
-                          <span>{c.emoji}</span> {c.label}
-                        </button>
-                      ))}
+                    {/* Message */}
+                    <div className="space-y-2">
+                      <p className="text-xs font-semibold text-white/60">Mensagem</p>
+                      <Textarea
+                        value={message}
+                        onChange={e => setMessage(e.target.value)}
+                        placeholder="Descreva sua experiência, sugestão ou problema..."
+                        rows={3}
+                        className="resize-none text-sm"
+                      />
                     </div>
-                  </div>
 
-                  {/* Message */}
-                  <div className="space-y-1.5">
-                    <p className="text-xs font-medium text-white/70">Mensagem</p>
-                    <Textarea
-                      value={message}
-                      onChange={e => setMessage(e.target.value)}
-                      placeholder="Descreva sua experiência, sugestão ou problema..."
-                      rows={3}
-                      className="resize-none text-sm"
-                    />
-                  </div>
-
-                  <Button onClick={submit} disabled={loading || !rating || !message.trim()} className="w-full gap-2">
-                    {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
-                    {loading ? "Enviando..." : "Enviar Feedback"}
-                  </Button>
-                  <p className="text-[10px] text-white/25 text-center">
-                    Ao enviar, o responsável será notificado via WhatsApp
-                  </p>
-                </>
-              )}
+                    <Button onClick={submit} disabled={loading || !rating || !message.trim()} className="w-full gap-2">
+                      {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
+                      {loading ? "Enviando..." : "Enviar Feedback"}
+                    </Button>
+                    <p className="text-[10px] text-white/20 text-center">
+                      Ao enviar, o responsável será notificado via WhatsApp
+                    </p>
+                  </>
+                )}
+              </div>
             </div>
           </motion.div>
-        )}
-      </AnimatePresence>
-
-      <motion.button
-        onClick={() => setOpen(v => !v)}
-        whileHover={{ scale: 1.07 }}
-        whileTap={{ scale: 0.95 }}
-        className={cn(
-          "fixed bottom-4 left-4 z-50 flex items-center gap-2 px-3 h-10 rounded-full shadow-lg text-white text-xs font-semibold transition-colors",
-          open ? "bg-violet-700" : "bg-violet-600/90 hover:bg-violet-600"
-        )}
-        title="Enviar feedback"
-      >
-        <MessageSquarePlus size={16} />
-        Feedback
-      </motion.button>
-    </>
+        </>
+      )}
+    </AnimatePresence>
   );
 }

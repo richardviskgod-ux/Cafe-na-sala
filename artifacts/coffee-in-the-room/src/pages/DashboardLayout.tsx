@@ -4,14 +4,14 @@ import {
   Coffee, Users, ShoppingBag, LogOut, Shield, Wrench, Calendar,
   MessageCircle, TrendingUp, Wallet, ChevronLeft, ChevronRight,
   BarChart3, BookOpen, UserCheck, ClipboardList, Palette,
-  Sun, Moon, Contrast, Type, X, Minus, Plus, Brain, Store,
+  Sun, Moon, Contrast, Type, X, Minus, Plus, Brain, Store, MessageSquarePlus,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { AiChat } from "@/components/AiChat";
 import { ProfileModal } from "@/components/ProfileModal";
 import { LightningBolts } from "@/components/LightningBolts";
 import { CurrencyWidget } from "@/components/CurrencyWidget";
-import { FeedbackButton } from "@/components/FeedbackButton";
+import { FeedbackModal } from "@/components/FeedbackButton";
 import { useAuth } from "@workspace/replit-auth-web";
 import { useListClients, useListCashFlow } from "@workspace/api-client-react";
 import { useToast } from "@/hooks/use-toast";
@@ -90,6 +90,7 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
   const [navCollapsed, setNavCollapsed] = useState(false);
   const [showCustom, setShowCustom] = useState(false);
   const [showProfile, setShowProfile] = useState(false);
+  const [showFeedback, setShowFeedback] = useState(false);
   const [settings, setSettings] = useState<CustomSettings>(loadSettings);
   const panelRef = useRef<HTMLDivElement>(null);
   const { user, logout } = useAuth();
@@ -385,6 +386,19 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
             {!navCollapsed && <span className="font-medium text-sm">Personalizar</span>}
           </button>
 
+          {/* Feedback */}
+          <button
+            onClick={() => setShowFeedback(true)}
+            className={cn(
+              "flex items-center gap-3 px-3 py-2.5 rounded-xl transition-colors text-muted-foreground hover:text-violet-400 hover:bg-violet-500/10",
+              navCollapsed ? "justify-center px-2" : ""
+            )}
+            title="Sua Opinião"
+          >
+            <MessageSquarePlus className="w-5 h-5 shrink-0" />
+            {!navCollapsed && <span className="font-medium text-sm">Sua Opinião</span>}
+          </button>
+
           {/* Support */}
           <a href="https://wa.me/5527995833635" target="_blank" rel="noopener noreferrer"
             className={cn(
@@ -414,7 +428,7 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
       </main>
 
       <AiChat />
-      <FeedbackButton />
+      <FeedbackModal open={showFeedback} onClose={() => setShowFeedback(false)} />
       <ProfileModal
         open={showProfile}
         onClose={() => setShowProfile(false)}
