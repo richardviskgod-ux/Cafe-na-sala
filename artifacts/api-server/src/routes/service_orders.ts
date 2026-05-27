@@ -1,5 +1,5 @@
 import { Router, type IRouter } from "express";
-import { db, serviceOrdersTable } from "@workspace/db";
+import { db, serviceOrdersTable, cashFlowTable } from "@workspace/db";
 import { eq, and, desc } from "drizzle-orm";
 
 const router: IRouter = Router();
@@ -42,12 +42,34 @@ router.patch("/service-orders/:id", async (req, res) => {
   if (!req.isAuthenticated()) { res.status(401).json({ error: "Unauthorized" }); return; }
   const id = parseInt(req.params.id);
   const { status, diagnosis, resolution, price, deliveredAt, technicianName, notes, estimatedDelivery } = req.body;
+
+  const [before] = await db.select().from(serviceOrdersTable)
+    .where(and(eq(serviceOrdersTable.id, id), eq(serviceOrdersTable.userId, req.user.id)));
+  if (!before) { res.status(404).json({ error: "Ordem não encontrada" }); return; }
+
   const [row] = await db.update(serviceOrdersTable).set({
     status, diagnosis, resolution,
     price: price !== undefined ? String(parseFloat(price)) : undefined,
     deliveredAt, technicianName, notes, estimatedDelivery, updatedAt: new Date(),
   }).where(and(eq(serviceOrdersTable.id, id), eq(serviceOrdersTable.userId, req.user.id))).returning();
   if (!row) { res.status(404).json({ error: "Ordem não encontrada" }); return; }
+
+  const finalStatus = status ?? row.status;
+  const wasNotDone = before.status !== "entregue" && before.status !== "concluído";
+  const isNowDone = finalStatus === "entregue" || finalStatus === "concluído";
+  const finalPrice = parseFloat(price ?? row.price ?? "0");
+
+  if (wasNotDone && isNowDone && finalPrice > 0) {
+    await db.insert(cashFlowTable).values({
+      userId: req.user.id,
+      type: "income",
+      amount: String(finalPrice),
+      description: `OS ${row.orderNumber}${row.clientName ? ` — ${row.clientName}` : ""}${row.serviceType ? ` (${row.serviceType})` : ""}`,
+      paymentMethod: "Dinheiro",
+      category: "Serviços",
+    });
+  }
+
   res.json(fmt(row));
 });
 

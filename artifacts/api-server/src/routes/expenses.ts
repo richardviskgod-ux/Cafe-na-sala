@@ -1,5 +1,5 @@
 import { Router, type IRouter } from "express";
-import { db, expensesTable } from "@workspace/db";
+import { db, expensesTable, cashFlowTable } from "@workspace/db";
 import { eq, and, desc } from "drizzle-orm";
 
 const router: IRouter = Router();
@@ -41,6 +41,18 @@ router.post("/expenses", async (req, res) => {
     supplierName: supplierName || null, notes: notes || null,
     recurring: !!recurring, recurringCycle: recurringCycle || null,
   }).returning();
+
+  // Auto-lançamento no Fluxo de Caixa
+  await db.insert(cashFlowTable).values({
+    userId: req.user.id,
+    type: "expense",
+    amount: String(parseFloat(amount)),
+    description: `Despesa: ${description}${supplierName ? ` — ${supplierName}` : ""}`,
+    paymentMethod: paymentMethod || "Dinheiro",
+    category: category,
+    date: new Date(date),
+  });
+
   res.status(201).json(fmt(row));
 });
 
