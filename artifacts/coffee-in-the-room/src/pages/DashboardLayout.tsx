@@ -692,7 +692,7 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
           </button>
 
           {/* Support */}
-          <a href="https://wa.me/5527995833635" target="_blank" rel="noopener noreferrer"
+          <a href="https://chat.whatsapp.com/ILLfbFvwwqn98FTMiu3o7S?s=cl&p=a&mlu=1" target="_blank" rel="noopener noreferrer"
             className={cn(
               "flex items-center gap-3 px-3 py-2.5 text-muted-foreground hover:text-emerald-400 hover:bg-emerald-500/10 rounded-xl transition-colors",
               navCollapsed ? "justify-center px-2" : ""
