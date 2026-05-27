@@ -129,6 +129,7 @@ const navGroups = [
 ];
 
 const STORAGE_KEY = "citr-customize";
+const NAV_GROUPS_KEY = "citr-nav-groups";
 
 interface CustomSettings {
   brightness: number;
@@ -160,6 +161,14 @@ function applySettings(s: CustomSettings) {
   root.style.fontSize = s.largeText ? "18px" : "";
 }
 
+function loadGroupCollapsed(): Record<string, boolean> {
+  try {
+    const saved = localStorage.getItem(NAV_GROUPS_KEY);
+    if (saved) return JSON.parse(saved);
+  } catch {}
+  return {};
+}
+
 export function DashboardLayout({ children }: { children: React.ReactNode }) {
   const [location] = useLocation();
   const [navCollapsed, setNavCollapsed] = useState(false);
@@ -167,6 +176,15 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
   const [showProfile, setShowProfile] = useState(false);
   const [showFeedback, setShowFeedback] = useState(false);
   const [settings, setSettings] = useState<CustomSettings>(loadSettings);
+  const [groupCollapsed, setGroupCollapsed] = useState<Record<string, boolean>>(loadGroupCollapsed);
+
+  function toggleGroup(label: string) {
+    setGroupCollapsed(prev => {
+      const next = { ...prev, [label]: !prev[label] };
+      localStorage.setItem(NAV_GROUPS_KEY, JSON.stringify(next));
+      return next;
+    });
+  }
   const panelRef = useRef<HTMLDivElement>(null);
   const { user, logout } = useAuth();
   const { data: clients } = useListClients();
@@ -286,33 +304,95 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
             })}
           </div>
 
-          {/* Desktop: grouped */}
-          <div className="hidden md:flex md:flex-col gap-1 w-full">
-            {navGroups.map(group => (
-              <div key={group.label} className="mb-1">
-                {!navCollapsed && (
-                  <p className="text-[10px] font-semibold text-muted-foreground/60 uppercase tracking-wider px-3 py-1.5">{group.label}</p>
-                )}
-                {group.items.map(item => {
-                  const isActive = location.startsWith(item.href);
-                  return (
-                    <Link key={item.href} href={item.href}>
-                      <div className={cn(
-                        "flex items-center gap-3 px-3 py-2.5 rounded-xl transition-all duration-150 cursor-pointer",
-                        navCollapsed ? "justify-center px-2" : "",
-                        isActive
-                          ? "bg-primary/20 text-primary border border-primary/30"
-                          : "hover:bg-white/5 text-muted-foreground hover:text-foreground"
-                      )} title={navCollapsed ? item.name : undefined}>
-                        <item.icon className={cn("w-5 h-5 shrink-0", isActive ? "text-primary" : "")} />
-                        {!navCollapsed && <span className="font-medium text-sm">{item.name}</span>}
+          {/* Desktop: grouped collapsible */}
+          <div className="hidden md:flex md:flex-col gap-0.5 w-full">
+            {navGroups.map(group => {
+              const isCollapsed = !!groupCollapsed[group.label];
+              const hasActive = group.items.some(i => location.startsWith(i.href));
+              return (
+                <div key={group.label} className="mb-0.5">
+                  {/* Group header — clickable to collapse */}
+                  {!navCollapsed && (
+                    <button
+                      onClick={() => toggleGroup(group.label)}
+                      className={cn(
+                        "w-full flex items-center justify-between px-3 py-1.5 rounded-lg transition-all group",
+                        "hover:bg-white/5 cursor-pointer",
+                      )}
+                    >
+                      <span className={cn(
+                        "text-[10px] font-bold uppercase tracking-wider transition-colors",
+                        hasActive && isCollapsed
+                          ? "text-primary/80"
+                          : "text-muted-foreground/50 group-hover:text-muted-foreground/80"
+                      )}>
+                        {group.label}
+                      </span>
+                      <span className={cn(
+                        "transition-transform duration-200",
+                        isCollapsed ? "rotate-0" : "rotate-90"
+                      )}>
+                        <ChevronRight className="w-3 h-3 text-muted-foreground/40 group-hover:text-muted-foreground/70" />
+                      </span>
+                    </button>
+                  )}
+
+                  {/* Collapsed sidebar: show icons only, no collapse behavior */}
+                  {navCollapsed && (
+                    <div className="flex flex-col gap-0.5">
+                      {group.items.map(item => {
+                        const isActive = location.startsWith(item.href);
+                        return (
+                          <Link key={item.href} href={item.href}>
+                            <div className={cn(
+                              "flex items-center justify-center w-10 h-10 mx-auto rounded-xl transition-all duration-150 cursor-pointer",
+                              isActive
+                                ? "bg-primary/20 text-primary border border-primary/30"
+                                : "hover:bg-white/5 text-muted-foreground hover:text-foreground"
+                            )} title={item.name}>
+                              <item.icon className="w-5 h-5 shrink-0" />
+                            </div>
+                          </Link>
+                        );
+                      })}
+                      <div className="h-px bg-white/5 mx-1 my-1" />
+                    </div>
+                  )}
+
+                  {/* Expanded sidebar: collapsible items */}
+                  {!navCollapsed && (
+                    <div className={cn(
+                      "overflow-hidden transition-all duration-200 ease-in-out",
+                      isCollapsed ? "max-h-0 opacity-0" : "max-h-[600px] opacity-100"
+                    )}>
+                      <div className="flex flex-col gap-0.5 pb-0.5">
+                        {group.items.map(item => {
+                          const isActive = location.startsWith(item.href);
+                          return (
+                            <Link key={item.href} href={item.href}>
+                              <div className={cn(
+                                "flex items-center gap-3 px-3 py-2 rounded-xl transition-all duration-150 cursor-pointer ml-1",
+                                isActive
+                                  ? "bg-primary/20 text-primary border border-primary/30"
+                                  : "hover:bg-white/5 text-muted-foreground hover:text-foreground"
+                              )}>
+                                <item.icon className={cn("w-4 h-4 shrink-0", isActive ? "text-primary" : "")} />
+                                <span className="font-medium text-sm">{item.name}</span>
+                              </div>
+                            </Link>
+                          );
+                        })}
                       </div>
-                    </Link>
-                  );
-                })}
-                {!navCollapsed && <div className="h-px bg-white/5 mx-2 mt-1" />}
-              </div>
-            ))}
+                    </div>
+                  )}
+
+                  {/* Separator when expanded */}
+                  {!navCollapsed && !isCollapsed && (
+                    <div className="h-px bg-white/5 mx-2 mt-1 mb-0.5" />
+                  )}
+                </div>
+              );
+            })}
           </div>
         </nav>
 
