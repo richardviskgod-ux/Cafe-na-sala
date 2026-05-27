@@ -12,7 +12,6 @@ import {
   BadgePercent, PartyPopper, MessageSquare, BrainCircuit, SlidersHorizontal,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { AiChat } from "@/components/AiChat";
 import { AIAvatar } from "@/components/AIAvatar";
 import { ProfileModal } from "@/components/ProfileModal";
 import { LightningBolts } from "@/components/LightningBolts";
@@ -616,7 +615,6 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
         </div>
       </main>
 
-      <AiChat />
       <AIAvatar />
       <FeedbackModal open={showFeedback} onClose={() => setShowFeedback(false)} />
       <ProfileModal
