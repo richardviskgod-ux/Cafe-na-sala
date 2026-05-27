@@ -106,6 +106,7 @@ async function streamSSE(
   const res = await fetch(url, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
+    credentials: "include",
     body: JSON.stringify(body),
   });
   if (!res.ok || !res.body) { onError("Erro na conexão com a IA"); return; }

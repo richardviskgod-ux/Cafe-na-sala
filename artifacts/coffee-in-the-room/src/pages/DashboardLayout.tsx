@@ -5,11 +5,15 @@ import {
   MessageCircle, TrendingUp, Wallet, ChevronLeft, ChevronRight,
   BarChart3, BookOpen, UserCheck, ClipboardList, Palette,
   Sun, Moon, Contrast, Type, X, Minus, Plus, Brain, Store, MessageSquarePlus,
-  LayoutDashboard, Bike, Megaphone, Trophy, Package, Settings2, Star, Percent, RefreshCw, Truck,
-  TrendingDown, Tag, Wallet as WalletIcon, StickyNote, ShoppingCart, PieChart, CheckSquare, ClipboardList as ClipboardListAlt, Megaphone as MegaphoneAlt, Gift, Target, Clock, FileText, FolderKanban, Archive, MapPin, RotateCcw, ClipboardCheck, FileSignature, Car, FolderOpen, PackageSearch, Zap, Receipt, HandCoins, CreditCard, Route, Boxes, BadgePercent, PartyPopper, MessageSquare, BrainCircuit, SlidersHorizontal, ShoppingBag as ShoppingBagAlt, Store as StoreFront,
+  LayoutDashboard, Bike, Megaphone, Trophy, Package, Settings2, Star, RefreshCw, Truck,
+  TrendingDown, Tag, Wallet as WalletIcon, StickyNote, ShoppingCart, PieChart, CheckSquare,
+  Gift, Target, Clock, FileText, FolderKanban, Archive, MapPin, RotateCcw, ClipboardCheck,
+  FileSignature, Car, FolderOpen, PackageSearch, Zap, Receipt, HandCoins, Route, Boxes,
+  BadgePercent, PartyPopper, MessageSquare, BrainCircuit, SlidersHorizontal,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { AiChat } from "@/components/AiChat";
+import { AIAvatar } from "@/components/AIAvatar";
 import { ProfileModal } from "@/components/ProfileModal";
 import { LightningBolts } from "@/components/LightningBolts";
 import { CurrencyWidget } from "@/components/CurrencyWidget";
@@ -35,7 +39,7 @@ const navGroups = [
       { name: "Histórico de Vendas", href: "/sales", icon: ShoppingBag },
       { name: "Clientes", href: "/clients", icon: Users },
       { name: "Propostas Comerciais", href: "/propostas", icon: ClipboardList },
-      { name: "Vitrine & Catálogo", href: "/vitrine", icon: StoreFront },
+      { name: "Vitrine & Catálogo", href: "/vitrine", icon: Store },
       { name: "Loja Interna", href: "/loja", icon: Store },
       { name: "Delivery", href: "/delivery", icon: Bike },
     ],
@@ -73,7 +77,7 @@ const navGroups = [
       { name: "Mapa de Entregas", href: "/mapa-entregas", icon: Route },
       { name: "Controle de Frota", href: "/controle-frota", icon: Car },
       { name: "Fornecedores", href: "/fornecedores", icon: Truck },
-      { name: "Pedidos de Compra", href: "/pedidos-compra", icon: ShoppingBagAlt },
+      { name: "Pedidos de Compra", href: "/pedidos-compra", icon: ShoppingBag },
     ],
   },
   {
@@ -116,16 +120,19 @@ const navGroups = [
     ],
   },
   {
-    label: "Inteligência & Admin",
+    label: "Inteligência Artificial",
     items: [
       { name: "IA & Consultores", href: "/ia", icon: BrainCircuit },
       { name: "Análise de Desempenho", href: "/analise", icon: BarChart3 },
-      { name: "Auditoria", href: "/auditoria", icon: Shield },
-      { name: "Administração", href: "/admin", icon: Shield },
-      { name: "Config. da Loja", href: "/configuracoes-loja", icon: Settings2 },
-      { name: "Configurações", href: "/configuracoes", icon: SlidersHorizontal },
     ],
   },
+];
+
+const CONFIG_NAV = [
+  { name: "Configurações", href: "/configuracoes", icon: SlidersHorizontal },
+  { name: "Config. da Loja", href: "/configuracoes-loja", icon: Settings2 },
+  { name: "Administração", href: "/admin", icon: Shield },
+  { name: "Auditoria", href: "/auditoria", icon: Shield },
 ];
 
 const STORAGE_KEY = "citr-customize";
@@ -337,7 +344,7 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
                     </button>
                   )}
 
-                  {/* Collapsed sidebar: show icons only, no collapse behavior */}
+                  {/* Collapsed sidebar: show icons only, no gap between groups */}
                   {navCollapsed && (
                     <div className="flex flex-col gap-0.5">
                       {group.items.map(item => {
@@ -355,7 +362,6 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
                           </Link>
                         );
                       })}
-                      <div className="h-px bg-white/5 mx-1 my-1" />
                     </div>
                   )}
 
@@ -525,6 +531,28 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
           {/* Currency widgets */}
           {!navCollapsed && <CurrencyWidget />}
 
+          {/* Pinned config links */}
+          <div className={cn("border-t border-white/5 pt-1", navCollapsed ? "mt-1" : "mt-1")}>
+            {CONFIG_NAV.map(item => {
+              const isActive = location.startsWith(item.href);
+              return (
+                <Link key={item.href} href={item.href}>
+                  <div className={cn(
+                    "flex items-center gap-3 px-3 py-2 rounded-xl transition-all duration-150 cursor-pointer",
+                    navCollapsed ? "justify-center px-2" : "",
+                    isActive
+                      ? "bg-primary/20 text-primary border border-primary/30"
+                      : "hover:bg-white/5 text-muted-foreground hover:text-foreground"
+                  )} title={navCollapsed ? item.name : undefined}>
+                    <item.icon className={cn("w-4 h-4 shrink-0", isActive ? "text-primary" : "")} />
+                    {!navCollapsed && <span className="font-medium text-sm">{item.name}</span>}
+                  </div>
+                </Link>
+              );
+            })}
+          </div>
+          <div className="h-px bg-white/10 mx-2 my-1" />
+
           {/* Personalizar button */}
           <button
             onClick={() => setShowCustom(v => !v)}
@@ -589,6 +617,7 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
       </main>
 
       <AiChat />
+      <AIAvatar />
       <FeedbackModal open={showFeedback} onClose={() => setShowFeedback(false)} />
       <ProfileModal
         open={showProfile}
