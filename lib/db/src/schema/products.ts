@@ -8,6 +8,10 @@ export const productsTable = pgTable("products", {
   name: text("name").notNull(),
   price: numeric("price", { precision: 10, scale: 2 }).notNull(),
   stock: integer("stock").notNull().default(0),
+  minStock: integer("min_stock").notNull().default(0),
+  costPrice: numeric("cost_price", { precision: 10, scale: 2 }).notNull().default("0"),
+  category: text("category"),
+  sku: text("sku"),
 });
 
 export const insertProductSchema = createInsertSchema(productsTable).omit({ id: true });

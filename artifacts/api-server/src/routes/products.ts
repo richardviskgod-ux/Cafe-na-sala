@@ -16,7 +16,11 @@ router.get("/products", async (req, res) => {
     .from(productsTable)
     .where(eq(productsTable.userId, req.user.id))
     .orderBy(productsTable.id);
-  res.json(products.map((p) => ({ id: p.id, name: p.name, price: parseFloat(p.price), stock: p.stock })));
+  res.json(products.map((p) => ({
+    id: p.id, name: p.name, price: parseFloat(p.price), stock: p.stock,
+    minStock: p.minStock, costPrice: parseFloat(p.costPrice ?? "0"),
+    category: p.category, sku: p.sku,
+  })));
 });
 
 router.post("/products", async (req, res) => {
@@ -47,6 +51,20 @@ router.patch("/products/:id", async (req, res) => {
     .returning();
   if (!updated) { res.status(404).json({ error: "Produto não encontrado" }); return; }
   res.json({ id: updated.id, name: updated.name, price: parseFloat(updated.price), stock: updated.stock });
+});
+
+router.patch("/products/:id/extra", async (req, res) => {
+  if (!req.isAuthenticated()) { res.status(401).json({ error: "Unauthorized" }); return; }
+  const id = parseInt(req.params.id);
+  const { minStock, costPrice, category, sku } = req.body;
+  const [updated] = await db.update(productsTable).set({
+    minStock: minStock !== undefined ? parseInt(minStock) : undefined,
+    costPrice: costPrice !== undefined ? String(parseFloat(costPrice)) : undefined,
+    category: category ?? null,
+    sku: sku ?? null,
+  }).where(and(eq(productsTable.id, id), eq(productsTable.userId, req.user.id))).returning();
+  if (!updated) { res.status(404).json({ error: "Produto não encontrado" }); return; }
+  res.json({ id: updated.id, name: updated.name, price: parseFloat(updated.price), stock: updated.stock, minStock: updated.minStock, costPrice: parseFloat(updated.costPrice ?? "0"), category: updated.category, sku: updated.sku });
 });
 
 router.post("/products/:id/sell", async (req, res) => {

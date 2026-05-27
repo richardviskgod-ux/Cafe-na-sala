@@ -3,6 +3,7 @@ import { addPointsToUser } from "./profile";
 import { db, salesTable, productsTable, clientsTable, cashFlowTable } from "@workspace/db";
 import { and, eq } from "drizzle-orm";
 import { CreateSaleBody, DeleteProductParams } from "@workspace/api-zod";
+import { logAudit } from "../lib/audit";
 
 const router: IRouter = Router();
 
@@ -106,6 +107,7 @@ router.post("/sales", async (req, res) => {
   });
 
   await addPointsToUser(uid, 10);
+  await logAudit({ userId: uid, action: "SALE", entity: "sale", entityId: sale.id, description: `Venda de "${body.productName}" para ${body.clientName} — R$ ${totalValue.toFixed(2)}`, details: { quantity: body.quantity, paymentMethod: body.paymentMethod, totalValue } });
 
   res.status(201).json({
     id: sale.id,
@@ -124,6 +126,7 @@ router.delete("/sales/:id", async (req, res) => {
   if (!req.isAuthenticated()) { res.status(401).json({ error: "Unauthorized" }); return; }
   const { id } = DeleteProductParams.parse({ id: parseInt(req.params.id) });
   await db.delete(salesTable).where(and(eq(salesTable.id, id), eq(salesTable.userId, req.user.id)));
+  await logAudit({ userId: req.user.id, action: "DELETE", entity: "sale", entityId: id, description: `Venda #${id} cancelada/removida` });
   res.json({ success: true });
 });
 

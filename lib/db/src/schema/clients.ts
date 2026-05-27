@@ -13,6 +13,7 @@ export const clientsTable = pgTable("clients", {
   totalPurchases: numeric("total_purchases", { precision: 10, scale: 2 }).notNull().default("0"),
   totalPaid: numeric("total_paid", { precision: 10, scale: 2 }).notNull().default("0"),
   balance: numeric("balance", { precision: 10, scale: 2 }).notNull().default("0"),
+  cashbackBalance: numeric("cashback_balance", { precision: 10, scale: 2 }).notNull().default("0"),
 });
 
 export const insertClientSchema = createInsertSchema(clientsTable).omit({ id: true });

@@ -1,5 +1,5 @@
 import { useState, useMemo } from "react";
-import { BarChart3, TrendingUp, TrendingDown, DollarSign, Package, Download } from "lucide-react";
+import { BarChart3, TrendingUp, TrendingDown, DollarSign, Package, Download, UserCheck, Tag } from "lucide-react";
 import { DashboardLayout } from "./DashboardLayout";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -20,7 +20,7 @@ function exportCSV(data: any[], filename: string) {
 type MonthStat = { month: string; income: number; expense: number; net: number };
 
 export default function Relatorios() {
-  const [activeTab, setActiveTab] = useState<"dre" | "abc" | "cashflow">("dre");
+  const [activeTab, setActiveTab] = useState<"dre" | "abc" | "cashflow" | "sellers" | "categories">("dre");
 
   const { data: sales = [] } = useListSales();
   const { data: cashflow = [] } = useListCashFlow();
@@ -73,17 +73,51 @@ export default function Relatorios() {
 
   const maxBar = Math.max(...dreData.map(m => Math.max(m.income, m.expense)), 1);
 
+  // ─── By Seller ──────────────────────────────────────────────────────────────
+  const sellerData = useMemo(() => {
+    const map: Record<string, { name: string; revenue: number; qty: number; avgTicket: number }> = {};
+    sales.forEach((s: any) => {
+      const key = s.sellerName || "Sem vendedor";
+      if (!map[key]) map[key] = { name: key, revenue: 0, qty: 0, avgTicket: 0 };
+      map[key].revenue += parseFloat(s.totalValue) || 0;
+      map[key].qty += 1;
+    });
+    return Object.values(map).sort((a, b) => b.revenue - a.revenue).map(s => ({
+      ...s, avgTicket: s.qty > 0 ? s.revenue / s.qty : 0
+    }));
+  }, [sales]);
+
+  // ─── By Category ─────────────────────────────────────────────────────────────
+  const categoryData = useMemo(() => {
+    const map: Record<string, { name: string; revenue: number; qty: number }> = {};
+    sales.forEach((s: any) => {
+      const prod = (products as any[]).find(p => p.id === s.productId);
+      const cat = prod?.category || "Sem categoria";
+      if (!map[cat]) map[cat] = { name: cat, revenue: 0, qty: 0 };
+      map[cat].revenue += parseFloat(s.totalValue) || 0;
+      map[cat].qty += s.quantity || 1;
+    });
+    const sorted = Object.values(map).sort((a, b) => b.revenue - a.revenue);
+    const total = sorted.reduce((s, c) => s + c.revenue, 0);
+    return sorted.map(c => ({ ...c, pct: total > 0 ? (c.revenue / total) * 100 : 0 }));
+  }, [sales, products]);
+
+  const maxSellerRev = Math.max(...sellerData.map(s => s.revenue), 1);
+  const maxCatRev = Math.max(...categoryData.map(c => c.revenue), 1);
+
   return (
     <DashboardLayout>
       <div className="flex justify-between items-start mb-8">
         <div>
           <h1 className="text-4xl font-display font-bold text-white mb-2">Relatórios</h1>
-          <p className="text-muted-foreground">DRE, Curva ABC e análise financeira</p>
+          <p className="text-muted-foreground">DRE, Curva ABC, análise por vendedor e categoria</p>
         </div>
         <Button variant="outline" className="border-white/10 text-muted-foreground hover:text-white"
           onClick={() => {
             if (activeTab === "dre") exportCSV(dreData.map(m => ({ Mês: formatMonth(m.month), Receita: m.income.toFixed(2), Despesas: m.expense.toFixed(2), Resultado: m.net.toFixed(2) })), "dre.csv");
             if (activeTab === "abc") exportCSV(abcData.map(p => ({ Produto: p.name, Receita: p.revenue.toFixed(2), Quantidade: p.qty, "% Total": p.pct.toFixed(1), Curva: p.curve })), "curva_abc.csv");
+            if (activeTab === "sellers") exportCSV(sellerData.map(s => ({ Vendedor: s.name, Receita: s.revenue.toFixed(2), Vendas: s.qty, "Ticket Médio": s.avgTicket.toFixed(2) })), "vendedores.csv");
+            if (activeTab === "categories") exportCSV(categoryData.map(c => ({ Categoria: c.name, Receita: c.revenue.toFixed(2), Quantidade: c.qty, "%": c.pct.toFixed(1) })), "categorias.csv");
           }}>
           <Download className="w-4 h-4 mr-2" />
           Exportar CSV
@@ -113,12 +147,16 @@ export default function Relatorios() {
       </div>
 
       {/* Tab nav */}
-      <div className="flex gap-2 mb-6">
-        {(["dre", "abc", "cashflow"] as const).map(t => (
+      <div className="flex flex-wrap gap-2 mb-6">
+        {(["dre", "abc", "cashflow", "sellers", "categories"] as const).map(t => (
           <Button key={t} size="sm" variant={activeTab === t ? "default" : "outline"}
             className={activeTab !== t ? "border-white/10 text-muted-foreground" : ""}
             onClick={() => setActiveTab(t)}>
-            {t === "dre" ? "DRE Mensal" : t === "abc" ? "Curva ABC" : "Fluxo de Caixa"}
+            {t === "dre" ? "DRE Mensal"
+              : t === "abc" ? "Curva ABC"
+              : t === "cashflow" ? "Fluxo de Caixa"
+              : t === "sellers" ? "Por Vendedor"
+              : "Por Categoria"}
           </Button>
         ))}
       </div>
@@ -241,6 +279,84 @@ export default function Relatorios() {
                 </CardContent>
               </Card>
             ))}
+        </div>
+      )}
+
+      {/* By Seller */}
+      {activeTab === "sellers" && (
+        <div className="space-y-4">
+          {sellerData.length === 0 && (
+            <div className="py-12 text-center text-muted-foreground border border-dashed border-white/10 rounded-2xl">
+              Nenhuma venda registrada ainda.
+            </div>
+          )}
+          {sellerData.map((s, i) => (
+            <Card key={s.name} className="bg-black/20 border-white/5">
+              <CardContent className="p-5">
+                <div className="flex items-center gap-4 mb-3">
+                  <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-violet-500/40 to-primary/40 flex items-center justify-center text-white font-bold shrink-0">
+                    {s.name[0].toUpperCase()}
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-center gap-2">
+                      <p className="text-white font-semibold truncate">{s.name}</p>
+                      {i === 0 && <span className="text-xs text-yellow-400 bg-yellow-400/10 px-1.5 py-0.5 rounded-full font-medium shrink-0">⭐ Top</span>}
+                    </div>
+                    <p className="text-xs text-muted-foreground">{s.qty} venda{s.qty !== 1 ? "s" : ""}</p>
+                  </div>
+                  <div className="text-right shrink-0">
+                    <p className="text-emerald-400 font-bold">{formatCurrency(s.revenue)}</p>
+                    <p className="text-xs text-muted-foreground">ticket: {formatCurrency(s.avgTicket)}</p>
+                  </div>
+                </div>
+                <div className="h-2 bg-white/5 rounded-full overflow-hidden">
+                  <div className="h-full bg-violet-500 rounded-full transition-all" style={{ width: `${(s.revenue / maxSellerRev) * 100}%` }} />
+                </div>
+              </CardContent>
+            </Card>
+          ))}
+        </div>
+      )}
+
+      {/* By Category */}
+      {activeTab === "categories" && (
+        <div className="space-y-4">
+          {categoryData.length === 0 && (
+            <div className="py-12 text-center text-muted-foreground border border-dashed border-white/10 rounded-2xl">
+              Nenhuma venda registrada ou produtos sem categoria.
+            </div>
+          )}
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-4">
+            {categoryData.slice(0, 4).map(c => (
+              <Card key={c.name} className="bg-primary/5 border-primary/20">
+                <CardContent className="p-3">
+                  <p className="text-xs text-muted-foreground truncate">{c.name}</p>
+                  <p className="text-lg font-bold text-white mt-0.5">{formatCurrency(c.revenue)}</p>
+                  <p className="text-xs text-primary font-medium">{c.pct.toFixed(1)}% do total</p>
+                </CardContent>
+              </Card>
+            ))}
+          </div>
+          {categoryData.map((c, i) => (
+            <Card key={c.name} className="bg-black/20 border-white/5">
+              <CardContent className="p-4 flex items-center gap-4">
+                <span className="text-sm text-muted-foreground font-mono w-6 text-right shrink-0">{i + 1}</span>
+                <div className="flex-1 min-w-0">
+                  <div className="flex justify-between items-center mb-1">
+                    <p className="text-white font-medium truncate">{c.name}</p>
+                    <p className="text-white font-bold shrink-0 ml-2">{formatCurrency(c.revenue)}</p>
+                  </div>
+                  <div className="h-1.5 bg-white/5 rounded-full overflow-hidden">
+                    <div className="h-full bg-primary rounded-full transition-all" style={{ width: `${(c.revenue / maxCatRev) * 100}%` }} />
+                  </div>
+                  <div className="flex justify-between text-xs text-muted-foreground mt-1">
+                    <span>{c.qty} unidades vendidas</span>
+                    <span>{c.pct.toFixed(1)}%</span>
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+          ))}
         </div>
       )}
     </DashboardLayout>

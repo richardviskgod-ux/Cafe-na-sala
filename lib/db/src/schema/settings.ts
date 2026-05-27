@@ -1,0 +1,23 @@
+import { pgTable, serial, varchar, text, timestamp } from "drizzle-orm/pg-core";
+
+export const settingsTable = pgTable("settings", {
+  id: serial("id").primaryKey(),
+  userId: varchar("user_id", { length: 255 }).notNull().unique(),
+  storeName: varchar("store_name", { length: 255 }),
+  cnpj: varchar("cnpj", { length: 20 }),
+  address: text("address"),
+  phone: varchar("phone", { length: 30 }),
+  whatsapp: varchar("whatsapp", { length: 30 }),
+  email: varchar("email", { length: 255 }),
+  openTime: varchar("open_time", { length: 10 }),
+  closeTime: varchar("close_time", { length: 10 }),
+  workDays: varchar("work_days", { length: 100 }),
+  currency: varchar("currency", { length: 10 }).default("BRL"),
+  timezone: varchar("timezone", { length: 50 }).default("America/Sao_Paulo"),
+  logoUrl: text("logo_url"),
+  welcomeMessage: text("welcome_message"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+});
+
+export type Settings = typeof settingsTable.$inferSelect;

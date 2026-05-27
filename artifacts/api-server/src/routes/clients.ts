@@ -23,6 +23,7 @@ function formatClient(c: typeof clientsTable.$inferSelect) {
     totalPurchases: parseFloat(c.totalPurchases),
     totalPaid: parseFloat(c.totalPaid),
     balance: parseFloat(c.balance),
+    cashbackBalance: parseFloat(c.cashbackBalance ?? "0"),
   };
 }
 
@@ -101,6 +102,25 @@ router.post("/clients/:id/payment", async (req, res) => {
   const [updated] = await db
     .update(clientsTable)
     .set({ totalPaid: String(newPaid), balance: String(newBalance) })
+    .where(and(eq(clientsTable.id, id), eq(clientsTable.userId, req.user.id)))
+    .returning();
+  res.json(formatClient(updated));
+});
+
+router.patch("/clients/:id/cashback", async (req, res) => {
+  if (!req.isAuthenticated()) { res.status(401).json({ error: "Unauthorized" }); return; }
+  const id = parseInt(req.params.id);
+  const { delta } = req.body;
+  if (delta === undefined || isNaN(parseFloat(delta))) {
+    res.status(400).json({ error: "delta is required" }); return;
+  }
+  const [client] = await db.select().from(clientsTable)
+    .where(and(eq(clientsTable.id, id), eq(clientsTable.userId, req.user.id)));
+  if (!client) { res.status(404).json({ error: "Client not found" }); return; }
+  const current = parseFloat(client.cashbackBalance ?? "0");
+  const newBalance = Math.max(0, current + parseFloat(delta));
+  const [updated] = await db.update(clientsTable)
+    .set({ cashbackBalance: String(newBalance) })
     .where(and(eq(clientsTable.id, id), eq(clientsTable.userId, req.user.id)))
     .returning();
   res.json(formatClient(updated));
