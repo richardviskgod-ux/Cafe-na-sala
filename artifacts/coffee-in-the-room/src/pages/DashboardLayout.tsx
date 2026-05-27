@@ -39,6 +39,7 @@ const navGroups = [
   {
     label: "Operações",
     items: [
+      { name: "Funcionários", href: "/funcionarios", icon: Users },
       { name: "Vendedores", href: "/vendedores", icon: UserCheck },
       { name: "Ordens de Serviço", href: "/orders", icon: Wrench },
       { name: "Calendário", href: "/calendar", icon: Calendar },

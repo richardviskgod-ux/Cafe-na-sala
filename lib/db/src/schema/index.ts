@@ -10,3 +10,4 @@ export * from "./bills";
 export * from "./quotes";
 export * from "./profile";
 export * from "./feedback";
+export * from "./employees";
