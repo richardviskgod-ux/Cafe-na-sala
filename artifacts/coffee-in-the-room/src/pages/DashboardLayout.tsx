@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { AIAvatar } from "@/components/AIAvatar";
+import { AuroraOnboarding, hasCompletedOnboarding } from "@/components/AuroraOnboarding";
 import { ProfileModal } from "@/components/ProfileModal";
 import { LightningBolts } from "@/components/LightningBolts";
 import { CurrencyWidget } from "@/components/CurrencyWidget";
@@ -39,7 +40,6 @@ const navGroups = [
       { name: "Clientes", href: "/clients", icon: Users },
       { name: "Propostas Comerciais", href: "/propostas", icon: ClipboardList },
       { name: "Vitrine & Catálogo", href: "/vitrine", icon: Store },
-      { name: "Loja Interna", href: "/loja", icon: Store },
       { name: "Delivery", href: "/delivery", icon: Bike },
     ],
   },
@@ -136,6 +136,19 @@ const CONFIG_NAV = [
 
 const STORAGE_KEY = "citr-customize";
 const NAV_GROUPS_KEY = "citr-nav-groups";
+const HIDDEN_TABS_KEY = (uid: string) => `citr-hidden-tabs-${uid}`;
+
+function loadHiddenTabs(uid: string): string[] {
+  try {
+    const saved = localStorage.getItem(HIDDEN_TABS_KEY(uid));
+    if (saved) return JSON.parse(saved);
+  } catch {}
+  return [];
+}
+
+function saveHiddenTabs(uid: string, tabs: string[]) {
+  localStorage.setItem(HIDDEN_TABS_KEY(uid), JSON.stringify(tabs));
+}
 
 interface CustomSettings {
   brightness: number;
@@ -193,6 +206,29 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
   }
   const panelRef = useRef<HTMLDivElement>(null);
   const { user, logout } = useAuth();
+
+  const userId = user?.id ?? "guest";
+  const [hiddenTabs, setHiddenTabs] = useState<string[]>(() => loadHiddenTabs(userId));
+  const [onboardingDone, setOnboardingDone] = useState<boolean>(() => hasCompletedOnboarding(userId));
+  const [customTab, setCustomTab] = useState<"visual" | "abas">("visual");
+
+  // Reload per-user prefs when userId changes (new login)
+  useEffect(() => {
+    setHiddenTabs(loadHiddenTabs(userId));
+    setOnboardingDone(hasCompletedOnboarding(userId));
+  }, [userId]);
+
+  function toggleHideTab(href: string) {
+    setHiddenTabs(prev => {
+      const next = prev.includes(href) ? prev.filter(h => h !== href) : [...prev, href];
+      saveHiddenTabs(userId, next);
+      return next;
+    });
+  }
+
+  function isVisible(href: string) {
+    return !hiddenTabs.includes(href);
+  }
   const { data: clients } = useListClients();
   const { data: cashflow = [] } = useListCashFlow();
   const { toast } = useToast();
@@ -294,7 +330,7 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
         <nav className="flex md:flex-col gap-1 flex-1 p-2 overflow-x-auto md:overflow-y-auto md:overflow-x-visible no-scrollbar">
           {/* Mobile: flat list */}
           <div className="flex md:hidden gap-1 overflow-x-auto no-scrollbar w-full">
-            {navGroups.flatMap(g => g.items).map(item => {
+            {navGroups.flatMap(g => g.items).filter(item => isVisible(item.href)).map(item => {
               const isActive = location.startsWith(item.href);
               return (
                 <Link key={item.href} href={item.href}>
@@ -346,7 +382,7 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
                   {/* Collapsed sidebar: show icons only, no gap between groups */}
                   {navCollapsed && (
                     <div className="flex flex-col gap-0.5">
-                      {group.items.map(item => {
+                      {group.items.filter(item => isVisible(item.href)).map(item => {
                         const isActive = location.startsWith(item.href);
                         return (
                           <Link key={item.href} href={item.href}>
@@ -371,7 +407,7 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
                       isCollapsed ? "max-h-0 opacity-0" : "max-h-[600px] opacity-100"
                     )}>
                       <div className="flex flex-col gap-0.5 pb-0.5">
-                        {group.items.map(item => {
+                        {group.items.filter(item => isVisible(item.href)).map(item => {
                           const isActive = location.startsWith(item.href);
                           return (
                             <Link key={item.href} href={item.href}>
@@ -422,7 +458,29 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
                 </div>
               </div>
 
-              <div className="p-4 space-y-5">
+              {/* Tab switcher */}
+              <div className="flex gap-1 mx-4 mt-3 mb-0 bg-black/30 p-1 rounded-xl">
+                <button
+                  onClick={() => setCustomTab("visual")}
+                  className={cn(
+                    "flex-1 py-1.5 rounded-lg text-xs font-semibold transition-all",
+                    customTab === "visual" ? "bg-primary/20 text-primary" : "text-muted-foreground hover:text-white"
+                  )}
+                >
+                  Visual
+                </button>
+                <button
+                  onClick={() => setCustomTab("abas")}
+                  className={cn(
+                    "flex-1 py-1.5 rounded-lg text-xs font-semibold transition-all",
+                    customTab === "abas" ? "bg-primary/20 text-primary" : "text-muted-foreground hover:text-white"
+                  )}
+                >
+                  Abas ({hiddenTabs.length > 0 ? `${hiddenTabs.length} oculta${hiddenTabs.length > 1 ? "s" : ""}` : "todas visíveis"})
+                </button>
+              </div>
+
+              {customTab === "visual" && <div className="p-4 space-y-5">
                 {/* Brightness */}
                 <div className="space-y-2">
                   <div className="flex items-center justify-between">
@@ -523,7 +581,59 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
                     />
                   </button>
                 </div>
-              </div>
+              </div>}
+
+              {/* Abas tab */}
+              {customTab === "abas" && (
+                <div className="px-4 py-3">
+                  <p className="text-xs text-muted-foreground mb-3 leading-relaxed">
+                    Ative ou desative as abas do menu. As páginas continuam existindo — apenas ficam ocultas da navegação. Configuração exclusiva da sua conta.
+                  </p>
+                  <div className="space-y-0.5 max-h-[320px] overflow-y-auto no-scrollbar pr-1">
+                    {navGroups.map(group => (
+                      <div key={group.label} className="mb-2">
+                        <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground/50 px-1 mb-1">{group.label}</p>
+                        {group.items.map(item => {
+                          const visible = isVisible(item.href);
+                          const Icon = item.icon;
+                          return (
+                            <button
+                              key={item.href}
+                              onClick={() => toggleHideTab(item.href)}
+                              className={cn(
+                                "w-full flex items-center gap-2.5 px-2.5 py-2 rounded-xl transition-all text-left",
+                                visible ? "hover:bg-white/5" : "opacity-50 hover:opacity-70 hover:bg-white/5"
+                              )}
+                            >
+                              <Icon className={cn("w-3.5 h-3.5 shrink-0", visible ? "text-primary" : "text-muted-foreground")} />
+                              <span className={cn("flex-1 text-xs font-medium", visible ? "text-white/80" : "text-muted-foreground line-through")}>
+                                {item.name}
+                              </span>
+                              <div className={cn(
+                                "relative w-9 h-5 rounded-full transition-colors shrink-0",
+                                visible ? "bg-primary" : "bg-white/10"
+                              )}>
+                                <span className={cn(
+                                  "absolute top-0.5 w-4 h-4 rounded-full bg-white shadow transition-transform",
+                                  visible ? "left-0.5 translate-x-4" : "left-0.5"
+                                )} style={{ transform: visible ? "translateX(16px)" : "translateX(0)" }} />
+                              </div>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    ))}
+                  </div>
+                  {hiddenTabs.length > 0 && (
+                    <button
+                      onClick={() => { saveHiddenTabs(userId, []); setHiddenTabs([]); }}
+                      className="w-full mt-3 py-1.5 rounded-xl border border-white/10 text-xs text-muted-foreground hover:text-white hover:bg-white/5 transition-colors"
+                    >
+                      Mostrar todas as abas
+                    </button>
+                  )}
+                </div>
+              )}
             </div>
           )}
 
@@ -623,6 +733,12 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
         userName={displayName}
         userAvatar={user?.profileImageUrl ?? undefined}
       />
+      {!onboardingDone && (
+        <AuroraOnboarding
+          userId={userId}
+          onComplete={() => setOnboardingDone(true)}
+        />
+      )}
     </div>
   );
 }
