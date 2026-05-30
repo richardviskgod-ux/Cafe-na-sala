@@ -194,11 +194,19 @@ export default function ConfiguracoesBancarias() {
               <Smartphone className="w-5 h-5 text-emerald-400" /> Chave PIX
             </h2>
             <div>
-              <label className="text-xs text-muted-foreground mb-1 flex items-center gap-1.5"><Hash className="w-3 h-3" /> Chave PIX</label>
+              <label className="text-xs text-muted-foreground mb-1 flex items-center gap-1.5"><Hash className="w-3 h-3" /> Chave PIX para recebimento</label>
               <Input value={form.pixKey || ""} onChange={e => setForm(f => ({ ...f, pixKey: e.target.value }))}
                 placeholder="CPF, CNPJ, e-mail, telefone ou chave aleatória"
                 className="bg-black/30 border-white/10 text-white" />
-              <p className="text-xs text-muted-foreground mt-1.5">Cadastre a mesma chave PIX que está na sua conta Efí Bank.</p>
+              <p className="text-xs text-muted-foreground mt-1.5">
+                Qualquer chave PIX cadastrada no seu banco. Usada para gerar QR Code no PDV e para cobrar clientes via WhatsApp.
+              </p>
+              {form.pixKey && (
+                <div className="flex items-center gap-1.5 mt-2 text-xs text-emerald-400">
+                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 inline-block" />
+                  Chave salva: <span className="font-mono text-white/80">{form.pixKey}</span>
+                </div>
+              )}
             </div>
           </CardContent>
         </Card>
