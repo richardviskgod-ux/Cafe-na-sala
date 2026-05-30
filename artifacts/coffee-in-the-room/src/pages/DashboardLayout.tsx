@@ -926,7 +926,7 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
           <AlertsBell />
         </div>
         <div className="p-4 md:p-8">
-          <div className="absolute top-[-20%] right-[-10%] w-[500px] h-[500px] bg-primary/20 rounded-full mix-blend-screen filter blur-[120px] pointer-events-none" />
+          <div className="absolute top-[-20%] right-[-10%] w-[500px] h-[500px] bg-primary/20 rounded-full blur-[120px] pointer-events-none opacity-40" />
           <div className="relative z-10 max-w-6xl mx-auto">{children}</div>
         </div>
       </main>
