@@ -56,8 +56,8 @@ router.post("/sales", async (req, res) => {
       .where(and(eq(productsTable.name, body.productName), eq(productsTable.userId, uid)));
   }
 
-  const pricePerUnit = product ? parseFloat(product.price) : 0;
-  const totalValue = pricePerUnit * body.quantity;
+  const pricePerUnit = product ? parseFloat(product.price) : (body.unitPrice ?? 0);
+  const totalValue = body.totalValue ?? (pricePerUnit * body.quantity);
   const installmentValue = totalValue / installments;
 
   if (body.clientName !== "Avulso" && body.clientName.trim() !== "") {

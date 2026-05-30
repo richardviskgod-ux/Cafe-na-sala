@@ -10,6 +10,7 @@ import {
   Gift, Target, Clock, FileText, FolderKanban, Archive, MapPin, RotateCcw, ClipboardCheck,
   FileSignature, Car, FolderOpen, PackageSearch, Zap, Receipt, HandCoins, Route, Boxes,
   BadgePercent, PartyPopper, MessageSquare, BrainCircuit, SlidersHorizontal, ImageIcon, Trash2,
+  Lock, KeyRound, Loader2, Landmark,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { AIAvatar } from "@/components/AIAvatar";
@@ -131,6 +132,7 @@ const CONFIG_NAV = [
   { name: "Assinatura", href: "/assinar", icon: Star },
   { name: "Configurações", href: "/configuracoes", icon: SlidersHorizontal },
   { name: "Config. da Loja", href: "/configuracoes-loja", icon: Settings2 },
+  { name: "Config. Bancárias", href: "/configuracoes-bancarias", icon: Landmark },
   { name: "Administração", href: "/admin", icon: Shield },
   { name: "Auditoria", href: "/auditoria", icon: Shield },
 ];
@@ -139,6 +141,8 @@ const STORAGE_KEY = "citr-customize";
 const NAV_GROUPS_KEY = "citr-nav-groups";
 const WALLPAPER_KEY = "citr-wallpaper";
 const HIDDEN_TABS_KEY = (uid: string) => `citr-hidden-tabs-${uid}`;
+const LOCKED_TABS_KEY = (uid: string) => `citr-locked-tabs-${uid}`;
+const DASH_BASE = import.meta.env.BASE_URL.replace(/\/$/, "");
 
 function loadHiddenTabs(uid: string): string[] {
   try {
@@ -147,9 +151,18 @@ function loadHiddenTabs(uid: string): string[] {
   } catch {}
   return [];
 }
-
 function saveHiddenTabs(uid: string, tabs: string[]) {
   localStorage.setItem(HIDDEN_TABS_KEY(uid), JSON.stringify(tabs));
+}
+function loadLockedTabs(uid: string): string[] {
+  try {
+    const saved = localStorage.getItem(LOCKED_TABS_KEY(uid));
+    if (saved) return JSON.parse(saved);
+  } catch {}
+  return [];
+}
+function saveLockedTabs(uid: string, tabs: string[]) {
+  localStorage.setItem(LOCKED_TABS_KEY(uid), JSON.stringify(tabs));
 }
 
 interface CustomSettings {
@@ -193,7 +206,7 @@ function loadGroupCollapsed(): Record<string, boolean> {
 }
 
 export function DashboardLayout({ children }: { children: React.ReactNode }) {
-  const [location] = useLocation();
+  const [location, navigate] = useLocation();
   const [navCollapsed, setNavCollapsed] = useState(false);
   const [showCustom, setShowCustom] = useState(false);
   const [showProfile, setShowProfile] = useState(false);
@@ -233,6 +246,12 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
 
   const userId = user?.id ?? null;
   const [hiddenTabs, setHiddenTabs] = useState<string[]>([]);
+  const [lockedTabs, setLockedTabs] = useState<string[]>([]);
+  const [sessionUnlocked, setSessionUnlocked] = useState<string[]>([]);
+  const [pinModal, setPinModal] = useState<{ open: boolean; targetHref: string }>({ open: false, targetHref: "" });
+  const [pinInput, setPinInput] = useState("");
+  const [pinError, setPinError] = useState("");
+  const [pinVerifying, setPinVerifying] = useState(false);
   // Start as true so overlay never flickers on — set to false only if user loaded and not done
   const [onboardingDone, setOnboardingDone] = useState<boolean>(true);
   const [customTab, setCustomTab] = useState<"visual" | "abas">("visual");
@@ -241,6 +260,7 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (!userId) return;
     setHiddenTabs(loadHiddenTabs(userId));
+    setLockedTabs(loadLockedTabs(userId));
     setOnboardingDone(hasCompletedOnboarding(userId));
   }, [userId]);
 
@@ -253,8 +273,54 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
     });
   }
 
-  function isVisible(href: string) {
-    return !hiddenTabs.includes(href);
+  function toggleLockTab(href: string) {
+    if (!userId) return;
+    setLockedTabs(prev => {
+      const next = prev.includes(href) ? prev.filter(h => h !== href) : [...prev, href];
+      saveLockedTabs(userId, next);
+      return next;
+    });
+    setSessionUnlocked(prev => prev.filter(h => h !== href));
+  }
+
+  function isVisible(href: string) { return !hiddenTabs.includes(href); }
+  function isLocked(href: string) { return lockedTabs.includes(href); }
+  function isUnlocked(href: string) { return sessionUnlocked.includes(href); }
+
+  function handleLockedNavClick(e: React.MouseEvent, href: string) {
+    if (isLocked(href) && !isUnlocked(href)) {
+      e.preventDefault();
+      setPinInput("");
+      setPinError("");
+      setPinModal({ open: true, targetHref: href });
+    }
+  }
+
+  async function verifyPin() {
+    if (!pinInput || pinVerifying) return;
+    setPinVerifying(true);
+    setPinError("");
+    try {
+      const r = await fetch(`${DASH_BASE}/api/settings/pin/verify`, {
+        method: "POST", credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ pin: pinInput }),
+      });
+      const data = await r.json();
+      if (data.ok) {
+        setSessionUnlocked(prev => [...prev, pinModal.targetHref]);
+        const dest = pinModal.targetHref;
+        setPinModal({ open: false, targetHref: "" });
+        setPinInput("");
+        navigate(dest);
+      } else {
+        setPinError("PIN incorreto. Tente novamente.");
+      }
+    } catch {
+      setPinError("Erro ao verificar PIN.");
+    } finally {
+      setPinVerifying(false);
+    }
   }
   const { data: clients } = useListClients();
   const { data: cashflow = [] } = useListCashFlow();
@@ -363,13 +429,14 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
           <div className="flex md:hidden gap-1 overflow-x-auto no-scrollbar w-full">
             {navGroups.flatMap(g => g.items).filter(item => isVisible(item.href)).map(item => {
               const isActive = location.startsWith(item.href);
+              const locked = isLocked(item.href) && !isUnlocked(item.href);
               return (
-                <Link key={item.href} href={item.href}>
+                <Link key={item.href} href={item.href} onClick={e => handleLockedNavClick(e, item.href)}>
                   <div className={cn(
                     "flex flex-col items-center px-3 py-2 rounded-xl transition-all cursor-pointer whitespace-nowrap min-w-[56px]",
                     isActive ? "bg-primary/20 text-primary" : "text-muted-foreground hover:bg-white/5"
                   )}>
-                    <item.icon className="w-5 h-5" />
+                    {locked ? <Lock className="w-5 h-5 text-amber-400" /> : <item.icon className="w-5 h-5" />}
                     <span className="text-[10px] mt-0.5 font-medium">{item.name.split(" ")[0]}</span>
                   </div>
                 </Link>
@@ -415,15 +482,18 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
                     <div className="flex flex-col gap-0.5">
                       {group.items.filter(item => isVisible(item.href)).map(item => {
                         const isActive = location.startsWith(item.href);
+                        const locked = isLocked(item.href) && !isUnlocked(item.href);
                         return (
-                          <Link key={item.href} href={item.href}>
+                          <Link key={item.href} href={item.href} onClick={e => handleLockedNavClick(e, item.href)}>
                             <div className={cn(
                               "flex items-center justify-center w-10 h-10 mx-auto rounded-xl transition-all duration-150 cursor-pointer",
                               isActive
                                 ? "bg-primary/20 text-primary border border-primary/30"
-                                : "hover:bg-white/5 text-muted-foreground hover:text-foreground"
-                            )} title={item.name}>
-                              <item.icon className="w-5 h-5 shrink-0" />
+                                : locked
+                                  ? "hover:bg-amber-500/10 text-amber-400/60 hover:text-amber-400"
+                                  : "hover:bg-white/5 text-muted-foreground hover:text-foreground"
+                            )} title={locked ? `🔒 ${item.name}` : item.name}>
+                              {locked ? <Lock className="w-5 h-5 shrink-0" /> : <item.icon className="w-5 h-5 shrink-0" />}
                             </div>
                           </Link>
                         );
@@ -440,16 +510,20 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
                       <div className="flex flex-col gap-0.5 pb-0.5">
                         {group.items.filter(item => isVisible(item.href)).map(item => {
                           const isActive = location.startsWith(item.href);
+                          const locked = isLocked(item.href) && !isUnlocked(item.href);
                           return (
-                            <Link key={item.href} href={item.href}>
+                            <Link key={item.href} href={item.href} onClick={e => handleLockedNavClick(e, item.href)}>
                               <div className={cn(
                                 "flex items-center gap-3 px-3 py-2 rounded-xl transition-all duration-150 cursor-pointer ml-1",
                                 isActive
                                   ? "bg-primary/20 text-primary border border-primary/30"
-                                  : "hover:bg-white/5 text-muted-foreground hover:text-foreground"
+                                  : locked
+                                    ? "hover:bg-amber-500/10 text-amber-400/60 hover:text-amber-400"
+                                    : "hover:bg-white/5 text-muted-foreground hover:text-foreground"
                               )}>
-                                <item.icon className={cn("w-4 h-4 shrink-0", isActive ? "text-primary" : "")} />
-                                <span className="font-medium text-sm">{item.name}</span>
+                                {locked ? <Lock className="w-4 h-4 shrink-0 text-amber-400" /> : <item.icon className={cn("w-4 h-4 shrink-0", isActive ? "text-primary" : "")} />}
+                                <span className="font-medium text-sm flex-1">{item.name}</span>
+                                {locked && <Lock className="w-3 h-3 ml-auto text-amber-400/50 shrink-0" />}
                               </div>
                             </Link>
                           );
@@ -681,30 +755,26 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
                         <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground/50 px-1 mb-1">{group.label}</p>
                         {group.items.map(item => {
                           const visible = isVisible(item.href);
+                          const locked = isLocked(item.href);
                           const Icon = item.icon;
                           return (
-                            <button
-                              key={item.href}
-                              onClick={() => toggleHideTab(item.href)}
-                              className={cn(
-                                "w-full flex items-center gap-2.5 px-2.5 py-2 rounded-xl transition-all text-left",
-                                visible ? "hover:bg-white/5" : "opacity-50 hover:opacity-70 hover:bg-white/5"
-                              )}
-                            >
+                            <div key={item.href} className={cn("flex items-center gap-1.5 px-2 py-1.5 rounded-xl", !visible && "opacity-50")}>
                               <Icon className={cn("w-3.5 h-3.5 shrink-0", visible ? "text-primary" : "text-muted-foreground")} />
-                              <span className={cn("flex-1 text-xs font-medium", visible ? "text-white/80" : "text-muted-foreground line-through")}>
+                              <span className={cn("flex-1 text-xs font-medium truncate", visible ? "text-white/80" : "text-muted-foreground line-through")}>
                                 {item.name}
                               </span>
-                              <div className={cn(
-                                "relative w-9 h-5 rounded-full transition-colors shrink-0",
-                                visible ? "bg-primary" : "bg-white/10"
-                              )}>
-                                <span className={cn(
-                                  "absolute top-0.5 w-4 h-4 rounded-full bg-white shadow transition-transform",
-                                  visible ? "left-0.5 translate-x-4" : "left-0.5"
-                                )} style={{ transform: visible ? "translateX(16px)" : "translateX(0)" }} />
-                              </div>
-                            </button>
+                              <button onClick={() => toggleLockTab(item.href)}
+                                className={cn("p-1 rounded-lg transition-all shrink-0", locked ? "text-amber-400 bg-amber-500/10" : "text-muted-foreground/30 hover:text-muted-foreground hover:bg-white/5")}
+                                title={locked ? "Remover cadeado" : "Bloquear com PIN"}>
+                                <Lock className="w-3 h-3" />
+                              </button>
+                              <button onClick={() => toggleHideTab(item.href)} className="shrink-0" title={visible ? "Ocultar" : "Mostrar"}>
+                                <div className={cn("relative w-9 h-5 rounded-full transition-colors", visible ? "bg-primary" : "bg-white/10")}>
+                                  <span className="absolute top-0.5 left-0.5 w-4 h-4 rounded-full bg-white shadow transition-transform"
+                                    style={{ transform: visible ? "translateX(16px)" : "translateX(0)" }} />
+                                </div>
+                              </button>
+                            </div>
                           );
                         })}
                       </div>
@@ -810,6 +880,43 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
           <div className="relative z-10 max-w-6xl mx-auto">{children}</div>
         </div>
       </main>
+
+      {/* PIN Modal */}
+      {pinModal.open && (
+        <div className="fixed inset-0 z-[200] flex items-center justify-center bg-black/80 backdrop-blur-sm">
+          <div className="bg-[#0f0f14] border border-white/10 rounded-2xl p-8 w-full max-w-xs shadow-2xl flex flex-col items-center gap-5">
+            <div className="w-14 h-14 bg-amber-500/10 border border-amber-500/20 rounded-2xl flex items-center justify-center">
+              <Lock className="w-7 h-7 text-amber-400" />
+            </div>
+            <div className="text-center">
+              <h2 className="text-lg font-bold text-white">Aba Protegida</h2>
+              <p className="text-xs text-muted-foreground mt-1">Digite o PIN do dono para acessar esta seção.</p>
+            </div>
+            <div className="w-full space-y-3">
+              <input
+                type="password" inputMode="numeric" maxLength={8}
+                value={pinInput}
+                onChange={e => { setPinInput(e.target.value.replace(/\D/g, "")); setPinError(""); }}
+                onKeyDown={e => e.key === "Enter" && verifyPin()}
+                placeholder="PIN (4-8 dígitos)"
+                className="w-full bg-black/40 border border-white/10 rounded-xl px-4 py-3 text-white text-center text-xl tracking-[0.5em] font-mono outline-none focus:border-amber-500/50"
+                autoFocus
+              />
+              {pinError && (
+                <p className="text-xs text-red-400 text-center">{pinError}</p>
+              )}
+              <button onClick={verifyPin} disabled={pinInput.length < 4 || pinVerifying}
+                className="w-full bg-amber-600 hover:bg-amber-700 disabled:opacity-50 disabled:cursor-not-allowed text-white font-bold py-2.5 rounded-xl transition-colors flex items-center justify-center gap-2">
+                {pinVerifying ? <><Loader2 className="w-4 h-4 animate-spin" /> Verificando...</> : <><KeyRound className="w-4 h-4" /> Entrar</>}
+              </button>
+              <button onClick={() => setPinModal({ open: false, targetHref: "" })}
+                className="w-full text-xs text-muted-foreground hover:text-white transition-colors py-1">
+                Cancelar
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       <AIAvatar />
       <FeedbackModal open={showFeedback} onClose={() => setShowFeedback(false)} />

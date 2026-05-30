@@ -87,6 +87,7 @@ import Auditoria from "./pages/Auditoria";
 import Admin from "./pages/Admin";
 import Configuracoes from "./pages/Configuracoes";
 import ConfiguracoesDaLoja from "./pages/ConfiguracoesDaLoja";
+import ConfiguracoesBancarias from "./pages/ConfiguracoesBancarias";
 
 import NotFound from "./pages/not-found";
 
@@ -197,6 +198,7 @@ function AuthenticatedRoutes() {
       <Route path="/admin" component={Admin} />
       <Route path="/configuracoes" component={Configuracoes} />
       <Route path="/configuracoes-loja" component={ConfiguracoesDaLoja} />
+      <Route path="/configuracoes-bancarias" component={ConfiguracoesBancarias} />
       <Route path="/assinar" component={AssinarPlano} />
 
       {/* Aliases removidos / redirecionamentos de compatibilidade */}

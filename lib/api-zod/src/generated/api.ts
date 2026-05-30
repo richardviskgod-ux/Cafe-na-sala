@@ -179,6 +179,8 @@ export const CreateSaleBody = zod.object({
   installments: zod.number(),
   notes: zod.string().optional(),
   source: zod.string().optional(),
+  unitPrice: zod.number().optional(),
+  totalValue: zod.number().optional(),
 });
 
 /**

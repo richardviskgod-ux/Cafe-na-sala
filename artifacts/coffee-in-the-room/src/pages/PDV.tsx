@@ -151,6 +151,8 @@ export default function PDV() {
           productName: item.name, quantity: item.quantity,
           clientName: clientName || "Avulso",
           paymentMethod: payMethod, installments: 1,
+          unitPrice: item.price,
+          totalValue: item.price * item.quantity,
         });
       }
       queryClient.invalidateQueries({ queryKey: ["/api/sales"] });

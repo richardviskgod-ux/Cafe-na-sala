@@ -24,6 +24,7 @@ export const settingsTable = pgTable("settings", {
   cardProvider: varchar("card_provider", { length: 30 }).default("manual"),
   mercadopagoAccessToken: varchar("mercadopago_access_token", { length: 255 }),
   mercadopagoDeviceId: varchar("mercadopago_device_id", { length: 255 }),
+  ownerPin: varchar("owner_pin", { length: 255 }),
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
 });
