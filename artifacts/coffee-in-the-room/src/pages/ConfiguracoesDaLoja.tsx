@@ -138,27 +138,6 @@ export default function ConfiguracoesDaLoja() {
             </CardContent>
           </Card>
 
-          {/* Payment */}
-          <Card className="bg-black/20 border-white/5">
-            <CardContent className="p-4">
-              <h2 className="text-sm font-semibold text-white flex items-center gap-2 mb-4">
-                <Hash className="w-4 h-4 text-cyan-400" /> Dados Bancários / PIX
-              </h2>
-              <div className="space-y-3">
-                {field("pixKey", "Chave PIX", "CPF, CNPJ, e-mail ou telefone", <Hash className="w-3 h-3" />)}
-                {field("bankName", "Banco", "ex: Banco do Brasil, Nubank", <Building className="w-3 h-3" />)}
-                <div>
-                  <label className="text-xs text-muted-foreground mb-1 block">Moeda</label>
-                  <select value={form.currency || "BRL"} onChange={e => setForm(f => ({ ...f, currency: e.target.value }))}
-                    className="w-full bg-black/30 border border-white/10 rounded-lg px-3 py-2 text-sm text-white">
-                    <option value="BRL">BRL — Real Brasileiro (R$)</option>
-                    <option value="USD">USD — Dólar Americano ($)</option>
-                    <option value="EUR">EUR — Euro (€)</option>
-                  </select>
-                </div>
-              </div>
-            </CardContent>
-          </Card>
         </div>
 
         {/* Preview of receipt */}

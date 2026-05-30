@@ -76,10 +76,11 @@ export default function PDV() {
     try {
       for (const item of cart) {
         await createSale.mutateAsync({
-          productId: item.productId, quantity: item.quantity,
-          totalValue: item.price * item.quantity,
-          clientId: clientId || undefined,
+          productName: item.name,
+          quantity: item.quantity,
+          clientName: clientName || "Avulso",
           paymentMethod: payMethod,
+          installments: 1,
         });
       }
       setSuccess(true);
