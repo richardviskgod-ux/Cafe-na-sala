@@ -83,6 +83,7 @@ export default function PDV() {
   const [discount, setDiscount] = useState("");
   const [isSaving, setIsSaving] = useState(false);
   const [pixModal, setPixModal] = useState<PixModal>({ open: false, qrDataUrl: "", payload: "" });
+  const [pixNotApproved, setPixNotApproved] = useState(false);
   const searchRef = useRef<HTMLInputElement>(null);
   const { toast } = useToast();
   const queryClient = useQueryClient();
@@ -238,9 +239,9 @@ ${change > 0 ? `<div style="display:flex;justify-content:space-between;"><span>T
               </div>
 
               <div className="flex gap-3 w-full">
-                <Button variant="outline" className="flex-1 border-white/10 text-muted-foreground"
-                  onClick={() => setPixModal(m => ({ ...m, open: false }))}>
-                  <X className="w-4 h-4 mr-1" /> Cancelar
+                <Button variant="outline" className="flex-1 border-red-500/30 text-red-400 hover:bg-red-500/10"
+                  onClick={() => { setPixModal(m => ({ ...m, open: false })); setPixNotApproved(true); setTimeout(() => setPixNotApproved(false), 6000); }}>
+                  <X className="w-4 h-4 mr-1" /> Não Aprovado
                 </Button>
                 <Button className="flex-1 bg-emerald-600 hover:bg-emerald-700 font-bold" onClick={confirmPixPayment} disabled={isSaving}>
                   <Check className="w-4 h-4 mr-1" />
@@ -396,10 +397,24 @@ ${change > 0 ? `<div style="display:flex;justify-content:space-between;"><span>T
               )}
 
               {/* PIX hint */}
-              {payMethod === "pix" && (
+              {payMethod === "pix" && !pixNotApproved && (
                 <div className="flex items-center gap-1.5 text-xs text-emerald-400/80 bg-emerald-500/5 border border-emerald-500/10 rounded-lg px-2 py-1.5">
                   <QrCode className="w-3.5 h-3.5 shrink-0" />
                   QR Code será exibido para o cliente escanear.
+                </div>
+              )}
+
+              {/* PIX not approved alert */}
+              {pixNotApproved && (
+                <div className="flex items-start gap-2 bg-red-500/10 border border-red-500/40 rounded-lg px-3 py-2.5 animate-pulse">
+                  <AlertCircle className="w-4 h-4 text-red-400 shrink-0 mt-0.5" />
+                  <div>
+                    <p className="text-xs font-bold text-red-400">Pagamento não aprovado</p>
+                    <p className="text-xs text-red-300/70 mt-0.5">A venda <strong>não foi registrada</strong>. Tente novamente ou escolha outra forma de pagamento.</p>
+                  </div>
+                  <button className="ml-auto text-red-400/50 hover:text-red-400" onClick={() => setPixNotApproved(false)}>
+                    <X className="w-3.5 h-3.5" />
+                  </button>
                 </div>
               )}
 
