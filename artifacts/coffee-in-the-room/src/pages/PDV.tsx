@@ -4,8 +4,8 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useToast } from "@/hooks/use-toast";
-import { useListProducts, useCreateSale } from "@workspace/api-client-react";
-import { useQuery } from "@tanstack/react-query";
+import { useListProducts } from "@workspace/api-client-react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ShoppingCart, Plus, Minus, Trash2, Search, CreditCard, Banknote, Smartphone, Printer, X, Check } from "lucide-react";
 import { formatCurrency } from "@/lib/utils";
 import { cn } from "@/lib/utils";
@@ -13,6 +13,16 @@ import { cn } from "@/lib/utils";
 const BASE = import.meta.env.BASE_URL.replace(/\/$/, "");
 async function apiFetch(path: string) {
   const r = await fetch(`${BASE}${path}`, { credentials: "include" });
+  if (!r.ok) throw new Error(await r.text());
+  return r.json();
+}
+async function apiPost(path: string, body: unknown) {
+  const r = await fetch(`${BASE}${path}`, {
+    method: "POST",
+    credentials: "include",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
   if (!r.ok) throw new Error(await r.text());
   return r.json();
 }
@@ -37,13 +47,14 @@ export default function PDV() {
   const [discount, setDiscount] = useState("");
   const searchRef = useRef<HTMLInputElement>(null);
   const { toast } = useToast();
+  const queryClient = useQueryClient();
 
   const { data: products = [] } = useListProducts();
   const { data: clients = [] } = useQuery<any[]>({ queryKey: ["clients"], queryFn: () => apiFetch("/api/clients") });
   const { data: sellers = [] } = useQuery<any[]>({ queryKey: ["sellers"], queryFn: () => apiFetch("/api/sellers") });
   const { data: settings } = useQuery<any>({ queryKey: ["settings"], queryFn: () => apiFetch("/api/settings"), retry: false });
 
-  const createSale = useCreateSale();
+  const [isSaving, setIsSaving] = useState(false);
 
   const filteredProducts = useMemo(() => (products as any[]).filter(p =>
     !search || p.name.toLowerCase().includes(search.toLowerCase()) || (p.code || "").toLowerCase().includes(search.toLowerCase())
@@ -73,9 +84,10 @@ export default function PDV() {
 
   async function finalizeSale() {
     if (cart.length === 0) { toast({ title: "Carrinho vazio!", variant: "destructive" }); return; }
+    setIsSaving(true);
     try {
       for (const item of cart) {
-        await createSale.mutateAsync({
+        await apiPost("/api/sales", {
           productName: item.name,
           quantity: item.quantity,
           clientName: clientName || "Avulso",
@@ -83,13 +95,14 @@ export default function PDV() {
           installments: 1,
         });
       }
+      queryClient.invalidateQueries({ queryKey: ["/api/sales"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/cashflow"] });
       setSuccess(true);
-      setTimeout(() => {
-        setSuccess(false);
-        clearCart();
-      }, 2500);
+      setTimeout(() => { setSuccess(false); clearCart(); }, 2500);
     } catch (e: any) {
       toast({ title: "Erro ao finalizar venda", description: e.message, variant: "destructive" });
+    } finally {
+      setIsSaving(false);
     }
   }
 
@@ -274,8 +287,8 @@ ${change > 0 ? `<div style="display:flex;justify-content:space-between;"><span>T
                   <Printer className="w-3.5 h-3.5 mr-1" /> Imprimir
                 </Button>
                 <Button className={cn("text-xs font-bold", success ? "bg-emerald-600" : "bg-emerald-600 hover:bg-emerald-700")}
-                  disabled={cart.length === 0 || createSale.isPending || success} onClick={finalizeSale}>
-                  {success ? <><Check className="w-3.5 h-3.5 mr-1" /> Venda OK!</> : createSale.isPending ? "Processando..." : "Finalizar Venda"}
+                  disabled={cart.length === 0 || isSaving || success} onClick={finalizeSale}>
+                  {success ? <><Check className="w-3.5 h-3.5 mr-1" /> Venda OK!</> : isSaving ? "Processando..." : "Finalizar Venda"}
                 </Button>
               </div>
             </CardContent>
