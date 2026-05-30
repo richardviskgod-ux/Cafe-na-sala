@@ -17,6 +17,10 @@ export const settingsTable = pgTable("settings", {
   logoUrl: text("logo_url"),
   welcomeMessage: text("welcome_message"),
   pixKey: varchar("pix_key", { length: 255 }),
+  efiClientId: varchar("efi_client_id", { length: 255 }),
+  efiClientSecret: varchar("efi_client_secret", { length: 255 }),
+  efiCertificateBase64: text("efi_certificate_base64"),
+  efiSandbox: text("efi_sandbox").default("true"),
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
 });

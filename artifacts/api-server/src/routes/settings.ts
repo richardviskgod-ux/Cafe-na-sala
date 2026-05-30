@@ -8,6 +8,7 @@ function fmt(s: typeof settingsTable.$inferSelect) {
   return {
     id: s.id,
     storeName: s.storeName,
+    companyName: s.storeName,
     cnpj: s.cnpj,
     address: s.address,
     phone: s.phone,
@@ -21,6 +22,10 @@ function fmt(s: typeof settingsTable.$inferSelect) {
     logoUrl: s.logoUrl,
     welcomeMessage: s.welcomeMessage,
     pixKey: s.pixKey,
+    efiClientId: s.efiClientId,
+    efiClientSecret: s.efiClientSecret,
+    efiCertificateLoaded: !!s.efiCertificateBase64,
+    efiSandbox: s.efiSandbox !== "false",
     updatedAt: s.updatedAt.toISOString(),
   };
 }
@@ -31,28 +36,42 @@ router.get("/settings", async (req, res) => {
   res.json(row ? fmt(row) : null);
 });
 
+async function upsertSettings(userId: string, body: any) {
+  const {
+    storeName, companyName, cnpj, address, phone, whatsapp, email,
+    openTime, closeTime, workDays, currency, timezone, logoUrl, welcomeMessage,
+    pixKey, efiClientId, efiClientSecret, efiCertificateBase64, efiSandbox,
+  } = body;
+  const name = storeName || companyName;
+  const sandboxVal = efiSandbox === false ? "false" : "true";
+
+  const existing = await db.select().from(settingsTable).where(eq(settingsTable.userId, userId));
+  let row;
+  const fields: any = {
+    storeName: name, cnpj, address, phone, whatsapp, email,
+    openTime, closeTime, workDays, currency, timezone, logoUrl, welcomeMessage,
+    pixKey, efiClientId, efiClientSecret, efiSandbox: sandboxVal,
+    updatedAt: new Date(),
+  };
+  if (efiCertificateBase64) fields.efiCertificateBase64 = efiCertificateBase64;
+
+  if (existing.length > 0) {
+    [row] = await db.update(settingsTable).set(fields).where(eq(settingsTable.userId, userId)).returning();
+  } else {
+    [row] = await db.insert(settingsTable).values({ userId, ...fields }).returning();
+  }
+  return row;
+}
+
 router.put("/settings", async (req, res) => {
   if (!req.isAuthenticated()) { res.status(401).json({ error: "Unauthorized" }); return; }
-  const {
-    storeName, cnpj, address, phone, whatsapp, email,
-    openTime, closeTime, workDays, currency, timezone, logoUrl, welcomeMessage, pixKey,
-  } = req.body;
+  const row = await upsertSettings(req.user.id, req.body);
+  res.json(fmt(row));
+});
 
-  const existing = await db.select().from(settingsTable).where(eq(settingsTable.userId, req.user.id));
-  let row;
-  if (existing.length > 0) {
-    [row] = await db.update(settingsTable).set({
-      storeName, cnpj, address, phone, whatsapp, email,
-      openTime, closeTime, workDays, currency, timezone, logoUrl, welcomeMessage, pixKey,
-      updatedAt: new Date(),
-    }).where(eq(settingsTable.userId, req.user.id)).returning();
-  } else {
-    [row] = await db.insert(settingsTable).values({
-      userId: req.user.id,
-      storeName, cnpj, address, phone, whatsapp, email,
-      openTime, closeTime, workDays, currency, timezone, logoUrl, welcomeMessage, pixKey,
-    }).returning();
-  }
+router.post("/settings", async (req, res) => {
+  if (!req.isAuthenticated()) { res.status(401).json({ error: "Unauthorized" }); return; }
+  const row = await upsertSettings(req.user.id, req.body);
   res.json(fmt(row));
 });
 
