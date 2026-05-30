@@ -141,7 +141,7 @@ const navGroups = [
     label: "Operações",
     emoji: "⚙️",
     color: "text-slate-400",
-    icon: Settings,
+    icon: Settings2,
     items: [
       { name: "Tarefas", href: "/tarefas", icon: CheckSquare },
       { name: "Calendário", href: "/calendar", icon: Calendar },
