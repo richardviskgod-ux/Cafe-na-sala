@@ -7,7 +7,7 @@ import { useToast } from "@/hooks/use-toast";
 import { useListProducts } from "@workspace/api-client-react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
-  ShoppingCart, Plus, Minus, Trash2, Search, CreditCard, Banknote,
+  ShoppingCart, Plus, Minus, Trash2, Search, Banknote,
   Smartphone, Printer, X, Check, QrCode, AlertCircle, Loader2, Zap,
 } from "lucide-react";
 import { formatCurrency } from "@/lib/utils";
@@ -58,8 +58,6 @@ function buildPixPayload(pixKey: string, amount: number, merchantName: string): 
 interface CartItem { productId: number; name: string; price: number; quantity: number; stock?: number; }
 const PAYMENT_METHODS = [
   { key: "dinheiro", label: "Dinheiro", icon: Banknote },
-  { key: "credito", label: "Crédito", icon: CreditCard },
-  { key: "debito", label: "Débito", icon: CreditCard },
   { key: "pix", label: "PIX", icon: Smartphone },
 ];
 
