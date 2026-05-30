@@ -1,7 +1,14 @@
 import { useState, useMemo } from "react";
-import { Plus, User, Trash2, Pencil, ArrowUpCircle, ArrowDownCircle, Search, MessageCircle, Send, CheckCircle2, ChevronRight, X } from "lucide-react";
+import { Plus, User, Trash2, Pencil, ArrowUpCircle, ArrowDownCircle, Search, MessageCircle, Send, CheckCircle2, ChevronRight, X, QrCode } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+
+const BASE = import.meta.env.BASE_URL.replace(/\/$/, "");
+async function apiFetch(path: string) {
+  const r = await fetch(`${BASE}${path}`, { credentials: "include" });
+  if (!r.ok) throw new Error(await r.text());
+  return r.json();
+}
 import { DashboardLayout } from "./DashboardLayout";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -44,6 +51,7 @@ export default function Clients() {
   const queryClient = useQueryClient();
 
   const { data: clients, isLoading } = useListClients();
+  const { data: settings } = useQuery<any>({ queryKey: ["settings"], queryFn: () => apiFetch("/api/settings"), retry: false });
 
   const createClient = useCreateClient({
     mutation: {
@@ -140,6 +148,24 @@ export default function Clients() {
 
   function openWhatsApp(phone: string, clientName: string) {
     window.open(buildWhatsAppUrl(phone, `Olá ${clientName}! Tudo bem? 😊`), "_blank");
+  }
+
+  function sendPixCharge(phone: string, clientName: string, balance: number) {
+    const pixKey = settings?.pixKey;
+    const storeName = settings?.storeName || settings?.companyName || "nossa loja";
+    if (!pixKey) {
+      toast({ title: "Chave PIX não configurada", description: "Acesse Configurações Bancárias para cadastrar.", variant: "destructive" });
+      return;
+    }
+    const valor = formatCurrency(balance);
+    const msg =
+      `Olá ${clientName}! 😊\n\n` +
+      `Passando para lembrar que você tem *${valor}* em aberto com ${storeName}.\n\n` +
+      `Para quitar via *PIX*:\n` +
+      `🔑 Chave: *${pixKey}*\n` +
+      `💰 Valor: *${valor}*\n\n` +
+      `Obrigado! 🙏`;
+    window.open(buildWhatsAppUrl(phone, msg), "_blank");
   }
 
   function startBroadcast() {
@@ -251,6 +277,18 @@ export default function Clients() {
                     >
                       <MessageCircle className="w-3.5 h-3.5 mr-1.5" />
                       WhatsApp
+                    </Button>
+                  )}
+                  {client.phone && client.balance > 0 && (
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="border-amber-500/30 text-amber-400 hover:bg-amber-500/10 flex-1"
+                      onClick={() => sendPixCharge(client.phone!, client.name, client.balance)}
+                      title="Enviar cobrança PIX via WhatsApp"
+                    >
+                      <QrCode className="w-3.5 h-3.5 mr-1.5" />
+                      Cobrar PIX
                     </Button>
                   )}
                   <Button
