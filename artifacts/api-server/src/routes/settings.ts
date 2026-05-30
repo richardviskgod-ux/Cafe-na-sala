@@ -26,6 +26,9 @@ function fmt(s: typeof settingsTable.$inferSelect) {
     efiClientSecret: s.efiClientSecret,
     efiCertificateLoaded: !!s.efiCertificateBase64,
     efiSandbox: s.efiSandbox !== "false",
+    cardProvider: s.cardProvider ?? "manual",
+    mercadopagoAccessToken: s.mercadopagoAccessToken,
+    mercadopagoDeviceId: s.mercadopagoDeviceId,
     updatedAt: s.updatedAt.toISOString(),
   };
 }
@@ -41,6 +44,7 @@ async function upsertSettings(userId: string, body: any) {
     storeName, companyName, cnpj, address, phone, whatsapp, email,
     openTime, closeTime, workDays, currency, timezone, logoUrl, welcomeMessage,
     pixKey, efiClientId, efiClientSecret, efiCertificateBase64, efiSandbox,
+    cardProvider, mercadopagoAccessToken, mercadopagoDeviceId,
   } = body;
   const name = storeName || companyName;
   const sandboxVal = efiSandbox === false ? "false" : "true";
@@ -51,6 +55,7 @@ async function upsertSettings(userId: string, body: any) {
     storeName: name, cnpj, address, phone, whatsapp, email,
     openTime, closeTime, workDays, currency, timezone, logoUrl, welcomeMessage,
     pixKey, efiClientId, efiClientSecret, efiSandbox: sandboxVal,
+    cardProvider, mercadopagoAccessToken, mercadopagoDeviceId,
     updatedAt: new Date(),
   };
   if (efiCertificateBase64) fields.efiCertificateBase64 = efiCertificateBase64;

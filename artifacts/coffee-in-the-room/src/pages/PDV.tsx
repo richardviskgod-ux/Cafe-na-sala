@@ -7,7 +7,7 @@ import { useToast } from "@/hooks/use-toast";
 import { useListProducts } from "@workspace/api-client-react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
-  ShoppingCart, Plus, Minus, Trash2, Search, Banknote,
+  ShoppingCart, Plus, Minus, Trash2, Search, Banknote, CreditCard,
   Smartphone, Printer, X, Check, QrCode, AlertCircle, Loader2, Zap,
 } from "lucide-react";
 import { formatCurrency } from "@/lib/utils";
@@ -56,26 +56,36 @@ function buildPixPayload(pixKey: string, amount: number, merchantName: string): 
 }
 
 interface CartItem { productId: number; name: string; price: number; quantity: number; stock?: number; }
+
 const PAYMENT_METHODS = [
-  { key: "dinheiro", label: "Dinheiro", icon: Banknote },
-  { key: "pix", label: "PIX", icon: Smartphone },
+  { key: "dinheiro",  label: "Dinheiro",  icon: Banknote },
+  { key: "credito",   label: "Crédito",   icon: CreditCard },
+  { key: "debito",    label: "Débito",    icon: CreditCard },
+  { key: "pix",       label: "PIX",       icon: Smartphone },
 ];
 
+const PROVIDER_LABELS: Record<string, string> = {
+  manual: "Maquininha",
+  mercadopago: "Mercado Pago Point",
+  stone: "Stone",
+  cielo: "Cielo LIO",
+  pagbank: "PagBank",
+};
+
 type PixStatus = "idle" | "loading" | "aguardando" | "verificando" | "aprovado" | "cancelado";
+type CardStatus = "idle" | "loading" | "aguardando" | "verificando" | "aprovado" | "recusado";
 
 interface PixModalState {
-  open: boolean;
-  txid: string;
-  qrDataUrl: string;
-  useEfi: boolean;
-  status: PixStatus;
-  errorMsg: string;
+  open: boolean; txid: string; qrDataUrl: string; useEfi: boolean;
+  status: PixStatus; errorMsg: string;
+}
+interface CardModalState {
+  open: boolean; intentId: string; type: "credito" | "debito";
+  status: CardStatus; useMP: boolean; errorMsg: string;
 }
 
-const INITIAL_PIX: PixModalState = {
-  open: false, txid: "", qrDataUrl: "", useEfi: false,
-  status: "idle", errorMsg: "",
-};
+const INITIAL_PIX: PixModalState = { open: false, txid: "", qrDataUrl: "", useEfi: false, status: "idle", errorMsg: "" };
+const INITIAL_CARD: CardModalState = { open: false, intentId: "", type: "credito", status: "idle", useMP: false, errorMsg: "" };
 
 export default function PDV() {
   const [search, setSearch] = useState("");
@@ -89,8 +99,10 @@ export default function PDV() {
   const [discount, setDiscount] = useState("");
   const [isSaving, setIsSaving] = useState(false);
   const [pixModal, setPixModal] = useState<PixModalState>(INITIAL_PIX);
-  const [pixNotApproved, setPixNotApproved] = useState(false);
-  const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const [cardModal, setCardModal] = useState<CardModalState>(INITIAL_CARD);
+  const [notApproved, setNotApproved] = useState(false);
+  const pixPollRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const cardPollRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const searchRef = useRef<HTMLInputElement>(null);
   const { toast } = useToast();
   const queryClient = useQueryClient();
@@ -109,11 +121,11 @@ export default function PDV() {
   const total = Math.max(0, subtotal - discountAmt);
   const change = payMethod === "dinheiro" && cashReceived ? Math.max(0, parseFloat(cashReceived) - total) : 0;
 
-  function stopPolling() {
-    if (pollRef.current) { clearInterval(pollRef.current); pollRef.current = null; }
+  function stopAllPolling() {
+    if (pixPollRef.current) { clearInterval(pixPollRef.current); pixPollRef.current = null; }
+    if (cardPollRef.current) { clearInterval(cardPollRef.current); cardPollRef.current = null; }
   }
-
-  useEffect(() => () => stopPolling(), []);
+  useEffect(() => () => stopAllPolling(), []);
 
   function addToCart(product: any) {
     setCart(prev => {
@@ -128,7 +140,6 @@ export default function PDV() {
   function updateQty(id: number, delta: number) {
     setCart(prev => prev.map(i => i.productId === id ? { ...i, quantity: Math.max(1, i.quantity + delta) } : i).filter(i => i.quantity > 0));
   }
-
   function removeItem(id: number) { setCart(prev => prev.filter(i => i.productId !== id)); }
   function clearCart() { setCart([]); setClientId(null); setClientName(""); setSellerId(null); setDiscount(""); setCashReceived(""); }
 
@@ -137,17 +148,16 @@ export default function PDV() {
     try {
       for (const item of cart) {
         await apiPost("/api/sales", {
-          productName: item.name,
-          quantity: item.quantity,
+          productName: item.name, quantity: item.quantity,
           clientName: clientName || "Avulso",
-          paymentMethod: payMethod,
-          installments: 1,
+          paymentMethod: payMethod, installments: 1,
         });
       }
       queryClient.invalidateQueries({ queryKey: ["/api/sales"] });
       queryClient.invalidateQueries({ queryKey: ["/api/cashflow"] });
       setSuccess(true);
       setPixModal(INITIAL_PIX);
+      setCardModal(INITIAL_CARD);
       setTimeout(() => { setSuccess(false); clearCart(); }, 2500);
     } catch (e: any) {
       toast({ title: "Erro ao finalizar venda", description: e.message, variant: "destructive" });
@@ -156,32 +166,49 @@ export default function PDV() {
     }
   }
 
-  function startEfiPolling(txid: string) {
-    stopPolling();
-    pollRef.current = setInterval(async () => {
+  function startPixPolling(txid: string) {
+    if (pixPollRef.current) clearInterval(pixPollRef.current);
+    pixPollRef.current = setInterval(async () => {
       try {
         setPixModal(m => ({ ...m, status: "verificando" }));
         const resp = await apiFetch(`/api/pix/status/${txid}`);
         if (resp.status === "CONCLUIDA") {
-          stopPolling();
+          clearInterval(pixPollRef.current!); pixPollRef.current = null;
           setPixModal(m => ({ ...m, status: "aprovado" }));
-          setTimeout(() => registerSale(), 1000);
+          setTimeout(() => registerSale(), 800);
         } else {
           setPixModal(m => ({ ...m, status: "aguardando" }));
         }
-      } catch {
-        setPixModal(m => ({ ...m, status: "aguardando" }));
-      }
+      } catch { setPixModal(m => ({ ...m, status: "aguardando" })); }
+    }, 4000);
+  }
+
+  function startCardPolling(intentId: string) {
+    if (cardPollRef.current) clearInterval(cardPollRef.current);
+    cardPollRef.current = setInterval(async () => {
+      try {
+        setCardModal(m => ({ ...m, status: "verificando" }));
+        const resp = await apiFetch(`/api/card/status/${intentId}`);
+        if (resp.state === "FINISHED") {
+          clearInterval(cardPollRef.current!); cardPollRef.current = null;
+          setCardModal(m => ({ ...m, status: "aprovado" }));
+          setTimeout(() => registerSale(), 800);
+        } else if (resp.state === "CANCELED" || resp.state === "ERROR") {
+          clearInterval(cardPollRef.current!); cardPollRef.current = null;
+          setCardModal(m => ({ ...m, status: "recusado" }));
+        } else {
+          setCardModal(m => ({ ...m, status: "aguardando" }));
+        }
+      } catch { setCardModal(m => ({ ...m, status: "aguardando" })); }
     }, 4000);
   }
 
   async function finalizeSale() {
     if (cart.length === 0) { toast({ title: "Carrinho vazio!", variant: "destructive" }); return; }
+    setNotApproved(false);
 
     if (payMethod === "pix") {
-      setPixNotApproved(false);
       const hasEfi = settings?.efiClientId && settings?.efiCertificateLoaded;
-
       if (hasEfi) {
         setPixModal({ open: true, txid: "", qrDataUrl: "", useEfi: true, status: "loading", errorMsg: "" });
         try {
@@ -190,17 +217,14 @@ export default function PDV() {
             ? `data:image/png;base64,${data.imagemQrcode}`
             : await QRCodeLib.toDataURL(data.qrcode, { errorCorrectionLevel: "M", margin: 2, width: 240 });
           setPixModal(m => ({ ...m, txid: data.txid, qrDataUrl: qrStr, status: "aguardando" }));
-          startEfiPolling(data.txid);
+          startPixPolling(data.txid);
         } catch (e: any) {
-          setPixModal(m => ({ ...m, status: "idle", errorMsg: e.message }));
+          setPixModal(INITIAL_PIX);
           toast({ title: "Erro ao criar cobrança PIX", description: e.message, variant: "destructive" });
         }
       } else {
         const pixKey = settings?.pixKey;
-        if (!pixKey) {
-          toast({ title: "Chave PIX não configurada", description: "Acesse Configurações da Loja e cadastre sua Chave PIX.", variant: "destructive" });
-          return;
-        }
+        if (!pixKey) { toast({ title: "Chave PIX não configurada", description: "Acesse Configurações da Loja.", variant: "destructive" }); return; }
         const payload = buildPixPayload(pixKey, total, settings?.storeName || settings?.companyName || "LOJA");
         const qrDataUrl = await QRCodeLib.toDataURL(payload, { errorCorrectionLevel: "M", margin: 2, width: 240 });
         setPixModal({ open: true, txid: "", qrDataUrl, useEfi: false, status: "aguardando", errorMsg: "" });
@@ -208,19 +232,41 @@ export default function PDV() {
       return;
     }
 
+    if (payMethod === "credito" || payMethod === "debito") {
+      const cardType = payMethod === "credito" ? "credit_card" : "debit_card";
+      const isMP = settings?.cardProvider === "mercadopago" && settings?.mercadopagoAccessToken && settings?.mercadopagoDeviceId;
+
+      if (isMP) {
+        setCardModal({ open: true, intentId: "", type: payMethod as any, status: "loading", useMP: true, errorMsg: "" });
+        try {
+          const data = await apiPost("/api/card/cobrar", { amount: total, type: cardType });
+          setCardModal(m => ({ ...m, intentId: data.id, status: "aguardando" }));
+          startCardPolling(data.id);
+        } catch (e: any) {
+          setCardModal(INITIAL_CARD);
+          toast({ title: "Erro ao enviar para maquininha", description: e.message, variant: "destructive" });
+        }
+      } else {
+        setCardModal({ open: true, intentId: "", type: payMethod as any, status: "aguardando", useMP: false, errorMsg: "" });
+      }
+      return;
+    }
+
     await registerSale();
   }
 
-  function cancelPix() {
-    stopPolling();
+  function cancelPayment() {
+    stopAllPolling();
     setPixModal(INITIAL_PIX);
-    setPixNotApproved(true);
-    setTimeout(() => setPixNotApproved(false), 6000);
+    setCardModal(INITIAL_CARD);
+    setNotApproved(true);
+    setTimeout(() => setNotApproved(false), 6000);
   }
 
-  async function confirmPixManual() {
-    stopPolling();
+  async function confirmManual() {
+    stopAllPolling();
     setPixModal(m => ({ ...m, open: false }));
+    setCardModal(m => ({ ...m, open: false }));
     await registerSale();
   }
 
@@ -228,32 +274,22 @@ export default function PDV() {
     const company = settings?.storeName || settings?.companyName || "Minha Empresa";
     const w = window.open("", "_blank", "width=380,height=600");
     if (!w) return;
-    const rows = cart.map(i => `<div style="display:flex;justify-content:space-between;margin:4px 0;">
-      <span>${i.name} x${i.quantity}</span><span>R$ ${(i.price * i.quantity).toFixed(2)}</span></div>`).join("");
-    w.document.write(`<!DOCTYPE html><html><head><meta charset="utf-8"/><style>
-*{margin:0;padding:0;box-sizing:border-box;}body{font-family:'Courier New',monospace;font-size:12px;padding:16px;max-width:320px;}
-.center{text-align:center;}.bold{font-weight:700;}.line{border-top:1px dashed;margin:8px 0;}
-</style></head><body>
-<div class="center bold">${company}</div>
-<div class="line"></div><div class="center bold">CUPOM NÃO FISCAL</div><div class="line"></div>
-${clientName ? `<p>Cliente: ${clientName}</p>` : ""}
-${rows}
-<div class="line"></div>
+    const rows = cart.map(i => `<div style="display:flex;justify-content:space-between;margin:4px 0;"><span>${i.name} x${i.quantity}</span><span>R$ ${(i.price * i.quantity).toFixed(2)}</span></div>`).join("");
+    w.document.write(`<!DOCTYPE html><html><head><meta charset="utf-8"/><style>*{margin:0;padding:0;box-sizing:border-box;}body{font-family:'Courier New',monospace;font-size:12px;padding:16px;max-width:320px;}.center{text-align:center;}.bold{font-weight:700;}.line{border-top:1px dashed;margin:8px 0;}</style></head><body>
+<div class="center bold">${company}</div><div class="line"></div><div class="center bold">CUPOM NÃO FISCAL</div><div class="line"></div>
+${clientName ? `<p>Cliente: ${clientName}</p>` : ""}${rows}<div class="line"></div>
 ${discountAmt > 0 ? `<div style="display:flex;justify-content:space-between;"><span>Subtotal</span><span>R$ ${subtotal.toFixed(2)}</span></div><div style="display:flex;justify-content:space-between;"><span>Desconto</span><span>-R$ ${discountAmt.toFixed(2)}</span></div>` : ""}
 <div style="display:flex;justify-content:space-between;" class="bold"><span>TOTAL</span><span>R$ ${total.toFixed(2)}</span></div>
 <div style="display:flex;justify-content:space-between;"><span>Pagamento:</span><span>${PAYMENT_METHODS.find(p => p.key === payMethod)?.label}</span></div>
 ${change > 0 ? `<div style="display:flex;justify-content:space-between;"><span>Troco:</span><span>R$ ${change.toFixed(2)}</span></div>` : ""}
-<div class="line"></div>
-<div class="center">${settings?.receiptFooter || "Obrigado pela preferência!"}</div>
-<script>window.print();window.close();</script>
-</body></html>`);
+<div class="line"></div><div class="center">${settings?.receiptFooter || "Obrigado pela preferência!"}</div>
+<script>window.print();window.close();</script></body></html>`);
     w.document.close();
   }
 
-  const pixStatusLabel: Record<PixStatus, string> = {
-    idle: "", loading: "Criando cobrança...", aguardando: "Aguardando pagamento...",
-    verificando: "Verificando...", aprovado: "Pagamento aprovado! ✓", cancelado: "Cancelado",
-  };
+  const provider = settings?.cardProvider ?? "manual";
+  const providerLabel = PROVIDER_LABELS[provider] ?? "Maquininha";
+  const isCardMethod = payMethod === "credito" || payMethod === "debito";
 
   return (
     <DashboardLayout>
@@ -263,18 +299,15 @@ ${change > 0 ? `<div style="display:flex;justify-content:space-between;"><span>T
         {pixModal.open && (
           <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm">
             <div className="bg-[#0f0f14] border border-white/10 rounded-2xl p-6 w-full max-w-sm shadow-2xl flex flex-col items-center gap-4">
-
               <div className="flex items-center gap-2 w-full">
                 <Smartphone className="w-5 h-5 text-emerald-400" />
                 <h2 className="text-lg font-bold text-white">Pagamento PIX</h2>
                 {pixModal.useEfi && (
                   <span className="ml-auto flex items-center gap-1 text-xs text-emerald-400 bg-emerald-500/10 border border-emerald-500/20 px-2 py-0.5 rounded-full">
-                    <Zap className="w-3 h-3" /> Verificação automática
+                    <Zap className="w-3 h-3" /> Automático
                   </span>
                 )}
               </div>
-
-              {/* QR Code area */}
               <div className="relative">
                 {pixModal.status === "loading" ? (
                   <div className="w-56 h-56 bg-white/5 rounded-xl flex flex-col items-center justify-center gap-2">
@@ -282,65 +315,123 @@ ${change > 0 ? `<div style="display:flex;justify-content:space-between;"><span>T
                     <p className="text-xs text-muted-foreground">Gerando cobrança...</p>
                   </div>
                 ) : pixModal.qrDataUrl ? (
-                  <div className={cn("bg-white rounded-xl p-3 transition-all",
-                    pixModal.status === "aprovado" && "opacity-40")}>
+                  <div className={cn("bg-white rounded-xl p-3 transition-all", pixModal.status === "aprovado" && "opacity-30")}>
                     <img src={pixModal.qrDataUrl} alt="QR Code PIX" className="w-56 h-56" />
                   </div>
                 ) : (
-                  <div className="w-56 h-56 bg-white/5 rounded-xl flex items-center justify-center">
-                    <QrCode className="w-16 h-16 text-white/20" />
-                  </div>
+                  <div className="w-56 h-56 bg-white/5 rounded-xl flex items-center justify-center"><QrCode className="w-16 h-16 text-white/20" /></div>
                 )}
                 {pixModal.status === "aprovado" && (
                   <div className="absolute inset-0 flex items-center justify-center">
-                    <div className="bg-emerald-500 rounded-full p-4">
-                      <Check className="w-12 h-12 text-white" />
-                    </div>
+                    <div className="bg-emerald-500 rounded-full p-4"><Check className="w-12 h-12 text-white" /></div>
                   </div>
                 )}
               </div>
-
-              {/* Total */}
               <div className="w-full bg-black/30 rounded-lg p-3 border border-white/5">
                 <p className="text-xs text-muted-foreground mb-0.5">Total a receber</p>
                 <p className="text-2xl font-bold text-emerald-400">{formatCurrency(total)}</p>
               </div>
-
-              {/* Status indicator */}
-              <div className={cn("w-full rounded-lg px-3 py-2.5 flex items-center gap-2 text-xs transition-all",
-                pixModal.status === "aprovado"
-                  ? "bg-emerald-500/15 border border-emerald-500/40 text-emerald-400"
-                  : pixModal.status === "verificando"
-                  ? "bg-blue-500/10 border border-blue-500/20 text-blue-300"
-                  : "bg-amber-500/10 border border-amber-500/20 text-amber-300")}>
-                {pixModal.status === "verificando" || pixModal.status === "loading"
-                  ? <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" />
-                  : pixModal.status === "aprovado"
-                  ? <Check className="w-3.5 h-3.5 shrink-0" />
+              <div className={cn("w-full rounded-lg px-3 py-2.5 flex items-center gap-2 text-xs",
+                pixModal.status === "aprovado" ? "bg-emerald-500/15 border border-emerald-500/40 text-emerald-400"
+                : pixModal.status === "verificando" ? "bg-blue-500/10 border border-blue-500/20 text-blue-300"
+                : "bg-amber-500/10 border border-amber-500/20 text-amber-300")}>
+                {(pixModal.status === "verificando" || pixModal.status === "loading") ? <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" />
+                  : pixModal.status === "aprovado" ? <Check className="w-3.5 h-3.5 shrink-0" />
                   : <AlertCircle className="w-3.5 h-3.5 shrink-0" />}
-                <span>{pixStatusLabel[pixModal.status]}</span>
-                {pixModal.useEfi && pixModal.status === "aguardando" && (
-                  <span className="ml-auto text-muted-foreground">verificando a cada 4s</span>
-                )}
+                <span>{{ idle: "", loading: "Criando cobrança...", aguardando: "Aguardando pagamento...", verificando: "Verificando...", aprovado: "Pagamento aprovado! ✓", cancelado: "Cancelado" }[pixModal.status]}</span>
+                {pixModal.useEfi && pixModal.status === "aguardando" && <span className="ml-auto text-muted-foreground">verificando a cada 4s</span>}
               </div>
-
               {!pixModal.useEfi && pixModal.status !== "aprovado" && (
                 <div className="w-full bg-amber-500/10 border border-amber-500/20 rounded-lg px-3 py-2.5 flex gap-2">
                   <AlertCircle className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
                   <p className="text-xs text-amber-300">Confirme o recebimento antes de liberar. A venda só registra ao clicar <strong>"Recebi o PIX"</strong>.</p>
                 </div>
               )}
-
-              {/* Action buttons */}
               {pixModal.status !== "aprovado" && (
                 <div className="flex gap-3 w-full">
-                  <Button variant="outline" className="flex-1 border-red-500/30 text-red-400 hover:bg-red-500/10" onClick={cancelPix}>
+                  <Button variant="outline" className="flex-1 border-red-500/30 text-red-400 hover:bg-red-500/10" onClick={cancelPayment}>
                     <X className="w-4 h-4 mr-1" /> Não Aprovado
                   </Button>
                   {!pixModal.useEfi && (
-                    <Button className="flex-1 bg-emerald-600 hover:bg-emerald-700 font-bold" onClick={confirmPixManual} disabled={isSaving}>
-                      <Check className="w-4 h-4 mr-1" />
-                      {isSaving ? "Registrando..." : "Recebi o PIX ✓"}
+                    <Button className="flex-1 bg-emerald-600 hover:bg-emerald-700 font-bold" onClick={confirmManual} disabled={isSaving}>
+                      <Check className="w-4 h-4 mr-1" />{isSaving ? "Registrando..." : "Recebi o PIX ✓"}
+                    </Button>
+                  )}
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+
+        {/* Card Modal */}
+        {cardModal.open && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm">
+            <div className="bg-[#0f0f14] border border-white/10 rounded-2xl p-6 w-full max-w-sm shadow-2xl flex flex-col gap-4">
+              <div className="flex items-center gap-2">
+                <CreditCard className="w-5 h-5 text-sky-400" />
+                <h2 className="text-lg font-bold text-white">
+                  Cartão de {cardModal.type === "credito" ? "Crédito" : "Débito"}
+                </h2>
+                {cardModal.useMP && (
+                  <span className="ml-auto flex items-center gap-1 text-xs text-sky-400 bg-sky-500/10 border border-sky-500/20 px-2 py-0.5 rounded-full">
+                    <Zap className="w-3 h-3" /> Automático
+                  </span>
+                )}
+              </div>
+
+              {/* Amount */}
+              <div className="bg-black/30 rounded-xl p-4 border border-white/5 text-center">
+                <p className="text-xs text-muted-foreground mb-1">Valor a cobrar na maquininha</p>
+                <p className="text-3xl font-bold text-sky-400">{formatCurrency(total)}</p>
+                <p className="text-xs text-muted-foreground mt-1">{providerLabel} — {cardModal.type === "credito" ? "Crédito" : "Débito"}</p>
+              </div>
+
+              {/* Status */}
+              {cardModal.status === "loading" && (
+                <div className="flex flex-col items-center gap-2 py-4">
+                  <Loader2 className="w-8 h-8 text-sky-400 animate-spin" />
+                  <p className="text-xs text-muted-foreground">Enviando para a maquininha...</p>
+                </div>
+              )}
+
+              {(cardModal.status === "aguardando" || cardModal.status === "verificando") && (
+                <div className={cn("flex items-center gap-2 rounded-lg px-3 py-2.5 text-xs border",
+                  cardModal.status === "verificando"
+                    ? "bg-blue-500/10 border-blue-500/20 text-blue-300"
+                    : "bg-amber-500/10 border-amber-500/20 text-amber-300")}>
+                  {cardModal.status === "verificando"
+                    ? <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" />
+                    : <AlertCircle className="w-3.5 h-3.5 shrink-0" />}
+                  <span>{cardModal.status === "verificando" ? "Verificando aprovação..." : cardModal.useMP ? "Aguardando pagamento na maquininha..." : `Passe o cartão na ${providerLabel} e confirme abaixo`}</span>
+                  {cardModal.useMP && cardModal.status === "aguardando" && <span className="ml-auto text-muted-foreground">a cada 4s</span>}
+                </div>
+              )}
+
+              {cardModal.status === "aprovado" && (
+                <div className="flex items-center justify-center gap-3 bg-emerald-500/15 border border-emerald-500/40 rounded-xl py-4">
+                  <div className="bg-emerald-500 rounded-full p-2"><Check className="w-6 h-6 text-white" /></div>
+                  <p className="text-emerald-400 font-bold">Pagamento aprovado!</p>
+                </div>
+              )}
+
+              {cardModal.status === "recusado" && (
+                <div className="bg-red-500/10 border border-red-500/30 rounded-lg px-3 py-2.5 flex gap-2">
+                  <X className="w-4 h-4 text-red-400 shrink-0 mt-0.5" />
+                  <div>
+                    <p className="text-xs font-bold text-red-400">Cartão recusado / cancelado</p>
+                    <p className="text-xs text-red-300/70 mt-0.5">A venda não foi registrada. Tente novamente.</p>
+                  </div>
+                </div>
+              )}
+
+              {cardModal.status !== "aprovado" && (
+                <div className="flex gap-3">
+                  <Button variant="outline" className="flex-1 border-red-500/30 text-red-400 hover:bg-red-500/10" onClick={cancelPayment}>
+                    <X className="w-4 h-4 mr-1" /> {cardModal.status === "recusado" ? "Fechar" : "Recusado"}
+                  </Button>
+                  {!cardModal.useMP && cardModal.status !== "recusado" && (
+                    <Button className="flex-1 bg-sky-600 hover:bg-sky-700 font-bold" onClick={confirmManual} disabled={isSaving}>
+                      <Check className="w-4 h-4 mr-1" />{isSaving ? "Registrando..." : "Aprovado ✓"}
                     </Button>
                   )}
                 </div>
@@ -358,11 +449,9 @@ ${change > 0 ? `<div style="display:flex;justify-content:space-between;"><span>T
             <div className="relative flex-1">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
               <Input ref={searchRef} value={search} onChange={e => setSearch(e.target.value)}
-                placeholder="Buscar produto por nome ou código..." className="bg-black/30 border-white/10 text-white pl-9"
-                autoFocus />
+                placeholder="Buscar produto por nome ou código..." className="bg-black/30 border-white/10 text-white pl-9" autoFocus />
             </div>
           </div>
-
           <div className="flex-1 overflow-y-auto">
             <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-2">
               {filteredProducts.map(p => {
@@ -380,8 +469,7 @@ ${change > 0 ? `<div style="display:flex;justify-content:space-between;"><span>T
               })}
               {filteredProducts.length === 0 && (
                 <div className="col-span-full py-12 text-center text-muted-foreground">
-                  <Search className="w-10 h-10 mx-auto mb-2 opacity-20" />
-                  <p>Nenhum produto encontrado.</p>
+                  <Search className="w-10 h-10 mx-auto mb-2 opacity-20" /><p>Nenhum produto encontrado.</p>
                 </div>
               )}
             </div>
@@ -421,29 +509,21 @@ ${change > 0 ? `<div style="display:flex;justify-content:space-between;"><span>T
                     <ShoppingCart className="w-8 h-8 mx-auto mb-1 opacity-20" />
                     <p className="text-xs">Selecione produtos ao lado</p>
                   </div>
-                ) : (
-                  cart.map(item => (
-                    <div key={item.productId} className="flex items-center gap-2 p-2 bg-white/3 rounded-lg">
-                      <div className="flex-1 min-w-0">
-                        <p className="text-xs text-white font-medium truncate">{item.name}</p>
-                        <p className="text-xs text-emerald-400">{formatCurrency(item.price)}</p>
-                      </div>
-                      <div className="flex items-center gap-1">
-                        <Button size="icon" variant="ghost" className="h-5 w-5 hover:bg-white/10" onClick={() => updateQty(item.productId, -1)}>
-                          <Minus className="w-2.5 h-2.5" />
-                        </Button>
-                        <span className="text-xs text-white w-5 text-center">{item.quantity}</span>
-                        <Button size="icon" variant="ghost" className="h-5 w-5 hover:bg-white/10" onClick={() => updateQty(item.productId, 1)}>
-                          <Plus className="w-2.5 h-2.5" />
-                        </Button>
-                      </div>
-                      <p className="text-xs font-bold text-white w-14 text-right shrink-0">{formatCurrency(item.price * item.quantity)}</p>
-                      <Button size="icon" variant="ghost" className="h-5 w-5 text-muted-foreground hover:text-red-400 shrink-0" onClick={() => removeItem(item.productId)}>
-                        <Trash2 className="w-2.5 h-2.5" />
-                      </Button>
+                ) : cart.map(item => (
+                  <div key={item.productId} className="flex items-center gap-2 p-2 bg-white/3 rounded-lg">
+                    <div className="flex-1 min-w-0">
+                      <p className="text-xs text-white font-medium truncate">{item.name}</p>
+                      <p className="text-xs text-emerald-400">{formatCurrency(item.price)}</p>
                     </div>
-                  ))
-                )}
+                    <div className="flex items-center gap-1">
+                      <Button size="icon" variant="ghost" className="h-5 w-5 hover:bg-white/10" onClick={() => updateQty(item.productId, -1)}><Minus className="w-2.5 h-2.5" /></Button>
+                      <span className="text-xs text-white w-5 text-center">{item.quantity}</span>
+                      <Button size="icon" variant="ghost" className="h-5 w-5 hover:bg-white/10" onClick={() => updateQty(item.productId, 1)}><Plus className="w-2.5 h-2.5" /></Button>
+                    </div>
+                    <p className="text-xs font-bold text-white w-14 text-right shrink-0">{formatCurrency(item.price * item.quantity)}</p>
+                    <Button size="icon" variant="ghost" className="h-5 w-5 text-muted-foreground hover:text-red-400 shrink-0" onClick={() => removeItem(item.productId)}><Trash2 className="w-2.5 h-2.5" /></Button>
+                  </div>
+                ))}
               </div>
             </CardContent>
           </Card>
@@ -455,30 +535,26 @@ ${change > 0 ? `<div style="display:flex;justify-content:space-between;"><span>T
                 <Input type="number" value={discount} onChange={e => setDiscount(e.target.value)}
                   placeholder="0,00" className="bg-black/30 border-white/10 text-white h-7 text-xs" />
               </div>
-
               <div className="flex justify-between items-center py-1 border-t border-white/10">
-                {discountAmt > 0 && (
-                  <div className="flex justify-between text-xs w-full text-muted-foreground">
-                    <span>Subtotal:</span><span>{formatCurrency(subtotal)}</span>
-                  </div>
-                )}
+                {discountAmt > 0 && <div className="flex justify-between text-xs w-full text-muted-foreground"><span>Subtotal:</span><span>{formatCurrency(subtotal)}</span></div>}
               </div>
               <div className="flex justify-between items-center">
                 <span className="text-sm text-muted-foreground">Total</span>
                 <span className="text-xl font-bold text-emerald-400">{formatCurrency(total)}</span>
               </div>
 
+              {/* Payment methods */}
               <div className="grid grid-cols-2 gap-1.5">
                 {PAYMENT_METHODS.map(pm => (
                   <button key={pm.key} onClick={() => setPayMethod(pm.key)}
                     className={cn("flex items-center gap-1.5 p-2 rounded-lg text-xs border transition-all",
                       payMethod === pm.key ? "border-emerald-500/50 bg-emerald-500/10 text-emerald-400" : "border-white/5 bg-white/3 text-muted-foreground hover:border-white/10")}>
-                    <pm.icon className="w-3.5 h-3.5 shrink-0" />
-                    {pm.label}
+                    <pm.icon className="w-3.5 h-3.5 shrink-0" />{pm.label}
                   </button>
                 ))}
               </div>
 
+              {/* Cash */}
               {payMethod === "dinheiro" && (
                 <div className="flex gap-2 items-center">
                   <label className="text-xs text-muted-foreground shrink-0">Recebido R$</label>
@@ -488,41 +564,53 @@ ${change > 0 ? `<div style="display:flex;justify-content:space-between;"><span>T
                 </div>
               )}
 
-              {payMethod === "pix" && !pixNotApproved && (
+              {/* PIX hint */}
+              {payMethod === "pix" && !notApproved && (
                 <div className={cn("flex items-center gap-1.5 text-xs rounded-lg px-2 py-1.5 border",
                   settings?.efiClientId && settings?.efiCertificateLoaded
                     ? "text-emerald-400 bg-emerald-500/5 border-emerald-500/20"
                     : "text-amber-400/80 bg-amber-500/5 border-amber-500/10")}>
                   {settings?.efiClientId && settings?.efiCertificateLoaded
-                    ? <><Zap className="w-3.5 h-3.5 shrink-0" /> Verificação automática via Efí Bank ativo</>
+                    ? <><Zap className="w-3.5 h-3.5 shrink-0" /> Verificação automática via Efí Bank</>
                     : <><QrCode className="w-3.5 h-3.5 shrink-0" /> QR Code manual — configure o Efí Bank para verificação automática</>}
                 </div>
               )}
 
-              {pixNotApproved && (
+              {/* Card hint */}
+              {isCardMethod && !notApproved && (
+                <div className={cn("flex items-center gap-1.5 text-xs rounded-lg px-2 py-1.5 border",
+                  provider === "mercadopago" && settings?.mercadopagoAccessToken
+                    ? "text-sky-400 bg-sky-500/5 border-sky-500/20"
+                    : "text-muted-foreground bg-white/3 border-white/5")}>
+                  {provider === "mercadopago" && settings?.mercadopagoAccessToken
+                    ? <><Zap className="w-3.5 h-3.5 shrink-0" /> Enviado automaticamente para {providerLabel}</>
+                    : <><CreditCard className="w-3.5 h-3.5 shrink-0" /> {providerLabel} — confirmação manual após passar o cartão</>}
+                </div>
+              )}
+
+              {/* Not approved alert */}
+              {notApproved && (
                 <div className="flex items-start gap-2 bg-red-500/10 border border-red-500/40 rounded-lg px-3 py-2.5 animate-pulse">
                   <AlertCircle className="w-4 h-4 text-red-400 shrink-0 mt-0.5" />
                   <div>
                     <p className="text-xs font-bold text-red-400">Pagamento não aprovado</p>
-                    <p className="text-xs text-red-300/70 mt-0.5">A venda <strong>não foi registrada</strong>. Tente novamente ou escolha outra forma de pagamento.</p>
+                    <p className="text-xs text-red-300/70 mt-0.5">A venda <strong>não foi registrada</strong>. Tente novamente ou escolha outra forma.</p>
                   </div>
-                  <button className="ml-auto text-red-400/50 hover:text-red-400" onClick={() => setPixNotApproved(false)}>
-                    <X className="w-3.5 h-3.5" />
-                  </button>
+                  <button className="ml-auto text-red-400/50 hover:text-red-400" onClick={() => setNotApproved(false)}><X className="w-3.5 h-3.5" /></button>
                 </div>
               )}
 
+              {/* Action buttons */}
               <div className="grid grid-cols-2 gap-2 pt-1">
                 <Button variant="outline" className="border-white/10 text-muted-foreground text-xs" onClick={printReceipt} disabled={cart.length === 0}>
                   <Printer className="w-3.5 h-3.5 mr-1" /> Imprimir
                 </Button>
                 <Button className={cn("text-xs font-bold", success ? "bg-emerald-600" : "bg-emerald-600 hover:bg-emerald-700")}
                   disabled={cart.length === 0 || isSaving || success} onClick={finalizeSale}>
-                  {success
-                    ? <><Check className="w-3.5 h-3.5 mr-1" /> Venda OK!</>
+                  {success ? <><Check className="w-3.5 h-3.5 mr-1" /> Venda OK!</>
                     : isSaving ? "Processando..."
-                    : payMethod === "pix"
-                    ? <><QrCode className="w-3.5 h-3.5 mr-1" /> Gerar QR PIX</>
+                    : payMethod === "pix" ? <><QrCode className="w-3.5 h-3.5 mr-1" /> Gerar QR PIX</>
+                    : isCardMethod ? <><CreditCard className="w-3.5 h-3.5 mr-1" /> Cobrar no Cartão</>
                     : "Finalizar Venda"}
                 </Button>
               </div>

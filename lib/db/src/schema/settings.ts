@@ -21,6 +21,9 @@ export const settingsTable = pgTable("settings", {
   efiClientSecret: varchar("efi_client_secret", { length: 255 }),
   efiCertificateBase64: text("efi_certificate_base64"),
   efiSandbox: text("efi_sandbox").default("true"),
+  cardProvider: varchar("card_provider", { length: 30 }).default("manual"),
+  mercadopagoAccessToken: varchar("mercadopago_access_token", { length: 255 }),
+  mercadopagoDeviceId: varchar("mercadopago_device_id", { length: 255 }),
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
 });
