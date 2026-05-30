@@ -16,6 +16,7 @@ import {
   useRegisterPurchase,
   useRegisterPayment,
   getListClientsQueryKey,
+  getListCashFlowQueryKey,
 } from "@workspace/api-client-react";
 
 export default function Clients() {
@@ -83,8 +84,9 @@ export default function Clients() {
     mutation: {
       onSuccess: () => {
         queryClient.invalidateQueries({ queryKey: getListClientsQueryKey() });
+        queryClient.invalidateQueries({ queryKey: getListCashFlowQueryKey() });
         closeTransactionModal();
-        toast({ title: "Pagamento registrado!" });
+        toast({ title: "Pagamento registrado no caixa!" });
       },
     },
   });
@@ -260,7 +262,7 @@ export default function Clients() {
                     }}
                   >
                     <ArrowDownCircle className="w-4 h-4 mr-2" />
-                    Fiar
+                    Devendo
                   </Button>
                   <Button
                     variant="outline"
@@ -403,7 +405,7 @@ export default function Clients() {
               }
             >
               {transactionType === "purchase"
-                ? "Registrar Nova Compra (Fiado)"
+                ? "Registrar Dívida (Devendo)"
                 : "Registrar Pagamento"}
             </DialogTitle>
           </DialogHeader>

@@ -1,5 +1,5 @@
 import { Router, type IRouter } from "express";
-import { db, clientsTable } from "@workspace/db";
+import { db, clientsTable, cashFlowTable } from "@workspace/db";
 import { and, eq } from "drizzle-orm";
 import {
   CreateClientBody,
@@ -104,6 +104,16 @@ router.post("/clients/:id/payment", async (req, res) => {
     .set({ totalPaid: String(newPaid), balance: String(newBalance) })
     .where(and(eq(clientsTable.id, id), eq(clientsTable.userId, req.user.id)))
     .returning();
+
+  await db.insert(cashFlowTable).values({
+    userId: req.user.id,
+    type: "income",
+    amount: String(amount),
+    description: `Pagamento de dívida: ${client.name}`,
+    paymentMethod: "Dinheiro",
+    category: "Clientes",
+  });
+
   res.json(formatClient(updated));
 });
 
