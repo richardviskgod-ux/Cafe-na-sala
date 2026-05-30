@@ -15,6 +15,7 @@ import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useToast } from "@/hooks/use-toast";
+import { useConfigGuard } from "@/hooks/useConfigGuard";
 import { formatCurrency, maskCPF, maskPhone } from "@/lib/utils";
 import {
   useListClients,
@@ -48,6 +49,7 @@ export default function Clients() {
   const [broadcastIdx, setBroadcastIdx] = useState<number | null>(null);
 
   const { toast } = useToast();
+  const { guard } = useConfigGuard();
   const queryClient = useQueryClient();
 
   const { data: clients, isLoading } = useListClients();
@@ -153,10 +155,12 @@ export default function Clients() {
   function sendPixCharge(phone: string, clientName: string, balance: number) {
     const pixKey = settings?.pixKey;
     const storeName = settings?.storeName || settings?.companyName || "nossa loja";
-    if (!pixKey) {
-      toast({ title: "Chave PIX não configurada", description: "Acesse Configurações Bancárias para cadastrar.", variant: "destructive" });
-      return;
-    }
+    if (!guard(!!pixKey, {
+      title: "Chave PIX não cadastrada",
+      description: "Cadastre sua chave PIX para enviar cobranças via WhatsApp.",
+      navigateTo: "/configuracoes-bancarias",
+      actionLabel: "Ir para Bancário →",
+    })) return;
     const valor = formatCurrency(balance);
     const msg =
       `Olá ${clientName}! 😊\n\n` +

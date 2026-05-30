@@ -6,6 +6,8 @@ import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useQuery } from "@tanstack/react-query";
 import { useListSales } from "@workspace/api-client-react";
+import { useToast } from "@/hooks/use-toast";
+import { useConfigGuard } from "@/hooks/useConfigGuard";
 import { FileText, Printer, Download, Search, Eye } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { formatCurrency } from "@/lib/utils";
@@ -121,6 +123,8 @@ export default function NotaFiscal() {
     queryKey: ["settings"], queryFn: () => apiFetch("/api/settings"),
     retry: false,
   });
+  const { toast } = useToast();
+  const { guard } = useConfigGuard();
 
   const clients = useMemo(() => {
     const s = new Set<string>();
@@ -152,6 +156,12 @@ export default function NotaFiscal() {
   };
 
   const printFatura = () => {
+    if (!guard(!!settings?.cnpj?.trim(), {
+      title: "CNPJ não preenchido",
+      description: "Preencha o CNPJ da sua empresa para emitir documentos fiscais.",
+      navigateTo: "/configuracoes-loja",
+      actionLabel: "Preencher agora →",
+    })) return;
     const client = selectedSales.length === 1 ? selectedSales[0].clientName || "Consumidor Final"
       : clientFilter !== "all" ? clientFilter : "Vários Clientes";
     printInvoice(selectedSales, client, settings || {});

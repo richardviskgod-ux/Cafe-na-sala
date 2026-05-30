@@ -4,6 +4,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useToast } from "@/hooks/use-toast";
+import { useConfigGuard } from "@/hooks/useConfigGuard";
 import { useListProducts } from "@workspace/api-client-react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -105,6 +106,7 @@ export default function PDV() {
   const cardPollRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const searchRef = useRef<HTMLInputElement>(null);
   const { toast } = useToast();
+  const { guard } = useConfigGuard();
   const queryClient = useQueryClient();
 
   const { data: products = [] } = useListProducts();
@@ -226,7 +228,12 @@ export default function PDV() {
         }
       } else {
         const pixKey = settings?.pixKey;
-        if (!pixKey) { toast({ title: "Chave PIX não configurada", description: "Acesse Configurações da Loja.", variant: "destructive" }); return; }
+        if (!guard(!!pixKey, {
+          title: "Chave PIX não cadastrada",
+          description: "Cadastre sua chave PIX para gerar QR Codes no caixa.",
+          navigateTo: "/configuracoes-bancarias",
+          actionLabel: "Ir para Bancário →",
+        })) return;
         const payload = buildPixPayload(pixKey, total, settings?.storeName || settings?.companyName || "LOJA");
         const qrDataUrl = await QRCodeLib.toDataURL(payload, { errorCorrectionLevel: "M", margin: 2, width: 240 });
         setPixModal({ open: true, txid: "", qrDataUrl, useEfi: false, status: "aguardando", errorMsg: "" });
