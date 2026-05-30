@@ -128,6 +128,7 @@ const navGroups = [
 ];
 
 const CONFIG_NAV = [
+  { name: "Assinatura", href: "/assinar", icon: Star },
   { name: "Configurações", href: "/configuracoes", icon: SlidersHorizontal },
   { name: "Config. da Loja", href: "/configuracoes-loja", icon: Settings2 },
   { name: "Administração", href: "/admin", icon: Shield },

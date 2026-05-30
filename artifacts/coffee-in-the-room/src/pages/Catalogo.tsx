@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { ShoppingCart, Plus, Minus, X, ChevronRight, CheckCircle2, Package, ArrowLeft } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -41,6 +41,8 @@ function formatCurrency(v: number) {
   return v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 }
 
+interface StoreSettings { companyName?: string; }
+
 export default function Catalogo() {
   const [products, setProducts] = useState<Product[] | null>(null);
   const [loading, setLoading] = useState(false);
@@ -49,6 +51,16 @@ export default function Catalogo() {
   const [showCart, setShowCart] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [form, setForm] = useState({ clientName: "", phone: "", device: "", problem: "" });
+  const [storeSettings, setStoreSettings] = useState<StoreSettings>({});
+
+  useEffect(() => {
+    fetch(`${BASE}/api/settings`)
+      .then(r => r.ok ? r.json() : {})
+      .then(d => setStoreSettings(d))
+      .catch(() => {});
+  }, []);
+
+  const storeName = storeSettings.companyName || "Coffee in the Room";
 
   if (products === null && !loading) {
     setLoading(true);
@@ -197,8 +209,8 @@ export default function Catalogo() {
           >
             <div className="sticky top-0 z-10 bg-background/80 backdrop-blur-xl border-b border-white/5 px-4 py-4 flex items-center justify-between">
               <div>
-                <h1 className="text-xl font-bold text-white">Catálogo</h1>
-                <p className="text-xs text-white/40">Selecione os itens desejados</p>
+                <h1 className="text-xl font-bold text-white">{storeName}</h1>
+                <p className="text-xs text-white/40">Catálogo de produtos</p>
               </div>
               <div className="flex items-center gap-3">
                 <Link href="/portal">

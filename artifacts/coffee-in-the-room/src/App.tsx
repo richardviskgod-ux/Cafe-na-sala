@@ -78,6 +78,8 @@ import Checklists from "./pages/Checklists";
 import Notas from "./pages/Notas";
 import NotaFiscal from "./pages/NotaFiscal";
 
+import AssinarPlano from "./pages/AssinarPlano";
+
 // IA & Admin
 import IAConsultores from "./pages/IAConsultores";
 import Analise from "./pages/Analise";
@@ -195,6 +197,7 @@ function AuthenticatedRoutes() {
       <Route path="/admin" component={Admin} />
       <Route path="/configuracoes" component={Configuracoes} />
       <Route path="/configuracoes-loja" component={ConfiguracoesDaLoja} />
+      <Route path="/assinar" component={AssinarPlano} />
 
       {/* Aliases removidos / redirecionamentos de compatibilidade */}
       <Route path="/programa-fidelidade">{() => <Redirect to="/fidelidade" />}</Route>

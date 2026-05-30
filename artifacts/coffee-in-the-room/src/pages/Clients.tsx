@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Plus, User, Trash2, Pencil, ArrowUpCircle, ArrowDownCircle, Search } from "lucide-react";
+import { Plus, User, Trash2, Pencil, ArrowUpCircle, ArrowDownCircle, Search, MessageCircle } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { DashboardLayout } from "./DashboardLayout";
 import { Button } from "@/components/ui/button";
@@ -119,6 +119,18 @@ export default function Clients() {
       c.name.toLowerCase().includes(search.toLowerCase()) || c.cpf.includes(search)
   );
 
+  function openWhatsApp(phone: string, clientName: string) {
+    const clean = phone.replace(/\D/g, "");
+    const number = clean.length === 11 ? `55${clean}` : clean.length === 10 ? `55${clean}` : clean;
+    const msg = encodeURIComponent(`Olá ${clientName}! Tudo bem? 😊`);
+    window.open(`https://wa.me/${number}?text=${msg}`, "_blank");
+  }
+
+  function openWhatsAppBroadcast(message: string) {
+    const msg = encodeURIComponent(message);
+    window.open(`https://wa.me/?text=${msg}`, "_blank");
+  }
+
   return (
     <DashboardLayout>
       <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 mb-8">
@@ -127,6 +139,18 @@ export default function Clients() {
           <p className="text-muted-foreground">Fidelidade e controle de contas</p>
         </div>
         <div className="flex gap-4 w-full md:w-auto">
+          {/* Disparo em massa */}
+          <Button
+            variant="outline"
+            className="border-emerald-500/30 text-emerald-400 hover:bg-emerald-500/10 hidden md:flex"
+            onClick={() => {
+              const msg = prompt("Digite a mensagem para enviar a todos os clientes via WhatsApp:");
+              if (msg) openWhatsAppBroadcast(msg);
+            }}
+          >
+            <MessageCircle className="w-4 h-4 mr-2" />
+            Mensagem em Massa
+          </Button>
           <div className="relative flex-1 md:w-64">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
             <Input
@@ -194,7 +218,19 @@ export default function Clients() {
                   </div>
                 </div>
 
-                <div className="flex gap-2">
+                <div className="flex gap-2 flex-wrap">
+                  {client.phone && (
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="border-emerald-500/30 text-emerald-400 hover:bg-emerald-500/10 flex-1"
+                      onClick={() => openWhatsApp(client.phone!, client.name)}
+                      title="Enviar mensagem no WhatsApp"
+                    >
+                      <MessageCircle className="w-3.5 h-3.5 mr-1.5" />
+                      WhatsApp
+                    </Button>
+                  )}
                   <Button
                     variant="outline"
                     className="flex-1 hover:bg-destructive/20 hover:text-destructive hover:border-destructive/50"
