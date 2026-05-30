@@ -27,28 +27,36 @@ import { formatCurrency } from "@/lib/utils";
 
 const navGroups = [
   {
-    label: "Início",
+    label: "Dashboard",
+    emoji: "📊",
+    color: "text-slate-400",
     items: [
-      { name: "Dashboard", href: "/dashboard", icon: LayoutDashboard },
+      { name: "Visão Geral", href: "/dashboard", icon: LayoutDashboard },
       { name: "KPIs & Metas", href: "/kpis", icon: Zap },
     ],
   },
   {
-    label: "Vendas & Clientes",
+    label: "Vendas",
+    emoji: "🛒",
+    color: "text-emerald-400",
     items: [
       { name: "PDV — Caixa", href: "/pdv", icon: ShoppingCart },
       { name: "Histórico de Vendas", href: "/sales", icon: ShoppingBag },
       { name: "Clientes", href: "/clients", icon: Users },
-      { name: "Propostas Comerciais", href: "/propostas", icon: ClipboardList },
-      { name: "Vitrine & Catálogo", href: "/vitrine", icon: Store },
-      { name: "Delivery", href: "/delivery", icon: Bike },
+      { name: "Propostas", href: "/propostas", icon: ClipboardList },
+      { name: "Vendedores", href: "/vendedores", icon: UserCheck },
+      { name: "Comissões", href: "/comissoes", icon: BadgePercent },
     ],
   },
   {
-    label: "Estoque & Produtos",
+    label: "Estoque",
+    emoji: "📦",
+    color: "text-orange-400",
     items: [
       { name: "Produtos", href: "/products", icon: Coffee },
-      { name: "Estoque", href: "/estoque", icon: Boxes },
+      { name: "Controle de Estoque", href: "/estoque", icon: Boxes },
+      { name: "Fornecedores", href: "/fornecedores", icon: Truck },
+      { name: "Pedidos de Compra", href: "/pedidos-compra", icon: ShoppingBag },
       { name: "Planejamento de Reposição", href: "/planejamento-estoque", icon: PackageSearch },
       { name: "Inventário", href: "/inventario", icon: ClipboardCheck },
       { name: "Histórico de Preços", href: "/historico-precos", icon: Tag },
@@ -58,43 +66,26 @@ const navGroups = [
   },
   {
     label: "Financeiro",
+    emoji: "💰",
+    color: "text-yellow-400",
     items: [
+      { name: "Turno de Caixa", href: "/caixa", icon: Receipt },
+      { name: "Fluxo de Caixa", href: "/fluxo-caixa", icon: WalletIcon },
       { name: "Receitas", href: "/financeiro", icon: TrendingUp },
       { name: "Despesas", href: "/despesas", icon: TrendingDown },
       { name: "Contas a Pagar/Receber", href: "/contas", icon: HandCoins },
-      { name: "Relatório Financeiro", href: "/relatorio-financeiro", icon: BarChart3 },
-      { name: "Fluxo de Caixa", href: "/fluxo-caixa", icon: WalletIcon },
       { name: "Centros de Custo", href: "/centros-custo", icon: FolderKanban },
       { name: "Metas Financeiras", href: "/metas", icon: Target },
-      { name: "Orçamento de Despesas", href: "/orcamento", icon: PieChart },
-      { name: "Turno de Caixa", href: "/caixa", icon: Receipt },
+      { name: "Orçamento", href: "/orcamento", icon: PieChart },
+      { name: "Relatório Financeiro", href: "/relatorio-financeiro", icon: BarChart3 },
     ],
   },
   {
-    label: "Logística",
+    label: "Marketing",
+    emoji: "📲",
+    color: "text-pink-400",
     items: [
-      { name: "Agenda de Visitas", href: "/agenda-visitas", icon: MapPin },
-      { name: "Mapa de Entregas", href: "/mapa-entregas", icon: Route },
-      { name: "Controle de Frota", href: "/controle-frota", icon: Car },
-      { name: "Fornecedores", href: "/fornecedores", icon: Truck },
-      { name: "Pedidos de Compra", href: "/pedidos-compra", icon: ShoppingBag },
-    ],
-  },
-  {
-    label: "Equipe",
-    items: [
-      { name: "Funcionários", href: "/funcionarios", icon: Users },
-      { name: "Ponto Eletrônico", href: "/ponto", icon: Clock },
-      { name: "Vendedores", href: "/vendedores", icon: UserCheck },
-      { name: "Relatório de Vendedores", href: "/relatorio-vendedores", icon: BarChart3 },
-      { name: "Comissões", href: "/comissoes", icon: BadgePercent },
-      { name: "Treinamentos", href: "/treinamentos", icon: BookOpen },
-      { name: "Avaliações", href: "/avaliacoes", icon: Star },
-    ],
-  },
-  {
-    label: "Marketing & Fidelidade",
-    items: [
+      { name: "WhatsApp", href: "/whatsapp-templates", icon: MessageSquare },
       { name: "Campanhas", href: "/marketing", icon: Megaphone },
       { name: "Promoções", href: "/promocoes", icon: Tag },
       { name: "Cupons de Desconto", href: "/cupons", icon: BadgePercent },
@@ -102,11 +93,45 @@ const navGroups = [
       { name: "Gamificação", href: "/gamificacao", icon: Trophy },
       { name: "Aniversariantes", href: "/aniversariantes", icon: PartyPopper },
       { name: "Segmentação de Clientes", href: "/segmentacao", icon: Users },
-      { name: "WhatsApp", href: "/whatsapp-templates", icon: MessageSquare },
     ],
   },
   {
-    label: "Gestão & Operações",
+    label: "Inteligência Artificial",
+    emoji: "🤖",
+    color: "text-violet-400",
+    items: [
+      { name: "IA & Consultores", href: "/ia", icon: BrainCircuit },
+      { name: "Análise de Desempenho", href: "/analise", icon: BarChart3 },
+    ],
+  },
+  {
+    label: "Delivery",
+    emoji: "🛵",
+    color: "text-sky-400",
+    items: [
+      { name: "Pedidos Delivery", href: "/delivery", icon: Bike },
+      { name: "Mapa de Entregas", href: "/mapa-entregas", icon: Route },
+      { name: "Agenda de Visitas", href: "/agenda-visitas", icon: MapPin },
+      { name: "Vitrine & Catálogo", href: "/vitrine", icon: Store },
+      { name: "Controle de Frota", href: "/controle-frota", icon: Car },
+    ],
+  },
+  {
+    label: "Equipe",
+    emoji: "👥",
+    color: "text-blue-400",
+    items: [
+      { name: "Funcionários", href: "/funcionarios", icon: Users },
+      { name: "Ponto Eletrônico", href: "/ponto", icon: Clock },
+      { name: "Relatório de Vendedores", href: "/relatorio-vendedores", icon: BarChart3 },
+      { name: "Treinamentos", href: "/treinamentos", icon: BookOpen },
+      { name: "Avaliações", href: "/avaliacoes", icon: Star },
+    ],
+  },
+  {
+    label: "Operações",
+    emoji: "⚙️",
+    color: "text-slate-400",
     items: [
       { name: "Tarefas", href: "/tarefas", icon: CheckSquare },
       { name: "Calendário", href: "/calendar", icon: Calendar },
@@ -117,13 +142,6 @@ const navGroups = [
       { name: "Assinaturas Recorrentes", href: "/assinaturas", icon: RefreshCw },
       { name: "Notas Internas", href: "/notas", icon: StickyNote },
       { name: "Notas Fiscais", href: "/notas-fiscais", icon: FileText },
-    ],
-  },
-  {
-    label: "Inteligência Artificial",
-    items: [
-      { name: "IA & Consultores", href: "/ia", icon: BrainCircuit },
-      { name: "Análise de Desempenho", href: "/analise", icon: BarChart3 },
     ],
   },
 ];
@@ -456,20 +474,21 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
                     <button
                       onClick={() => toggleGroup(group.label)}
                       className={cn(
-                        "w-full flex items-center justify-between px-3 py-1.5 rounded-lg transition-all group",
-                        "hover:bg-white/5 cursor-pointer",
+                        "w-full flex items-center gap-2 px-2 py-1.5 rounded-lg transition-all group cursor-pointer",
+                        "hover:bg-white/5 mt-1",
                       )}
                     >
+                      <span className="text-sm leading-none shrink-0 select-none">{group.emoji}</span>
                       <span className={cn(
-                        "text-[10px] font-bold uppercase tracking-wider transition-colors",
+                        "text-[10px] font-bold uppercase tracking-wider transition-colors flex-1 text-left",
                         hasActive && isCollapsed
-                          ? "text-primary/80"
-                          : "text-muted-foreground/50 group-hover:text-muted-foreground/80"
+                          ? group.color || "text-primary/80"
+                          : cn(group.color || "text-muted-foreground/50", "opacity-70 group-hover:opacity-100")
                       )}>
                         {group.label}
                       </span>
                       <span className={cn(
-                        "transition-transform duration-200",
+                        "transition-transform duration-200 shrink-0",
                         isCollapsed ? "rotate-0" : "rotate-90"
                       )}>
                         <ChevronRight className="w-3 h-3 text-muted-foreground/40 group-hover:text-muted-foreground/70" />
@@ -752,7 +771,10 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
                   <div className="space-y-0.5 max-h-[320px] overflow-y-auto no-scrollbar pr-1">
                     {navGroups.map(group => (
                       <div key={group.label} className="mb-2">
-                        <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground/50 px-1 mb-1">{group.label}</p>
+                        <p className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider px-1 mb-1">
+                          <span className="text-xs leading-none">{group.emoji}</span>
+                          <span className={group.color || "text-muted-foreground/50"}>{group.label}</span>
+                        </p>
                         {group.items.map(item => {
                           const visible = isVisible(item.href);
                           const locked = isLocked(item.href);

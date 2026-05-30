@@ -39,7 +39,9 @@ router.get("/sales", async (req, res) => {
 
 router.post("/sales", async (req, res) => {
   if (!req.isAuthenticated()) { res.status(401).json({ error: "Unauthorized" }); return; }
-  const body = CreateSaleBody.parse(req.body);
+  let body: ReturnType<typeof CreateSaleBody.parse>;
+  try { body = CreateSaleBody.parse(req.body); }
+  catch (e: any) { res.status(400).json({ error: "Dados inválidos", details: e.errors ?? e.message }); return; }
   const installments = Math.max(1, body.installments);
   const uid = req.user.id;
 
