@@ -1,4 +1,4 @@
-import { useState, useMemo, useRef } from "react";
+import { useState, useMemo, useRef, useEffect } from "react";
 import { DashboardLayout } from "./DashboardLayout";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -6,9 +6,10 @@ import { Input } from "@/components/ui/input";
 import { useToast } from "@/hooks/use-toast";
 import { useListProducts } from "@workspace/api-client-react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ShoppingCart, Plus, Minus, Trash2, Search, CreditCard, Banknote, Smartphone, Printer, X, Check } from "lucide-react";
+import { ShoppingCart, Plus, Minus, Trash2, Search, CreditCard, Banknote, Smartphone, Printer, X, Check, QrCode, AlertCircle } from "lucide-react";
 import { formatCurrency } from "@/lib/utils";
 import { cn } from "@/lib/utils";
+import QRCodeLib from "qrcode";
 
 const BASE = import.meta.env.BASE_URL.replace(/\/$/, "");
 async function apiFetch(path: string) {
@@ -27,6 +28,39 @@ async function apiPost(path: string, body: unknown) {
   return r.json();
 }
 
+function crc16(str: string): number {
+  let crc = 0xFFFF;
+  for (let i = 0; i < str.length; i++) {
+    crc ^= str.charCodeAt(i) << 8;
+    for (let j = 0; j < 8; j++) {
+      if (crc & 0x8000) crc = (crc << 1) ^ 0x1021;
+      else crc = crc << 1;
+    }
+    crc &= 0xFFFF;
+  }
+  return crc;
+}
+
+function buildPixPayload(pixKey: string, amount: number, merchantName: string): string {
+  function emv(id: string, value: string) {
+    const len = value.length.toString().padStart(2, "0");
+    return `${id}${len}${value}`;
+  }
+  const name = merchantName.replace(/[^A-Za-z0-9 ]/g, "").slice(0, 25) || "LOJA";
+  const city = "Brasil".slice(0, 15);
+  const merchantAccountInfo = emv("26", emv("00", "br.gov.bcb.pix") + emv("01", pixKey));
+  const mcc = emv("52", "0000");
+  const currency = emv("53", "986");
+  const amountStr = emv("54", amount.toFixed(2));
+  const country = emv("58", "BR");
+  const nameFld = emv("59", name);
+  const cityFld = emv("60", city);
+  const additionalData = emv("62", emv("05", "***"));
+  const partial = merchantAccountInfo + mcc + currency + amountStr + country + nameFld + cityFld + additionalData + "6304";
+  const crc = crc16(partial).toString(16).toUpperCase().padStart(4, "0");
+  return partial + crc;
+}
+
 interface CartItem { productId: number; name: string; price: number; quantity: number; stock?: number; }
 const PAYMENT_METHODS = [
   { key: "dinheiro", label: "Dinheiro", icon: Banknote },
@@ -34,6 +68,8 @@ const PAYMENT_METHODS = [
   { key: "debito", label: "Débito", icon: CreditCard },
   { key: "pix", label: "PIX", icon: Smartphone },
 ];
+
+interface PixModal { open: boolean; qrDataUrl: string; payload: string; }
 
 export default function PDV() {
   const [search, setSearch] = useState("");
@@ -45,6 +81,8 @@ export default function PDV() {
   const [sellerId, setSellerId] = useState<number | null>(null);
   const [success, setSuccess] = useState(false);
   const [discount, setDiscount] = useState("");
+  const [isSaving, setIsSaving] = useState(false);
+  const [pixModal, setPixModal] = useState<PixModal>({ open: false, qrDataUrl: "", payload: "" });
   const searchRef = useRef<HTMLInputElement>(null);
   const { toast } = useToast();
   const queryClient = useQueryClient();
@@ -53,8 +91,6 @@ export default function PDV() {
   const { data: clients = [] } = useQuery<any[]>({ queryKey: ["clients"], queryFn: () => apiFetch("/api/clients") });
   const { data: sellers = [] } = useQuery<any[]>({ queryKey: ["sellers"], queryFn: () => apiFetch("/api/sellers") });
   const { data: settings } = useQuery<any>({ queryKey: ["settings"], queryFn: () => apiFetch("/api/settings"), retry: false });
-
-  const [isSaving, setIsSaving] = useState(false);
 
   const filteredProducts = useMemo(() => (products as any[]).filter(p =>
     !search || p.name.toLowerCase().includes(search.toLowerCase()) || (p.code || "").toLowerCase().includes(search.toLowerCase())
@@ -82,8 +118,7 @@ export default function PDV() {
   function removeItem(id: number) { setCart(prev => prev.filter(i => i.productId !== id)); }
   function clearCart() { setCart([]); setClientId(null); setClientName(""); setSellerId(null); setDiscount(""); setCashReceived(""); }
 
-  async function finalizeSale() {
-    if (cart.length === 0) { toast({ title: "Carrinho vazio!", variant: "destructive" }); return; }
+  async function registerSale() {
     setIsSaving(true);
     try {
       for (const item of cart) {
@@ -106,8 +141,40 @@ export default function PDV() {
     }
   }
 
+  async function finalizeSale() {
+    if (cart.length === 0) { toast({ title: "Carrinho vazio!", variant: "destructive" }); return; }
+
+    if (payMethod === "pix") {
+      const pixKey = settings?.pixKey;
+      if (!pixKey) {
+        toast({
+          title: "Chave PIX não configurada",
+          description: "Acesse Configurações da Loja e cadastre sua Chave PIX.",
+          variant: "destructive",
+        });
+        return;
+      }
+      const merchantName = settings?.storeName || "LOJA";
+      const payload = buildPixPayload(pixKey, total, merchantName);
+      try {
+        const qrDataUrl = await QRCodeLib.toDataURL(payload, { errorCorrectionLevel: "M", margin: 2, width: 240 });
+        setPixModal({ open: true, qrDataUrl, payload });
+      } catch {
+        toast({ title: "Erro ao gerar QR Code PIX", variant: "destructive" });
+      }
+      return;
+    }
+
+    await registerSale();
+  }
+
+  async function confirmPixPayment() {
+    setPixModal(m => ({ ...m, open: false }));
+    await registerSale();
+  }
+
   function printReceipt() {
-    const company = settings?.companyName || "Minha Empresa";
+    const company = settings?.storeName || settings?.companyName || "Minha Empresa";
     const w = window.open("", "_blank", "width=380,height=600");
     if (!w) return;
     const rows = cart.map(i => `<div style="display:flex;justify-content:space-between;margin:4px 0;">
@@ -137,6 +204,53 @@ ${change > 0 ? `<div style="display:flex;justify-content:space-between;"><span>T
   return (
     <DashboardLayout>
       <div className="h-[calc(100vh-5rem)] flex gap-4 overflow-hidden">
+        {/* PIX Modal */}
+        {pixModal.open && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm">
+            <div className="bg-[#0f0f14] border border-white/10 rounded-2xl p-6 w-full max-w-sm shadow-2xl flex flex-col items-center gap-4">
+              <div className="flex items-center gap-2">
+                <Smartphone className="w-5 h-5 text-emerald-400" />
+                <h2 className="text-lg font-bold text-white">Pagamento PIX</h2>
+              </div>
+
+              <p className="text-sm text-muted-foreground text-center">
+                Mostre o QR Code para o cliente escanear com o app do banco.
+              </p>
+
+              {pixModal.qrDataUrl ? (
+                <div className="bg-white rounded-xl p-3">
+                  <img src={pixModal.qrDataUrl} alt="QR Code PIX" className="w-56 h-56" />
+                </div>
+              ) : (
+                <div className="w-56 h-56 bg-white/5 rounded-xl flex items-center justify-center">
+                  <QrCode className="w-16 h-16 text-white/20" />
+                </div>
+              )}
+
+              <div className="w-full bg-black/30 rounded-lg p-3 border border-white/5">
+                <p className="text-xs text-muted-foreground mb-1">Total a receber</p>
+                <p className="text-2xl font-bold text-emerald-400">{formatCurrency(total)}</p>
+              </div>
+
+              <div className="w-full bg-amber-500/10 border border-amber-500/20 rounded-lg p-3 flex gap-2 items-start">
+                <AlertCircle className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
+                <p className="text-xs text-amber-300">Confirme o recebimento antes de liberar o produto. A venda só é registrada ao clicar em <strong>"Recebi o PIX"</strong>.</p>
+              </div>
+
+              <div className="flex gap-3 w-full">
+                <Button variant="outline" className="flex-1 border-white/10 text-muted-foreground"
+                  onClick={() => setPixModal(m => ({ ...m, open: false }))}>
+                  <X className="w-4 h-4 mr-1" /> Cancelar
+                </Button>
+                <Button className="flex-1 bg-emerald-600 hover:bg-emerald-700 font-bold" onClick={confirmPixPayment} disabled={isSaving}>
+                  <Check className="w-4 h-4 mr-1" />
+                  {isSaving ? "Registrando..." : "Recebi o PIX ✓"}
+                </Button>
+              </div>
+            </div>
+          </div>
+        )}
+
         {/* Products panel */}
         <div className="flex-1 flex flex-col min-w-0 space-y-3">
           <div className="flex items-center gap-3">
@@ -281,6 +395,14 @@ ${change > 0 ? `<div style="display:flex;justify-content:space-between;"><span>T
                 </div>
               )}
 
+              {/* PIX hint */}
+              {payMethod === "pix" && (
+                <div className="flex items-center gap-1.5 text-xs text-emerald-400/80 bg-emerald-500/5 border border-emerald-500/10 rounded-lg px-2 py-1.5">
+                  <QrCode className="w-3.5 h-3.5 shrink-0" />
+                  QR Code será exibido para o cliente escanear.
+                </div>
+              )}
+
               {/* Buttons */}
               <div className="grid grid-cols-2 gap-2 pt-1">
                 <Button variant="outline" className="border-white/10 text-muted-foreground text-xs" onClick={printReceipt} disabled={cart.length === 0}>
@@ -288,7 +410,7 @@ ${change > 0 ? `<div style="display:flex;justify-content:space-between;"><span>T
                 </Button>
                 <Button className={cn("text-xs font-bold", success ? "bg-emerald-600" : "bg-emerald-600 hover:bg-emerald-700")}
                   disabled={cart.length === 0 || isSaving || success} onClick={finalizeSale}>
-                  {success ? <><Check className="w-3.5 h-3.5 mr-1" /> Venda OK!</> : isSaving ? "Processando..." : "Finalizar Venda"}
+                  {success ? <><Check className="w-3.5 h-3.5 mr-1" /> Venda OK!</> : isSaving ? "Processando..." : payMethod === "pix" ? <><QrCode className="w-3.5 h-3.5 mr-1" /> Gerar QR PIX</> : "Finalizar Venda"}
                 </Button>
               </div>
             </CardContent>

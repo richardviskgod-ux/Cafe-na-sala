@@ -16,6 +16,7 @@ export const settingsTable = pgTable("settings", {
   timezone: varchar("timezone", { length: 50 }).default("America/Sao_Paulo"),
   logoUrl: text("logo_url"),
   welcomeMessage: text("welcome_message"),
+  pixKey: varchar("pix_key", { length: 255 }),
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
 });

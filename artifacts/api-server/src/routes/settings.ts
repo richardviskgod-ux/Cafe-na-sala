@@ -20,6 +20,7 @@ function fmt(s: typeof settingsTable.$inferSelect) {
     timezone: s.timezone,
     logoUrl: s.logoUrl,
     welcomeMessage: s.welcomeMessage,
+    pixKey: s.pixKey,
     updatedAt: s.updatedAt.toISOString(),
   };
 }
@@ -34,7 +35,7 @@ router.put("/settings", async (req, res) => {
   if (!req.isAuthenticated()) { res.status(401).json({ error: "Unauthorized" }); return; }
   const {
     storeName, cnpj, address, phone, whatsapp, email,
-    openTime, closeTime, workDays, currency, timezone, logoUrl, welcomeMessage,
+    openTime, closeTime, workDays, currency, timezone, logoUrl, welcomeMessage, pixKey,
   } = req.body;
 
   const existing = await db.select().from(settingsTable).where(eq(settingsTable.userId, req.user.id));
@@ -42,14 +43,14 @@ router.put("/settings", async (req, res) => {
   if (existing.length > 0) {
     [row] = await db.update(settingsTable).set({
       storeName, cnpj, address, phone, whatsapp, email,
-      openTime, closeTime, workDays, currency, timezone, logoUrl, welcomeMessage,
+      openTime, closeTime, workDays, currency, timezone, logoUrl, welcomeMessage, pixKey,
       updatedAt: new Date(),
     }).where(eq(settingsTable.userId, req.user.id)).returning();
   } else {
     [row] = await db.insert(settingsTable).values({
       userId: req.user.id,
       storeName, cnpj, address, phone, whatsapp, email,
-      openTime, closeTime, workDays, currency, timezone, logoUrl, welcomeMessage,
+      openTime, closeTime, workDays, currency, timezone, logoUrl, welcomeMessage, pixKey,
     }).returning();
   }
   res.json(fmt(row));

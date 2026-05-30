@@ -138,6 +138,17 @@ export default function ConfiguracoesDaLoja() {
             </CardContent>
           </Card>
 
+          {/* PIX */}
+          <Card className="bg-black/20 border-white/5">
+            <CardContent className="p-4">
+              <h2 className="text-sm font-semibold text-white flex items-center gap-2 mb-4">
+                <Hash className="w-4 h-4 text-emerald-400" /> Chave PIX
+              </h2>
+              {field("pixKey", "Chave PIX", "CPF, CNPJ, e-mail, telefone ou chave aleatória", <Hash className="w-3 h-3" />)}
+              <p className="text-xs text-muted-foreground mt-2">Usada para gerar o QR Code no PDV quando o pagamento for por PIX.</p>
+            </CardContent>
+          </Card>
+
         </div>
 
         {/* Preview of receipt */}
