@@ -1,4 +1,4 @@
-import { useEffect, useState, useRef } from "react";
+import { useEffect, useState, useRef, useCallback } from "react";
 import { Link, useLocation } from "wouter";
 import {
   Coffee, Users, ShoppingBag, LogOut, Shield, Wrench, Calendar,
@@ -9,7 +9,7 @@ import {
   TrendingDown, Tag, Wallet as WalletIcon, StickyNote, ShoppingCart, PieChart, CheckSquare,
   Gift, Target, Clock, FileText, FolderKanban, Archive, MapPin, RotateCcw, ClipboardCheck,
   FileSignature, Car, FolderOpen, PackageSearch, Zap, Receipt, HandCoins, Route, Boxes,
-  BadgePercent, PartyPopper, MessageSquare, BrainCircuit, SlidersHorizontal,
+  BadgePercent, PartyPopper, MessageSquare, BrainCircuit, SlidersHorizontal, ImageIcon, Trash2,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { AIAvatar } from "@/components/AIAvatar";
@@ -137,6 +137,7 @@ const CONFIG_NAV = [
 
 const STORAGE_KEY = "citr-customize";
 const NAV_GROUPS_KEY = "citr-nav-groups";
+const WALLPAPER_KEY = "citr-wallpaper";
 const HIDDEN_TABS_KEY = (uid: string) => `citr-hidden-tabs-${uid}`;
 
 function loadHiddenTabs(uid: string): string[] {
@@ -199,6 +200,26 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
   const [showFeedback, setShowFeedback] = useState(false);
   const [settings, setSettings] = useState<CustomSettings>(loadSettings);
   const [groupCollapsed, setGroupCollapsed] = useState<Record<string, boolean>>(loadGroupCollapsed);
+  const [wallpaper, setWallpaper] = useState<string | null>(() => localStorage.getItem(WALLPAPER_KEY));
+  const wallpaperInputRef = useRef<HTMLInputElement>(null);
+
+  const handleWallpaperPick = useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = (ev) => {
+      const dataUrl = ev.target?.result as string;
+      localStorage.setItem(WALLPAPER_KEY, dataUrl);
+      setWallpaper(dataUrl);
+    };
+    reader.readAsDataURL(file);
+    e.target.value = "";
+  }, []);
+
+  const clearWallpaper = useCallback(() => {
+    localStorage.removeItem(WALLPAPER_KEY);
+    setWallpaper(null);
+  }, []);
 
   function toggleGroup(label: string) {
     setGroupCollapsed(prev => {
@@ -282,8 +303,12 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
   const displayName = [user?.firstName, user?.lastName].filter(Boolean).join(" ") || user?.email || "Usuário";
 
   return (
-    <div className="min-h-screen bg-background text-foreground flex flex-col md:flex-row">
+    <div
+      className="min-h-screen bg-background text-foreground flex flex-col md:flex-row"
+      style={wallpaper ? { backgroundImage: `url(${wallpaper})`, backgroundSize: "cover", backgroundPosition: "center", backgroundAttachment: "fixed" } : undefined}
+    >
       {settings.showLightning && <LightningBolts />}
+      <input ref={wallpaperInputRef} type="file" accept="image/*" className="hidden" onChange={handleWallpaperPick} />
       {/* Sidebar */}
       <aside className={cn(
         "shrink-0 border-b md:border-b-0 md:border-r border-white/10 bg-black/20 backdrop-blur-xl flex flex-col z-20 transition-all duration-300",
@@ -606,6 +631,41 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
                       style={{ transform: settings.showLightning ? "translateX(20px)" : "translateX(0)" }}
                     />
                   </button>
+                </div>
+
+                {/* Wallpaper */}
+                <div className="space-y-2">
+                  <div className="flex items-center gap-2 text-sm text-white/80">
+                    <ImageIcon className="w-4 h-4 text-pink-400" />
+                    <span>Papel de Parede</span>
+                  </div>
+                  {wallpaper ? (
+                    <div className="relative rounded-xl overflow-hidden border border-white/10">
+                      <img src={wallpaper} alt="Papel de parede" className="w-full h-20 object-cover" />
+                      <div className="absolute inset-0 flex items-center justify-center gap-2 bg-black/40">
+                        <button
+                          onClick={() => wallpaperInputRef.current?.click()}
+                          className="px-2 py-1 rounded-lg bg-white/20 hover:bg-white/30 text-xs text-white transition-colors flex items-center gap-1"
+                        >
+                          <ImageIcon className="w-3 h-3" /> Trocar
+                        </button>
+                        <button
+                          onClick={clearWallpaper}
+                          className="px-2 py-1 rounded-lg bg-red-500/40 hover:bg-red-500/60 text-xs text-white transition-colors flex items-center gap-1"
+                        >
+                          <Trash2 className="w-3 h-3" /> Remover
+                        </button>
+                      </div>
+                    </div>
+                  ) : (
+                    <button
+                      onClick={() => wallpaperInputRef.current?.click()}
+                      className="w-full h-16 rounded-xl border border-dashed border-white/15 bg-white/3 hover:bg-white/8 hover:border-white/25 transition-all flex flex-col items-center justify-center gap-1 text-muted-foreground hover:text-white/70"
+                    >
+                      <ImageIcon className="w-5 h-5" />
+                      <span className="text-xs">Escolher da galeria</span>
+                    </button>
+                  )}
                 </div>
               </div>}
 
