@@ -20,6 +20,7 @@ import { LightningBolts } from "@/components/LightningBolts";
 import { CurrencyWidget } from "@/components/CurrencyWidget";
 import { FeedbackModal } from "@/components/FeedbackButton";
 import { AlertsBell } from "@/components/AlertsBell";
+import { useQuery } from "@tanstack/react-query";
 import { useAuth } from "@workspace/replit-auth-web";
 import { useListClients, useListCashFlow } from "@workspace/api-client-react";
 import { useToast } from "@/hooks/use-toast";
@@ -266,7 +267,8 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
   const [hiddenTabs, setHiddenTabs] = useState<string[]>([]);
   const [lockedTabs, setLockedTabs] = useState<string[]>([]);
   const [sessionUnlocked, setSessionUnlocked] = useState<string[]>([]);
-  const [pinModal, setPinModal] = useState<{ open: boolean; targetHref: string }>({ open: false, targetHref: "" });
+  const [pinModal, setPinModal] = useState<{ open: boolean; targetHref: string; onSuccess?: () => void; label?: string }>({ open: false, targetHref: "" });
+  const [sessionAdminUnlocked, setSessionAdminUnlocked] = useState(false);
   const [pinInput, setPinInput] = useState("");
   const [pinError, setPinError] = useState("");
   const [pinVerifying, setPinVerifying] = useState(false);
@@ -314,6 +316,13 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
     }
   }
 
+  function handleAdminGate(onSuccess: () => void, label?: string) {
+    if (!hasOwnerPin || sessionAdminUnlocked) { onSuccess(); return; }
+    setPinInput("");
+    setPinError("");
+    setPinModal({ open: true, targetHref: "", onSuccess, label: label ?? "Área do Dono" });
+  }
+
   async function verifyPin() {
     if (!pinInput || pinVerifying) return;
     setPinVerifying(true);
@@ -326,11 +335,19 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
       });
       const data = await r.json();
       if (data.ok) {
-        setSessionUnlocked(prev => [...prev, pinModal.targetHref]);
-        const dest = pinModal.targetHref;
-        setPinModal({ open: false, targetHref: "" });
-        setPinInput("");
-        navigate(dest);
+        if (pinModal.onSuccess) {
+          const cb = pinModal.onSuccess;
+          setPinModal({ open: false, targetHref: "" });
+          setPinInput("");
+          setSessionAdminUnlocked(true);
+          cb();
+        } else {
+          setSessionUnlocked(prev => [...prev, pinModal.targetHref]);
+          const dest = pinModal.targetHref;
+          setPinModal({ open: false, targetHref: "" });
+          setPinInput("");
+          navigate(dest);
+        }
       } else {
         setPinError("PIN incorreto. Tente novamente.");
       }
@@ -342,6 +359,12 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
   }
   const { data: clients } = useListClients();
   const { data: cashflow = [] } = useListCashFlow();
+  const { data: storeSettings } = useQuery<{ hasOwnerPin?: boolean } | null>({
+    queryKey: ["settings"],
+    queryFn: async () => { const r = await fetch(`${DASH_BASE}/api/settings`, { credentials: "include" }); return r.ok ? r.json() : null; },
+    staleTime: 60_000, retry: false,
+  });
+  const hasOwnerPin = !!storeSettings?.hasOwnerPin;
   const { toast } = useToast();
 
   const balance = (cashflow as any[]).reduce((acc: number, e: any) =>
@@ -595,13 +618,14 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
                   Visual
                 </button>
                 <button
-                  onClick={() => setCustomTab("abas")}
+                  onClick={() => handleAdminGate(() => setCustomTab("abas"), "Gerenciar Abas")}
                   className={cn(
-                    "flex-1 py-1.5 rounded-lg text-xs font-semibold transition-all",
+                    "flex-1 py-1.5 rounded-lg text-xs font-semibold transition-all flex items-center justify-center gap-1",
                     customTab === "abas" ? "bg-primary/20 text-primary" : "text-muted-foreground hover:text-white"
                   )}
                 >
                   Abas ({hiddenTabs.length > 0 ? `${hiddenTabs.length} oculta${hiddenTabs.length > 1 ? "s" : ""}` : "todas visíveis"})
+                  {hasOwnerPin && !sessionAdminUnlocked && <Lock className="w-3 h-3 text-amber-400/70 shrink-0" />}
                 </button>
               </div>
 
@@ -823,19 +847,22 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
           <div className={cn("border-t border-white/5 pt-1", navCollapsed ? "mt-1" : "mt-1")}>
             {CONFIG_NAV.map(item => {
               const isActive = location.startsWith(item.href);
+              const adminLocked = hasOwnerPin && !sessionAdminUnlocked;
               return (
-                <Link key={item.href} href={item.href}>
-                  <div className={cn(
+                <div
+                  key={item.href}
+                  onClick={() => handleAdminGate(() => navigate(item.href), item.name)}
+                  className={cn(
                     "flex items-center gap-3 px-3 py-2 rounded-xl transition-all duration-150 cursor-pointer",
                     navCollapsed ? "justify-center px-2" : "",
                     isActive
                       ? "bg-primary/20 text-primary border border-primary/30"
                       : "hover:bg-white/5 text-muted-foreground hover:text-foreground"
                   )} title={navCollapsed ? item.name : undefined}>
-                    <item.icon className={cn("w-4 h-4 shrink-0", isActive ? "text-primary" : "")} />
-                    {!navCollapsed && <span className="font-medium text-sm">{item.name}</span>}
-                  </div>
-                </Link>
+                  <item.icon className={cn("w-4 h-4 shrink-0", isActive ? "text-primary" : "")} />
+                  {!navCollapsed && <span className="font-medium text-sm flex-1">{item.name}</span>}
+                  {!navCollapsed && adminLocked && <Lock className="w-3 h-3 text-amber-400/70 shrink-0" />}
+                </div>
               );
             })}
           </div>
@@ -912,8 +939,12 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
               <Lock className="w-7 h-7 text-amber-400" />
             </div>
             <div className="text-center">
-              <h2 className="text-lg font-bold text-white">Aba Protegida</h2>
-              <p className="text-xs text-muted-foreground mt-1">Digite o PIN do dono para acessar esta seção.</p>
+              <h2 className="text-lg font-bold text-white">{pinModal.label ?? "Aba Protegida"}</h2>
+              <p className="text-xs text-muted-foreground mt-1">
+                {pinModal.onSuccess
+                  ? "Esta área é restrita ao dono. Digite o PIN para continuar."
+                  : "Digite o PIN do dono para acessar esta seção."}
+              </p>
             </div>
             <div className="w-full space-y-3">
               <input
