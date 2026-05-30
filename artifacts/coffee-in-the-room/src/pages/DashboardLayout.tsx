@@ -208,18 +208,21 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
   const panelRef = useRef<HTMLDivElement>(null);
   const { user, logout } = useAuth();
 
-  const userId = user?.id ?? "guest";
-  const [hiddenTabs, setHiddenTabs] = useState<string[]>(() => loadHiddenTabs(userId));
-  const [onboardingDone, setOnboardingDone] = useState<boolean>(() => hasCompletedOnboarding(userId));
+  const userId = user?.id ?? null;
+  const [hiddenTabs, setHiddenTabs] = useState<string[]>([]);
+  // Start as true so overlay never flickers on — set to false only if user loaded and not done
+  const [onboardingDone, setOnboardingDone] = useState<boolean>(true);
   const [customTab, setCustomTab] = useState<"visual" | "abas">("visual");
 
-  // Reload per-user prefs when userId changes (new login)
+  // Only evaluate onboarding/hidden tabs once we have a real userId (auth loaded)
   useEffect(() => {
+    if (!userId) return;
     setHiddenTabs(loadHiddenTabs(userId));
     setOnboardingDone(hasCompletedOnboarding(userId));
   }, [userId]);
 
   function toggleHideTab(href: string) {
+    if (!userId) return;
     setHiddenTabs(prev => {
       const next = prev.includes(href) ? prev.filter(h => h !== href) : [...prev, href];
       saveHiddenTabs(userId, next);
