@@ -31,6 +31,7 @@ const navGroups = [
     label: "Dashboard",
     emoji: "📊",
     color: "text-slate-400",
+    icon: LayoutDashboard,
     items: [
       { name: "Visão Geral", href: "/dashboard", icon: LayoutDashboard },
       { name: "KPIs & Metas", href: "/kpis", icon: Zap },
@@ -40,6 +41,7 @@ const navGroups = [
     label: "Vendas",
     emoji: "🛒",
     color: "text-emerald-400",
+    icon: ShoppingCart,
     items: [
       { name: "PDV — Caixa", href: "/pdv", icon: ShoppingCart },
       { name: "Histórico de Vendas", href: "/sales", icon: ShoppingBag },
@@ -53,6 +55,7 @@ const navGroups = [
     label: "Estoque",
     emoji: "📦",
     color: "text-orange-400",
+    icon: Boxes,
     items: [
       { name: "Produtos", href: "/products", icon: Coffee },
       { name: "Controle de Estoque", href: "/estoque", icon: Boxes },
@@ -69,6 +72,7 @@ const navGroups = [
     label: "Financeiro",
     emoji: "💰",
     color: "text-yellow-400",
+    icon: WalletIcon,
     items: [
       { name: "Turno de Caixa", href: "/caixa", icon: Receipt },
       { name: "Fluxo de Caixa", href: "/fluxo-caixa", icon: WalletIcon },
@@ -85,6 +89,7 @@ const navGroups = [
     label: "Marketing",
     emoji: "📲",
     color: "text-pink-400",
+    icon: Megaphone,
     items: [
       { name: "WhatsApp", href: "/whatsapp-templates", icon: MessageSquare },
       { name: "Campanhas", href: "/marketing", icon: Megaphone },
@@ -100,6 +105,7 @@ const navGroups = [
     label: "Inteligência Artificial",
     emoji: "🤖",
     color: "text-violet-400",
+    icon: BrainCircuit,
     items: [
       { name: "IA & Consultores", href: "/ia", icon: BrainCircuit },
       { name: "Análise de Desempenho", href: "/analise", icon: BarChart3 },
@@ -109,6 +115,7 @@ const navGroups = [
     label: "Delivery",
     emoji: "🛵",
     color: "text-sky-400",
+    icon: Bike,
     items: [
       { name: "Pedidos Delivery", href: "/delivery", icon: Bike },
       { name: "Mapa de Entregas", href: "/mapa-entregas", icon: Route },
@@ -121,6 +128,7 @@ const navGroups = [
     label: "Equipe",
     emoji: "👥",
     color: "text-blue-400",
+    icon: Users,
     items: [
       { name: "Funcionários", href: "/funcionarios", icon: Users },
       { name: "Ponto Eletrônico", href: "/ponto", icon: Clock },
@@ -133,6 +141,7 @@ const navGroups = [
     label: "Operações",
     emoji: "⚙️",
     color: "text-slate-400",
+    icon: Settings,
     items: [
       { name: "Tarefas", href: "/tarefas", icon: CheckSquare },
       { name: "Calendário", href: "/calendar", icon: Calendar },
@@ -520,29 +529,26 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
                     </button>
                   )}
 
-                  {/* Collapsed sidebar: show icons only, no gap between groups */}
-                  {navCollapsed && (
-                    <div className="flex flex-col gap-0.5">
-                      {group.items.filter(item => isVisible(item.href)).map(item => {
-                        const isActive = location.startsWith(item.href);
-                        const locked = isLocked(item.href) && !isUnlocked(item.href);
-                        return (
-                          <Link key={item.href} href={item.href} onClick={e => handleLockedNavClick(e, item.href)}>
-                            <div className={cn(
-                              "flex items-center justify-center w-10 h-10 mx-auto rounded-xl transition-all duration-150 cursor-pointer",
-                              isActive
-                                ? "bg-primary/20 text-primary border border-primary/30"
-                                : locked
-                                  ? "hover:bg-amber-500/10 text-amber-400/60 hover:text-amber-400"
-                                  : "hover:bg-white/5 text-muted-foreground hover:text-foreground"
-                            )} title={locked ? `🔒 ${item.name}` : item.name}>
-                              {locked ? <Lock className="w-5 h-5 shrink-0" /> : <item.icon className="w-5 h-5 shrink-0" />}
-                            </div>
-                          </Link>
-                        );
-                      })}
-                    </div>
-                  )}
+                  {/* Collapsed sidebar: one icon per group */}
+                  {navCollapsed && (() => {
+                    const visibleItems = group.items.filter(item => isVisible(item.href));
+                    if (visibleItems.length === 0) return null;
+                    const hasActive = visibleItems.some(i => location.startsWith(i.href));
+                    const firstHref = visibleItems[0].href;
+                    const GroupIcon = group.icon;
+                    return (
+                      <Link href={firstHref}>
+                        <div className={cn(
+                          "flex items-center justify-center w-10 h-10 mx-auto rounded-xl transition-all duration-150 cursor-pointer",
+                          hasActive
+                            ? "bg-primary/20 text-primary border border-primary/30"
+                            : "hover:bg-white/5 text-muted-foreground hover:text-foreground"
+                        )} title={group.label}>
+                          <GroupIcon className="w-5 h-5 shrink-0" />
+                        </div>
+                      </Link>
+                    );
+                  })()}
 
                   {/* Expanded sidebar: collapsible items */}
                   {!navCollapsed && (
