@@ -156,6 +156,7 @@ interface CustomSettings {
   lightMode: boolean;
   highContrast: boolean;
   largeText: boolean;
+  showLightning: boolean;
 }
 
 const defaults: CustomSettings = {
@@ -163,6 +164,7 @@ const defaults: CustomSettings = {
   lightMode: false,
   highContrast: false,
   largeText: false,
+  showLightning: true,
 };
 
 function loadSettings(): CustomSettings {
@@ -281,7 +283,7 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="min-h-screen bg-background text-foreground flex flex-col md:flex-row">
-      <LightningBolts />
+      {settings.showLightning && <LightningBolts />}
       {/* Sidebar */}
       <aside className={cn(
         "shrink-0 border-b md:border-b-0 md:border-r border-white/10 bg-black/20 backdrop-blur-xl flex flex-col z-20 transition-all duration-300",
@@ -582,6 +584,26 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
                     <span
                       className="absolute top-0.5 left-0.5 w-5 h-5 rounded-full bg-white shadow transition-transform"
                       style={{ transform: settings.largeText ? "translateX(20px)" : "translateX(0)" }}
+                    />
+                  </button>
+                </div>
+
+                {/* Lightning bolts */}
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-2 text-sm text-white/80">
+                    <Zap className="w-4 h-4 text-yellow-400" />
+                    <span>Raios na tela</span>
+                  </div>
+                  <button
+                    onClick={() => update({ showLightning: !settings.showLightning })}
+                    className={cn(
+                      "relative w-11 h-6 rounded-full transition-colors",
+                      settings.showLightning ? "bg-primary" : "bg-white/10"
+                    )}
+                  >
+                    <span
+                      className="absolute top-0.5 left-0.5 w-5 h-5 rounded-full bg-white shadow transition-transform"
+                      style={{ transform: settings.showLightning ? "translateX(20px)" : "translateX(0)" }}
                     />
                   </button>
                 </div>
