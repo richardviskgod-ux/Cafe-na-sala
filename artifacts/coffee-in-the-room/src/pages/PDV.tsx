@@ -9,7 +9,7 @@ import { useListProducts } from "@workspace/api-client-react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   ShoppingCart, Plus, Minus, Trash2, Search, Banknote, CreditCard,
-  Smartphone, Printer, X, Check, QrCode, AlertCircle, Loader2, Zap,
+  Smartphone, Printer, X, Check, QrCode, AlertCircle, Loader2, Zap, Tag, ChevronDown,
 } from "lucide-react";
 import { formatCurrency } from "@/lib/utils";
 import { cn } from "@/lib/utils";
@@ -98,6 +98,9 @@ export default function PDV() {
   const [sellerId, setSellerId] = useState<number | null>(null);
   const [success, setSuccess] = useState(false);
   const [discount, setDiscount] = useState("");
+  const [appliedCoupon, setAppliedCoupon] = useState<{ code: string; description?: string; type: string; value: number } | null>(null);
+  const [couponPickerOpen, setCouponPickerOpen] = useState(false);
+  const [couponLoading, setCouponLoading] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [pixModal, setPixModal] = useState<PixModalState>(INITIAL_PIX);
   const [cardModal, setCardModal] = useState<CardModalState>(INITIAL_CARD);
@@ -113,6 +116,8 @@ export default function PDV() {
   const { data: clients = [] } = useQuery<any[]>({ queryKey: ["clients"], queryFn: () => apiFetch("/api/clients") });
   const { data: sellers = [] } = useQuery<any[]>({ queryKey: ["sellers"], queryFn: () => apiFetch("/api/sellers") });
   const { data: settings } = useQuery<any>({ queryKey: ["settings"], queryFn: () => apiFetch("/api/settings"), retry: false });
+  const { data: allCoupons = [] } = useQuery<any[]>({ queryKey: ["coupons"], queryFn: () => apiFetch("/api/coupons"), retry: false });
+  const activeCoupons = (allCoupons as any[]).filter(c => c.active);
 
   const filteredProducts = useMemo(() => (products as any[]).filter(p =>
     !search || p.name.toLowerCase().includes(search.toLowerCase()) || (p.code || "").toLowerCase().includes(search.toLowerCase())
@@ -143,7 +148,31 @@ export default function PDV() {
     setCart(prev => prev.map(i => i.productId === id ? { ...i, quantity: Math.max(1, i.quantity + delta) } : i).filter(i => i.quantity > 0));
   }
   function removeItem(id: number) { setCart(prev => prev.filter(i => i.productId !== id)); }
-  function clearCart() { setCart([]); setClientId(null); setClientName(""); setSellerId(null); setDiscount(""); setCashReceived(""); }
+  function clearCart() { setCart([]); setClientId(null); setClientName(""); setSellerId(null); setDiscount(""); setCashReceived(""); setAppliedCoupon(null); setCouponPickerOpen(false); }
+
+  async function applyCoupon(coupon: any) {
+    if (subtotal <= 0) { toast({ title: "Adicione itens ao carrinho primeiro", variant: "destructive" }); return; }
+    setCouponLoading(true);
+    try {
+      const r = await fetch(`${BASE}/api/coupons/validate`, {
+        method: "POST", credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ code: coupon.code, orderValue: subtotal }),
+      });
+      const data = await r.json();
+      if (!r.ok) { toast({ title: data.error || "Cupom inválido", variant: "destructive" }); return; }
+      setDiscount(data.discount.toFixed(2));
+      setAppliedCoupon({ code: data.code, description: data.description, type: data.type, value: data.value });
+      setCouponPickerOpen(false);
+      toast({ title: `Cupom ${data.code} aplicado!`, description: `Desconto de ${formatCurrency(data.discount)}` });
+    } catch {
+      toast({ title: "Erro ao validar cupom", variant: "destructive" });
+    } finally {
+      setCouponLoading(false);
+    }
+  }
+
+  function removeCoupon() { setAppliedCoupon(null); setDiscount(""); }
 
   async function registerSale() {
     setIsSaving(true);
@@ -541,9 +570,64 @@ ${change > 0 ? `<div style="display:flex;justify-content:space-between;"><span>T
             <CardContent className="p-3 space-y-2">
               <div className="flex gap-2 items-center">
                 <label className="text-xs text-muted-foreground shrink-0">Desconto R$</label>
-                <Input type="number" value={discount} onChange={e => setDiscount(e.target.value)}
-                  placeholder="0,00" className="bg-black/30 border-white/10 text-white h-7 text-xs" />
+                <Input type="number" value={discount}
+                  onChange={e => { if (!appliedCoupon) setDiscount(e.target.value); }}
+                  readOnly={!!appliedCoupon}
+                  placeholder="0,00"
+                  className={cn("bg-black/30 border-white/10 text-white h-7 text-xs", appliedCoupon && "opacity-60 cursor-not-allowed")} />
               </div>
+
+              {/* Coupon section — only shown if there are active coupons */}
+              {activeCoupons.length > 0 && (
+                <div className="space-y-1.5">
+                  {!appliedCoupon ? (
+                    <div className="relative">
+                      <button
+                        onClick={() => setCouponPickerOpen(p => !p)}
+                        disabled={couponLoading}
+                        className="w-full flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-dashed border-white/15 text-xs text-muted-foreground hover:border-primary/40 hover:text-primary transition-all"
+                      >
+                        {couponLoading ? <Loader2 className="w-3 h-3 animate-spin" /> : <Tag className="w-3 h-3" />}
+                        <span className="flex-1 text-left">Selecionar Cupom de Desconto</span>
+                        <ChevronDown className={cn("w-3 h-3 transition-transform", couponPickerOpen && "rotate-180")} />
+                      </button>
+                      {couponPickerOpen && (
+                        <div className="absolute bottom-full mb-1 left-0 right-0 z-20 bg-[#0f0f14] border border-white/10 rounded-xl shadow-2xl overflow-hidden max-h-52 overflow-y-auto">
+                          {activeCoupons.map(c => (
+                            <button
+                              key={c.id}
+                              onClick={() => applyCoupon(c)}
+                              disabled={couponLoading}
+                              className="w-full flex items-center gap-2 px-3 py-2.5 text-left hover:bg-white/5 transition-colors border-b border-white/5 last:border-0"
+                            >
+                              <div className="w-7 h-7 rounded-lg bg-primary/15 flex items-center justify-center shrink-0">
+                                <Tag className="w-3.5 h-3.5 text-primary" />
+                              </div>
+                              <div className="flex-1 min-w-0">
+                                <p className="text-xs font-bold text-white font-mono">{c.code}</p>
+                                <p className="text-[10px] text-muted-foreground truncate">{c.description || (c.type === "percent" ? `${c.value}% off` : `R$ ${parseFloat(c.value).toFixed(2)} off`)}</p>
+                              </div>
+                              <span className="text-[10px] font-semibold text-emerald-400 shrink-0">
+                                {c.type === "percent" ? `${c.value}%` : `R$ ${parseFloat(c.value).toFixed(2)}`}
+                              </span>
+                            </button>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  ) : (
+                    <div className="flex items-center gap-2 px-2.5 py-1.5 rounded-lg bg-primary/10 border border-primary/25">
+                      <Tag className="w-3 h-3 text-primary shrink-0" />
+                      <span className="text-xs font-bold text-primary font-mono flex-1">{appliedCoupon.code}</span>
+                      {appliedCoupon.description && <span className="text-[10px] text-muted-foreground truncate">{appliedCoupon.description}</span>}
+                      <button onClick={removeCoupon} className="text-muted-foreground hover:text-destructive transition-colors ml-1">
+                        <X className="w-3 h-3" />
+                      </button>
+                    </div>
+                  )}
+                </div>
+              )}
+
               <div className="flex justify-between items-center py-1 border-t border-white/10">
                 {discountAmt > 0 && <div className="flex justify-between text-xs w-full text-muted-foreground"><span>Subtotal:</span><span>{formatCurrency(subtotal)}</span></div>}
               </div>
