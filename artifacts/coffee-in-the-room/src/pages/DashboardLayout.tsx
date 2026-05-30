@@ -389,6 +389,7 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
   return (
     <div
       className="min-h-screen bg-background text-foreground flex flex-col md:flex-row"
+      translate="no"
       style={wallpaper ? { backgroundImage: `url(${wallpaper})`, backgroundSize: "cover", backgroundPosition: "center", backgroundAttachment: "fixed" } : undefined}
     >
       {settings.showLightning && <LightningBolts />}
@@ -414,8 +415,8 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
         {!navCollapsed && (
           <div className="hidden md:block px-3 py-3 border-b border-white/5 space-y-2">
             <button onClick={() => setShowProfile(true)} className="w-full text-left hover:bg-white/5 rounded-xl px-2 py-1.5 -mx-2 transition-colors group">
-              <p className="text-xs text-muted-foreground group-hover:text-primary/70 transition-colors">Meu perfil</p>
-              <p className="text-sm font-semibold text-white truncate group-hover:text-primary transition-colors">{displayName}</p>
+              <span className="block text-xs text-muted-foreground group-hover:text-primary/70 transition-colors">Meu perfil</span>
+              <span className="block text-sm font-semibold text-white truncate group-hover:text-primary transition-colors">{displayName}</span>
             </button>
             <div className={cn(
               "flex items-center gap-2 px-3 py-2 rounded-xl border",
