@@ -1,5 +1,6 @@
-import { useState } from "react";
-import { Plus, User, Trash2, Pencil, ArrowUpCircle, ArrowDownCircle, Search, MessageCircle } from "lucide-react";
+import { useState, useMemo } from "react";
+import { Plus, User, Trash2, Pencil, ArrowUpCircle, ArrowDownCircle, Search, MessageCircle, Send, CheckCircle2, ChevronRight, X } from "lucide-react";
+import { cn } from "@/lib/utils";
 import { useQueryClient } from "@tanstack/react-query";
 import { DashboardLayout } from "./DashboardLayout";
 import { Button } from "@/components/ui/button";
@@ -32,6 +33,11 @@ export default function Clients() {
   const [transactionType, setTransactionType] = useState<"purchase" | "payment" | null>(null);
   const [selectedClient, setSelectedClient] = useState<number | null>(null);
   const [amount, setAmount] = useState("");
+
+  // Broadcast Modal State
+  const [broadcastOpen, setBroadcastOpen] = useState(false);
+  const [broadcastMsg, setBroadcastMsg] = useState("");
+  const [broadcastIdx, setBroadcastIdx] = useState<number | null>(null);
 
   const { toast } = useToast();
   const queryClient = useQueryClient();
@@ -119,16 +125,33 @@ export default function Clients() {
       c.name.toLowerCase().includes(search.toLowerCase()) || c.cpf.includes(search)
   );
 
-  function openWhatsApp(phone: string, clientName: string) {
+  const clientsWithPhone = useMemo(
+    () => (clients as any[] ?? []).filter((c: any) => c.phone && c.phone.trim() !== ""),
+    [clients]
+  );
+
+  function buildWhatsAppUrl(phone: string, message: string) {
     const clean = phone.replace(/\D/g, "");
-    const number = clean.length === 11 ? `55${clean}` : clean.length === 10 ? `55${clean}` : clean;
-    const msg = encodeURIComponent(`Olá ${clientName}! Tudo bem? 😊`);
-    window.open(`https://wa.me/${number}?text=${msg}`, "_blank");
+    const number = clean.length <= 11 ? `55${clean}` : clean;
+    return `https://wa.me/${number}?text=${encodeURIComponent(message)}`;
   }
 
-  function openWhatsAppBroadcast(message: string) {
-    const msg = encodeURIComponent(message);
-    window.open(`https://wa.me/?text=${msg}`, "_blank");
+  function openWhatsApp(phone: string, clientName: string) {
+    window.open(buildWhatsAppUrl(phone, `Olá ${clientName}! Tudo bem? 😊`), "_blank");
+  }
+
+  function startBroadcast() {
+    setBroadcastOpen(true);
+    setBroadcastIdx(null);
+    setBroadcastMsg("");
+  }
+
+  function sendToClient(idx: number) {
+    const client = clientsWithPhone[idx];
+    if (!client) return;
+    const msg = broadcastMsg.replace(/\{nome\}/gi, client.name);
+    window.open(buildWhatsAppUrl(client.phone, msg), "_blank");
+    setBroadcastIdx(idx + 1 < clientsWithPhone.length ? idx + 1 : null);
   }
 
   return (
@@ -142,11 +165,8 @@ export default function Clients() {
           {/* Disparo em massa */}
           <Button
             variant="outline"
-            className="border-emerald-500/30 text-emerald-400 hover:bg-emerald-500/10 hidden md:flex"
-            onClick={() => {
-              const msg = prompt("Digite a mensagem para enviar a todos os clientes via WhatsApp:");
-              if (msg) openWhatsAppBroadcast(msg);
-            }}
+            className="border-emerald-500/30 text-emerald-400 hover:bg-emerald-500/10 hidden md:flex shrink-0"
+            onClick={startBroadcast}
           >
             <MessageCircle className="w-4 h-4 mr-2" />
             Mensagem em Massa
@@ -414,6 +434,163 @@ export default function Clients() {
               Confirmar
             </Button>
           </form>
+        </DialogContent>
+      </Dialog>
+
+      {/* ====== MODAL DE DISPARO EM MASSA ====== */}
+      <Dialog open={broadcastOpen} onOpenChange={(v) => { if (!v) { setBroadcastOpen(false); setBroadcastIdx(null); } }}>
+        <DialogContent className="bg-zinc-900 border-white/10 max-w-lg max-h-[90vh] flex flex-col p-0 overflow-hidden">
+          <DialogHeader className="px-5 pt-5 pb-3 border-b border-white/5 shrink-0">
+            <DialogTitle className="text-white flex items-center gap-2">
+              <MessageCircle className="w-5 h-5 text-emerald-400" />
+              Mensagem em Massa — WhatsApp
+            </DialogTitle>
+            <p className="text-xs text-muted-foreground mt-1">
+              {clientsWithPhone.length} cliente{clientsWithPhone.length !== 1 ? "s" : ""} com telefone cadastrado
+            </p>
+          </DialogHeader>
+
+          <div className="flex-1 overflow-y-auto px-5 py-4 space-y-5 min-h-0">
+            {/* Compose */}
+            {broadcastIdx === null && (
+              <>
+                <div className="space-y-2">
+                  <label className="text-xs text-muted-foreground font-medium uppercase tracking-wider">Mensagem</label>
+                  <textarea
+                    rows={5}
+                    value={broadcastMsg}
+                    onChange={e => setBroadcastMsg(e.target.value)}
+                    placeholder={"Ex: Olá {nome}! 🎉 Temos uma promoção especial para você hoje..."}
+                    className="w-full bg-black/40 border border-white/10 rounded-xl px-4 py-3 text-sm text-white placeholder:text-white/30 resize-none focus:outline-none focus:border-emerald-500/40"
+                  />
+                  <p className="text-xs text-white/30">
+                    Use <span className="text-emerald-400 font-mono">{"{nome}"}</span> para personalizar com o nome de cada cliente.
+                  </p>
+                </div>
+
+                {/* Preview list */}
+                <div className="space-y-1">
+                  <p className="text-xs text-muted-foreground font-medium uppercase tracking-wider mb-2">Destinatários</p>
+                  {clientsWithPhone.length === 0 ? (
+                    <div className="py-8 text-center text-muted-foreground/50 text-sm border border-dashed border-white/10 rounded-xl">
+                      Nenhum cliente com telefone cadastrado.
+                    </div>
+                  ) : (
+                    <div className="space-y-1 max-h-48 overflow-y-auto pr-1">
+                      {clientsWithPhone.map((c: any) => (
+                        <div key={c.id} className="flex items-center gap-2.5 px-3 py-2 rounded-lg bg-black/20 border border-white/5">
+                          <div className="w-6 h-6 rounded-full bg-emerald-500/20 flex items-center justify-center shrink-0">
+                            <MessageCircle className="w-3 h-3 text-emerald-400" />
+                          </div>
+                          <span className="text-sm text-white/80 flex-1 truncate">{c.name}</span>
+                          <span className="text-xs text-muted-foreground font-mono">{maskPhone(c.phone)}</span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                <div className="bg-amber-500/10 border border-amber-500/20 rounded-xl px-4 py-3 text-xs text-amber-300/80 leading-relaxed">
+                  O WhatsApp vai abrir para cada cliente separadamente. Basta clicar em <strong>Enviar</strong> dentro do app para cada um.
+                </div>
+              </>
+            )}
+
+            {/* Sending flow */}
+            {broadcastIdx !== null && (
+              <div className="space-y-4">
+                {/* Progress */}
+                <div className="space-y-2">
+                  <div className="flex justify-between text-xs text-muted-foreground">
+                    <span>Progresso</span>
+                    <span>{broadcastIdx} de {clientsWithPhone.length} enviados</span>
+                  </div>
+                  <div className="h-2 bg-white/10 rounded-full overflow-hidden">
+                    <div
+                      className="h-full bg-emerald-500 rounded-full transition-all duration-500"
+                      style={{ width: `${(broadcastIdx / clientsWithPhone.length) * 100}%` }}
+                    />
+                  </div>
+                </div>
+
+                {/* Sent list */}
+                <div className="space-y-1 max-h-52 overflow-y-auto pr-1">
+                  {clientsWithPhone.map((c: any, i: number) => (
+                    <div key={c.id} className={cn(
+                      "flex items-center gap-2.5 px-3 py-2 rounded-lg border transition-all",
+                      i < broadcastIdx
+                        ? "bg-emerald-500/10 border-emerald-500/20"
+                        : i === broadcastIdx
+                        ? "bg-primary/10 border-primary/30"
+                        : "bg-black/20 border-white/5 opacity-40"
+                    )}>
+                      <div className={cn(
+                        "w-6 h-6 rounded-full flex items-center justify-center shrink-0",
+                        i < broadcastIdx ? "bg-emerald-500/30" : i === broadcastIdx ? "bg-primary/30" : "bg-white/5"
+                      )}>
+                        {i < broadcastIdx
+                          ? <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
+                          : i === broadcastIdx
+                          ? <ChevronRight className="w-3.5 h-3.5 text-primary" />
+                          : <MessageCircle className="w-3 h-3 text-muted-foreground" />}
+                      </div>
+                      <span className={cn("text-sm flex-1 truncate", i <= broadcastIdx ? "text-white/90" : "text-white/40")}>
+                        {c.name}
+                      </span>
+                      <span className="text-xs text-muted-foreground font-mono">{maskPhone(c.phone)}</span>
+                    </div>
+                  ))}
+                </div>
+
+                {broadcastIdx >= clientsWithPhone.length && (
+                  <div className="flex items-center gap-2 bg-emerald-500/10 border border-emerald-500/20 rounded-xl px-4 py-3">
+                    <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+                    <span className="text-sm text-emerald-300 font-medium">
+                      Todos os {clientsWithPhone.length} clientes foram contactados!
+                    </span>
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+
+          {/* Footer actions */}
+          <div className="px-5 pb-5 pt-3 border-t border-white/5 shrink-0 space-y-2">
+            {broadcastIdx === null ? (
+              <Button
+                className="w-full bg-emerald-600 hover:bg-emerald-700 text-white h-12"
+                disabled={!broadcastMsg.trim() || clientsWithPhone.length === 0}
+                onClick={() => sendToClient(0)}
+              >
+                <Send className="w-4 h-4 mr-2" />
+                Iniciar Envio ({clientsWithPhone.length} clientes)
+              </Button>
+            ) : broadcastIdx < clientsWithPhone.length ? (
+              <Button
+                className="w-full bg-emerald-600 hover:bg-emerald-700 text-white h-12"
+                onClick={() => sendToClient(broadcastIdx)}
+              >
+                <ChevronRight className="w-4 h-4 mr-2" />
+                Próximo: {clientsWithPhone[broadcastIdx]?.name}
+              </Button>
+            ) : (
+              <Button
+                className="w-full h-12"
+                onClick={() => { setBroadcastOpen(false); setBroadcastIdx(null); }}
+              >
+                <CheckCircle2 className="w-4 h-4 mr-2" />
+                Concluído
+              </Button>
+            )}
+            <Button
+              variant="ghost"
+              className="w-full text-muted-foreground hover:text-white h-9 text-sm"
+              onClick={() => { setBroadcastOpen(false); setBroadcastIdx(null); }}
+            >
+              <X className="w-3.5 h-3.5 mr-1.5" />
+              {broadcastIdx !== null && broadcastIdx > 0 ? "Parar envio" : "Cancelar"}
+            </Button>
+          </div>
         </DialogContent>
       </Dialog>
     </DashboardLayout>
