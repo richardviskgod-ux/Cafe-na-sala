@@ -1,4 +1,5 @@
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, useCallback } from "react";
+import QRCodeLib from "qrcode";
 import { DashboardLayout } from "./DashboardLayout";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -30,6 +31,31 @@ interface StoreSettings {
   mercadopagoAccessToken?: string;
   mercadopagoDeviceId?: string;
   hasOwnerPin?: boolean;
+  storeName?: string;
+  companyName?: string;
+}
+
+/* ── PIX payload helpers (mesmo padrão EMV do PDV) ── */
+function crc16(str: string): number {
+  let crc = 0xFFFF;
+  for (let i = 0; i < str.length; i++) {
+    crc ^= str.charCodeAt(i) << 8;
+    for (let j = 0; j < 8; j++) {
+      if (crc & 0x8000) crc = (crc << 1) ^ 0x1021;
+      else crc = crc << 1;
+    }
+    crc &= 0xFFFF;
+  }
+  return crc;
+}
+function buildPixPayload(pixKey: string, name: string): string {
+  function emv(id: string, v: string) { return `${id}${v.length.toString().padStart(2, "0")}${v}`; }
+  const merchant = emv("26", emv("00", "br.gov.bcb.pix") + emv("01", pixKey));
+  const safeName = name.replace(/[^A-Za-z0-9 ]/g, "").slice(0, 25) || "LOJA";
+  const partial = emv("00", "01") + emv("01", "12") + merchant +
+    emv("52", "0000") + emv("53", "986") + emv("58", "BR") +
+    emv("59", safeName) + emv("60", "Brasil") + emv("62", emv("05", "***")) + "6304";
+  return partial + crc16(partial).toString(16).toUpperCase().padStart(4, "0");
 }
 
 const CARD_PROVIDERS = [
@@ -45,7 +71,17 @@ export default function ConfiguracoesBancarias() {
   const [showSecret, setShowSecret] = useState(false);
   const [certFileName, setCertFileName] = useState("");
   const [testingConn, setTestingConn] = useState(false);
+  const [pixQrDataUrl, setPixQrDataUrl] = useState("");
   const certInputRef = useRef<HTMLInputElement>(null);
+
+  const generatePixQr = useCallback(async (key: string, name: string) => {
+    if (!key) { setPixQrDataUrl(""); return; }
+    try {
+      const payload = buildPixPayload(key, name);
+      const url = await QRCodeLib.toDataURL(payload, { errorCorrectionLevel: "M", margin: 2, width: 220, color: { dark: "#000000", light: "#ffffff" } });
+      setPixQrDataUrl(url);
+    } catch { setPixQrDataUrl(""); }
+  }, []);
   const { toast } = useToast();
   const queryClient = useQueryClient();
 
@@ -66,6 +102,7 @@ export default function ConfiguracoesBancarias() {
     if (!settings) return;
     setForm(settings);
     if (settings.hasOwnerPin && !pinUnlocked) setPinGateOpen(true);
+    generatePixQr(settings.pixKey || "", settings.storeName || settings.companyName || "LOJA");
   }, [settings]);
 
   const save = useMutation({
@@ -208,6 +245,35 @@ export default function ConfiguracoesBancarias() {
                 </div>
               )}
             </div>
+
+            {/* QR Code preview — só aparece se já salvou uma chave */}
+            {pixQrDataUrl && settings?.pixKey && (
+              <div className="mt-5 pt-4 border-t border-white/5">
+                <p className="text-xs font-semibold text-white/70 mb-3 flex items-center gap-1.5">
+                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 inline-block" />
+                  QR Code estático para recebimento
+                </p>
+                <div className="flex flex-col sm:flex-row items-center gap-5">
+                  <div className="bg-white rounded-2xl p-3 shadow-lg shadow-black/40 shrink-0">
+                    <img src={pixQrDataUrl} alt="QR Code PIX" className="w-44 h-44" />
+                  </div>
+                  <div className="space-y-2 text-center sm:text-left">
+                    <p className="text-sm text-white font-medium">Mostre para o cliente escanear</p>
+                    <p className="text-xs text-muted-foreground leading-relaxed">
+                      Este QR Code representa sua chave PIX e pode ser usado em qualquer situação — imprima, coloque no balcão ou compartilhe por foto.
+                    </p>
+                    <p className="text-xs font-mono text-emerald-400/80 break-all">{settings.pixKey}</p>
+                    <a
+                      href={pixQrDataUrl}
+                      download={`pix-qrcode-${settings.pixKey?.replace(/[^a-zA-Z0-9]/g, "")}.png`}
+                      className="inline-flex items-center gap-1.5 text-xs text-primary hover:text-primary/80 transition-colors font-medium mt-1"
+                    >
+                      ⬇ Baixar QR Code como imagem
+                    </a>
+                  </div>
+                </div>
+              </div>
+            )}
           </CardContent>
         </Card>
 
