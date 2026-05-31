@@ -50,9 +50,18 @@ function buildPixPayload(pixKey: string, amount: number, merchantName: string): 
   }
   const name = merchantName.replace(/[^A-Za-z0-9 ]/g, "").slice(0, 25) || "LOJA";
   const merchantAccountInfo = emv("26", emv("00", "br.gov.bcb.pix") + emv("01", pixKey));
-  const partial = merchantAccountInfo + emv("52", "0000") + emv("53", "986") +
-    emv("54", amount.toFixed(2)) + emv("58", "BR") + emv("59", name) +
-    emv("60", "Brasil") + emv("62", emv("05", "***")) + "6304";
+  const partial =
+    emv("00", "01") +           // formato obrigatório
+    emv("01", "12") +           // reutilizável (12) — 11 seria uso único
+    merchantAccountInfo +
+    emv("52", "0000") +
+    emv("53", "986") +          // BRL
+    emv("54", amount.toFixed(2)) +
+    emv("58", "BR") +
+    emv("59", name) +
+    emv("60", "Brasil") +
+    emv("62", emv("05", "***")) +
+    "6304";
   return partial + crc16(partial).toString(16).toUpperCase().padStart(4, "0");
 }
 
