@@ -211,7 +211,7 @@ export default function WhatsAppTemplates() {
                       <Copy className="w-3 h-3 mr-1" /> Copiar
                     </Button>
                     <Button size="sm" className="flex-1 bg-green-600 hover:bg-green-700 text-xs"
-                      onClick={() => openSendDialog(t.message)}>
+                      onClick={() => sendWA(t.message)}>
                       <Send className="w-3 h-3 mr-1" /> Enviar
                     </Button>
                   </div>
