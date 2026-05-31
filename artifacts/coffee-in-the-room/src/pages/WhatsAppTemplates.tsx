@@ -1,4 +1,4 @@
-import { useState, useMemo } from "react";
+import { useState } from "react";
 import { DashboardLayout } from "./DashboardLayout";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -6,8 +6,7 @@ import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useToast } from "@/hooks/use-toast";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { useListClients } from "@workspace/api-client-react";
-import { MessageCircle, Plus, Trash2, Copy, Send, Pencil, Search, User, Phone } from "lucide-react";
+import { MessageCircle, Plus, Trash2, Copy, Send, Pencil, Phone } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 const BASE = import.meta.env.BASE_URL.replace(/\/$/, "");
@@ -46,21 +45,10 @@ export default function WhatsAppTemplates() {
   const [previewName, setPreviewName] = useState("João");
   const [filterCat, setFilterCat] = useState("all");
 
-  // Estado do seletor de destinatário
-  const [sendDialog, setSendDialog] = useState<{ open: boolean; msg: string }>({ open: false, msg: "" });
-  const [clientSearch, setClientSearch] = useState("");
-  const [manualPhone, setManualPhone] = useState("");
+  const [destPhone, setDestPhone] = useState("");
 
   const { toast } = useToast();
   const queryClient = useQueryClient();
-  const { data: clients = [] } = useListClients();
-
-  const filteredClients = useMemo(() => {
-    const q = clientSearch.toLowerCase();
-    return (clients as any[]).filter(c =>
-      c.name?.toLowerCase().includes(q) || c.phone?.includes(q)
-    ).slice(0, 12);
-  }, [clients, clientSearch]);
 
   const { data: templates = [] } = useQuery<Template[]>({
     queryKey: ["whatsapp-templates"],
@@ -107,19 +95,15 @@ export default function WhatsAppTemplates() {
     toast({ title: "Mensagem copiada!" });
   };
 
-  const openSendDialog = (msg: string) => {
-    setClientSearch("");
-    setManualPhone("");
-    setSendDialog({ open: true, msg });
-  };
-
-  const sendToPhone = (phone: string, clientName?: string) => {
-    const digits = phone.replace(/\D/g, "");
+  const sendWA = (msg: string) => {
+    const digits = destPhone.replace(/\D/g, "");
+    if (digits.length < 10) {
+      toast({ title: "Informe o número do destinatário", description: "Digite o número antes de enviar.", variant: "destructive" });
+      return;
+    }
     const br = digits.startsWith("55") ? digits : `55${digits}`;
-    const name = clientName || previewName;
-    const filled = sendDialog.msg.replace(/\{\{nome\}\}/g, name);
+    const filled = msg.replace(/\{\{nome\}\}/g, previewName);
     window.open(`https://wa.me/${br}?text=${encodeURIComponent(filled)}`, "_blank");
-    setSendDialog({ open: false, msg: "" });
   };
 
   const previewMsg = (msg: string) => msg.replace(/\{\{nome\}\}/g, previewName).replace(/\{\{empresa\}\}/g, "Minha Empresa").replace(/\{\{produto\}\}/g, "Produto X").replace(/\{\{valor\}\}/g, "R$ 99,90").replace(/\{\{numero\}\}/g, "#1234").replace(/\{\{descricao\}\}/g, "50% OFF em todos os produtos!").replace(/\{\{validade\}\}/g, "31/12").replace(/\{\{desconto\}\}/g, "20%");
@@ -150,11 +134,26 @@ export default function WhatsAppTemplates() {
           </div>
         </div>
 
-        {/* Preview name */}
-        <div className="flex items-center gap-3 p-3 bg-green-500/5 border border-green-500/20 rounded-xl">
-          <p className="text-sm text-muted-foreground shrink-0">Prévia para o nome:</p>
-          <Input value={previewName} onChange={e => setPreviewName(e.target.value)}
-            className="bg-black/30 border-white/10 text-white max-w-xs h-8 text-sm" placeholder="Nome do cliente" />
+        {/* Preview name + número destinatário */}
+        <div className="flex flex-wrap items-center gap-3 p-3 bg-green-500/5 border border-green-500/20 rounded-xl">
+          <div className="flex items-center gap-2 shrink-0">
+            <p className="text-sm text-muted-foreground shrink-0">Prévia para o nome:</p>
+            <Input value={previewName} onChange={e => setPreviewName(e.target.value)}
+              className="bg-black/30 border-white/10 text-white w-36 h-8 text-sm" placeholder="Nome do cliente" />
+          </div>
+          <div className="w-px h-5 bg-white/10 hidden sm:block" />
+          <div className="flex items-center gap-2 flex-1 min-w-[220px]">
+            <Phone className="w-4 h-4 text-green-400 shrink-0" />
+            <Input
+              value={destPhone}
+              onChange={e => setDestPhone(e.target.value)}
+              placeholder="Número do destinatário: (11) 99999-0000"
+              className={`bg-black/30 border-white/10 text-white h-8 text-sm flex-1 ${destPhone.replace(/\D/g,"").length >= 10 ? "border-green-500/50" : ""}`}
+            />
+          </div>
+          {destPhone.replace(/\D/g,"").length >= 10 && (
+            <span className="text-xs text-green-400 font-medium shrink-0">✓ Pronto para enviar</span>
+          )}
         </div>
 
         {/* Filter */}
@@ -222,86 +221,6 @@ export default function WhatsAppTemplates() {
           })}
         </div>
       </div>
-
-      {/* Dialog: selecionar destinatário */}
-      <Dialog open={sendDialog.open} onOpenChange={v => setSendDialog(s => ({ ...s, open: v }))}>
-        <DialogContent className="bg-zinc-900 border-white/10 max-w-md">
-          <DialogHeader>
-            <DialogTitle className="text-white flex items-center gap-2">
-              <MessageCircle className="w-5 h-5 text-green-400" />
-              Para quem enviar?
-            </DialogTitle>
-          </DialogHeader>
-          <div className="space-y-4 pt-1">
-            {/* Busca de clientes cadastrados */}
-            {(clients as any[]).length > 0 && (
-              <div>
-                <label className="text-xs text-muted-foreground mb-1.5 flex items-center gap-1.5">
-                  <User className="w-3 h-3" /> Selecionar cliente cadastrado
-                </label>
-                <div className="relative mb-2">
-                  <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-muted-foreground" />
-                  <Input
-                    value={clientSearch}
-                    onChange={e => setClientSearch(e.target.value)}
-                    placeholder="Buscar por nome ou telefone…"
-                    className="bg-black/30 border-white/10 text-white pl-8 h-8 text-sm"
-                    autoFocus
-                  />
-                </div>
-                <div className="max-h-44 overflow-y-auto space-y-1 pr-1">
-                  {filteredClients.length === 0 && (
-                    <p className="text-xs text-muted-foreground text-center py-3">Nenhum cliente encontrado</p>
-                  )}
-                  {filteredClients.map((c: any) => (
-                    <button
-                      key={c.id}
-                      onClick={() => sendToPhone(c.phone, c.name)}
-                      className="w-full flex items-center justify-between gap-2 px-3 py-2 rounded-lg bg-black/20 border border-white/5 hover:border-green-500/40 hover:bg-green-500/5 transition-all text-left group"
-                    >
-                      <div>
-                        <p className="text-sm text-white font-medium group-hover:text-green-400 transition-colors">{c.name}</p>
-                        <p className="text-xs text-muted-foreground font-mono">{c.phone}</p>
-                      </div>
-                      <Send className="w-3.5 h-3.5 text-green-400 opacity-0 group-hover:opacity-100 transition-opacity shrink-0" />
-                    </button>
-                  ))}
-                </div>
-              </div>
-            )}
-
-            {/* Divisor */}
-            <div className="flex items-center gap-2">
-              <div className="flex-1 h-px bg-white/10" />
-              <span className="text-xs text-muted-foreground">ou digite o número</span>
-              <div className="flex-1 h-px bg-white/10" />
-            </div>
-
-            {/* Número manual */}
-            <div>
-              <label className="text-xs text-muted-foreground mb-1.5 flex items-center gap-1.5">
-                <Phone className="w-3 h-3" /> Número do WhatsApp
-              </label>
-              <div className="flex gap-2">
-                <Input
-                  value={manualPhone}
-                  onChange={e => setManualPhone(e.target.value)}
-                  placeholder="(11) 99999-0000"
-                  className="bg-black/30 border-white/10 text-white flex-1"
-                />
-                <Button
-                  className="bg-green-600 hover:bg-green-700 shrink-0"
-                  disabled={manualPhone.replace(/\D/g, "").length < 10}
-                  onClick={() => sendToPhone(manualPhone)}
-                >
-                  <Send className="w-4 h-4" />
-                </Button>
-              </div>
-              <p className="text-xs text-muted-foreground mt-1">DDD + número, com ou sem formatação</p>
-            </div>
-          </div>
-        </DialogContent>
-      </Dialog>
 
       {/* Create/Edit dialog */}
       <Dialog open={open} onOpenChange={v => { if (!v) handleClose(); else setOpen(true); }}>
