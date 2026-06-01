@@ -1,14 +1,40 @@
 import { useState, useEffect } from "react";
 import { DashboardLayout } from "./DashboardLayout";
 import { useQuery } from "@tanstack/react-query";
-import { CheckCircle2, Copy, QrCode, Zap, Star, Shield, RefreshCw } from "lucide-react";
+import { CheckCircle2, Copy, QrCode, Zap, Star, Shield, RefreshCw, Gift, Share2, Users } from "lucide-react";
 import { cn } from "@/lib/utils";
+import QRCodeLib from "qrcode";
 
 const BASE = import.meta.env.BASE_URL.replace(/\/$/, "");
 
 const PIX_KEY = "richard_ezequiel@jim.com";
-const PLAN_PRICE = 100;
+const PLAN_PRICE = 110;
 const PLAN_NAME = "Coffee in the Room — Plano Pro";
+
+function crc16(str: string): number {
+  let crc = 0xFFFF;
+  for (let i = 0; i < str.length; i++) {
+    crc ^= str.charCodeAt(i) << 8;
+    for (let j = 0; j < 8; j++) {
+      if (crc & 0x8000) crc = (crc << 1) ^ 0x1021;
+      else crc = crc << 1;
+    }
+    crc &= 0xFFFF;
+  }
+  return crc;
+}
+
+function buildPixPayload(pixKey: string, name: string, amount: number): string {
+  function emv(id: string, v: string) { return `${id}${v.length.toString().padStart(2, "0")}${v}`; }
+  const merchant = emv("26", emv("00", "br.gov.bcb.pix") + emv("01", pixKey));
+  const safeName = name.replace(/[^A-Za-z0-9 ]/g, "").slice(0, 25) || "COFFEE IN THE ROOM";
+  const amountStr = amount.toFixed(2);
+  const partial = emv("00", "01") + emv("01", "11") + merchant +
+    emv("52", "0000") + emv("53", "986") + emv("54", amountStr) +
+    emv("58", "BR") + emv("59", safeName) + emv("60", "Brasil") +
+    emv("62", emv("05", "***")) + "6304";
+  return partial + crc16(partial).toString(16).toUpperCase().padStart(4, "0");
+}
 
 function copyToClipboard(text: string) {
   navigator.clipboard.writeText(text).catch(() => {
@@ -24,6 +50,8 @@ function copyToClipboard(text: string) {
 export default function AssinarPlano() {
   const [copied, setCopied] = useState(false);
   const [confirmed, setConfirmed] = useState(false);
+  const [qrDataUrl, setQrDataUrl] = useState("");
+  const [refCopied, setRefCopied] = useState(false);
 
   const { data: settings } = useQuery<any>({
     queryKey: ["settings"],
@@ -36,10 +64,35 @@ export default function AssinarPlano() {
 
   const storeName = settings?.companyName || "sua empresa";
 
+  useEffect(() => {
+    const payload = buildPixPayload(PIX_KEY, "Coffee in the Room", PLAN_PRICE);
+    QRCodeLib.toDataURL(payload, {
+      errorCorrectionLevel: "M", margin: 2, width: 240,
+      color: { dark: "#000000", light: "#ffffff" },
+    }).then(setQrDataUrl).catch(() => {});
+  }, []);
+
+  const refCode = storeName.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 10) || "MINHA LOJA";
+  const refMsg = `Oi! Estou usando o *Coffee in the Room* pra gerenciar meu negócio e tô adorando! 🚀\nUse meu código *${refCode}* ao assinar e ganhe 5% de desconto na primeira mensalidade!\nAcesse: https://skgod.replit.app`;
+
   function handleCopy() {
     copyToClipboard(PIX_KEY);
     setCopied(true);
     setTimeout(() => setCopied(false), 2500);
+  }
+
+  function handleRefShare() {
+    if (navigator.share) {
+      navigator.share({ title: "Coffee in the Room", text: refMsg }).catch(() => {});
+    } else {
+      copyToClipboard(refMsg);
+      setRefCopied(true);
+      setTimeout(() => setRefCopied(false), 2500);
+    }
+  }
+
+  function handleRefWhatsApp() {
+    window.open(`https://wa.me/?text=${encodeURIComponent(refMsg)}`, "_blank");
   }
 
   const features = [
@@ -102,12 +155,29 @@ export default function AssinarPlano() {
             </div>
             <div>
               <p className="text-white font-semibold">Pagar via PIX</p>
-              <p className="text-xs text-muted-foreground">Copie a chave abaixo e faça o pagamento no seu banco</p>
+              <p className="text-xs text-muted-foreground">Escaneie o QR Code ou copie a chave abaixo</p>
             </div>
           </div>
 
+          {/* QR Code */}
+          {qrDataUrl && (
+            <div className="flex flex-col sm:flex-row items-center gap-5 py-2">
+              <div className="bg-white rounded-2xl p-3 shadow-lg shadow-black/40 shrink-0">
+                <img src={qrDataUrl} alt="QR Code PIX" className="w-48 h-48" />
+              </div>
+              <div className="space-y-1.5 text-center sm:text-left">
+                <p className="text-sm text-white font-medium">Aponte a câmera do seu banco</p>
+                <p className="text-xs text-muted-foreground leading-relaxed">
+                  O valor de <span className="text-emerald-400 font-semibold">R$ {PLAN_PRICE},00</span> já está preenchido automaticamente no QR Code.
+                </p>
+                <p className="text-xs text-muted-foreground">Beneficiário: <span className="text-white/70 font-mono">Coffee in the Room</span></p>
+              </div>
+            </div>
+          )}
+
+          {/* Chave PIX */}
           <div className="space-y-2">
-            <p className="text-xs text-muted-foreground font-medium uppercase tracking-wider">Chave PIX (E-mail)</p>
+            <p className="text-xs text-muted-foreground font-medium uppercase tracking-wider">Ou copie a chave PIX (E-mail)</p>
             <div className="flex items-center gap-2">
               <div className="flex-1 bg-black/40 border border-white/10 rounded-xl px-4 py-3 font-mono text-white text-sm select-all">
                 {PIX_KEY}
@@ -146,6 +216,60 @@ export default function AssinarPlano() {
               Obrigado! Aguarde a confirmação no WhatsApp.
             </div>
           )}
+        </div>
+
+        {/* Indicação — cashback 5% */}
+        <div className="bg-gradient-to-br from-orange-500/10 to-amber-500/5 border border-orange-500/20 rounded-2xl p-6 space-y-4">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-xl bg-orange-500/10 border border-orange-500/20 flex items-center justify-center">
+              <Gift className="w-5 h-5 text-orange-400" />
+            </div>
+            <div>
+              <p className="text-white font-semibold flex items-center gap-2">
+                Indique e ganhe 5% de cashback
+              </p>
+              <p className="text-xs text-muted-foreground">Para cada amigo que assinar usando seu código, você recebe 5% de desconto na próxima mensalidade</p>
+            </div>
+          </div>
+
+          {/* Código de indicação */}
+          <div className="space-y-1.5">
+            <p className="text-xs text-muted-foreground font-medium uppercase tracking-wider">Seu código de indicação</p>
+            <div className="flex items-center gap-2">
+              <div className="flex-1 bg-black/40 border border-orange-500/20 rounded-xl px-4 py-3 font-mono text-orange-300 text-sm font-bold tracking-widest select-all">
+                {refCode}
+              </div>
+            </div>
+          </div>
+
+          <div className="bg-black/20 border border-white/5 rounded-xl px-4 py-3 text-xs text-white/60 leading-relaxed space-y-1">
+            <p>✅ O amigo indicado ganha <strong className="text-white/80">5% de desconto</strong> na primeira mensalidade</p>
+            <p>✅ Você ganha <strong className="text-white/80">5% de cashback</strong> na sua próxima renovação</p>
+            <p>✅ Sem limite de indicações — quanto mais indicar, mais desconto acumula</p>
+          </div>
+
+          {/* Botões de compartilhar */}
+          <div className="flex gap-2">
+            <button
+              onClick={handleRefWhatsApp}
+              className="flex-1 flex items-center justify-center gap-2 py-3 rounded-xl bg-green-600 hover:bg-green-700 text-white font-semibold text-sm transition-colors"
+            >
+              <Users className="w-4 h-4" />
+              Indicar pelo WhatsApp
+            </button>
+            <button
+              onClick={handleRefShare}
+              className={cn(
+                "flex items-center justify-center gap-2 px-4 py-3 rounded-xl border font-medium text-sm transition-all",
+                refCopied
+                  ? "bg-emerald-500/20 border-emerald-500/30 text-emerald-400"
+                  : "bg-white/5 border-white/10 text-muted-foreground hover:text-white hover:border-white/20"
+              )}
+            >
+              <Share2 className="w-4 h-4" />
+              {refCopied ? "Copiado!" : "Compartilhar"}
+            </button>
+          </div>
         </div>
 
         {/* Trust */}
