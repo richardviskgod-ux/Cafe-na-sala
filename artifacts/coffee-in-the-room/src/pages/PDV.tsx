@@ -114,6 +114,7 @@ export default function PDV() {
   const [pixModal, setPixModal] = useState<PixModalState>(INITIAL_PIX);
   const [cardModal, setCardModal] = useState<CardModalState>(INITIAL_CARD);
   const [notApproved, setNotApproved] = useState(false);
+  const [mobileTab, setMobileTab] = useState<"produtos" | "carrinho">("produtos");
   const pixPollRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const cardPollRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const searchRef = useRef<HTMLInputElement>(null);
@@ -340,7 +341,7 @@ ${change > 0 ? `<div style="display:flex;justify-content:space-between;"><span>T
 
   return (
     <DashboardLayout>
-      <div className="h-[calc(100vh-5rem)] flex gap-4 overflow-hidden">
+      <div className="flex flex-col md:flex-row gap-3 md:gap-4 md:h-[calc(100vh-5rem)] md:overflow-hidden">
 
         {/* PIX Modal */}
         {pixModal.open && (
@@ -487,10 +488,38 @@ ${change > 0 ? `<div style="display:flex;justify-content:space-between;"><span>T
           </div>
         )}
 
+        {/* ── Mobile tab bar (hidden on desktop) ── */}
+        <div className="md:hidden shrink-0 flex gap-1 bg-black/20 border border-white/5 rounded-2xl p-1">
+          <button
+            onClick={() => setMobileTab("produtos")}
+            className={cn("flex-1 flex items-center justify-center gap-2 py-2.5 rounded-xl text-sm font-semibold transition-all",
+              mobileTab === "produtos"
+                ? "bg-emerald-600 text-white shadow"
+                : "text-muted-foreground hover:text-white")}
+          >
+            <Search className="w-4 h-4" /> Produtos
+          </button>
+          <button
+            onClick={() => setMobileTab("carrinho")}
+            className={cn("flex-1 flex items-center justify-center gap-2 py-2.5 rounded-xl text-sm font-semibold transition-all relative",
+              mobileTab === "carrinho"
+                ? "bg-emerald-600 text-white shadow"
+                : "text-muted-foreground hover:text-white")}
+          >
+            <ShoppingCart className="w-4 h-4" /> Carrinho
+            {cart.length > 0 && (
+              <span className="absolute top-1.5 right-3 min-w-[18px] h-[18px] bg-white text-emerald-700 text-[10px] font-black rounded-full flex items-center justify-center px-1">
+                {cart.reduce((a, i) => a + i.quantity, 0)}
+              </span>
+            )}
+          </button>
+        </div>
+
         {/* Products panel */}
-        <div className="flex-1 flex flex-col min-w-0 space-y-3">
+        <div className={cn("flex-1 flex flex-col min-w-0 space-y-3 pb-28 md:pb-0",
+          mobileTab === "carrinho" ? "hidden md:flex" : "flex")}>
           <div className="flex items-center gap-3">
-            <h1 className="text-2xl font-display font-bold text-white flex items-center gap-2">
+            <h1 className="text-2xl font-display font-bold text-white hidden md:flex items-center gap-2">
               <ShoppingCart className="w-7 h-7 text-emerald-400" /> PDV
             </h1>
             <div className="relative flex-1">
@@ -500,17 +529,22 @@ ${change > 0 ? `<div style="display:flex;justify-content:space-between;"><span>T
             </div>
           </div>
           <div className="flex-1 overflow-y-auto">
-            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-2">
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-2 md:gap-2">
               {filteredProducts.map(p => {
                 const inCart = cart.find(i => i.productId === p.id);
                 return (
-                  <button key={p.id} onClick={() => addToCart(p)}
-                    className={cn("p-3 rounded-xl border text-left transition-all hover:scale-[1.02] active:scale-[0.98]",
+                  <button key={p.id} onClick={() => { addToCart(p); }}
+                    className={cn("p-3 md:p-3 rounded-xl border text-left transition-all active:scale-[0.96]",
+                      "min-h-[80px] md:min-h-0",
                       inCart ? "border-emerald-500/40 bg-emerald-500/10" : "border-white/5 bg-black/20 hover:border-white/10")}>
-                    <p className="text-xs text-white font-medium leading-tight line-clamp-2 mb-1">{p.name}</p>
-                    <p className="text-sm font-bold text-emerald-400">{formatCurrency(parseFloat(p.price))}</p>
-                    {p.stock !== undefined && <p className="text-xs text-muted-foreground">Estoque: {p.stock}</p>}
-                    {inCart && <p className="text-xs text-emerald-400 font-bold mt-1">No carrinho: {inCart.quantity}</p>}
+                    <p className="text-sm md:text-xs text-white font-medium leading-tight line-clamp-2 mb-1.5">{p.name}</p>
+                    <p className="text-base md:text-sm font-bold text-emerald-400">{formatCurrency(parseFloat(p.price))}</p>
+                    {p.stock !== undefined && <p className="text-xs text-muted-foreground mt-0.5">Estoque: {p.stock}</p>}
+                    {inCart && (
+                      <p className="text-xs text-emerald-400 font-bold mt-1 flex items-center gap-1">
+                        <Check className="w-3 h-3" /> {inCart.quantity} no carrinho
+                      </p>
+                    )}
                   </button>
                 );
               })}
@@ -523,8 +557,25 @@ ${change > 0 ? `<div style="display:flex;justify-content:space-between;"><span>T
           </div>
         </div>
 
+        {/* Mobile sticky bottom bar — shown on produtos tab when cart has items */}
+        {cart.length > 0 && mobileTab === "produtos" && (
+          <div className="md:hidden fixed bottom-0 left-0 right-0 z-40 p-3 bg-[#0f0f14]/95 border-t border-white/10 backdrop-blur-sm flex items-center gap-3">
+            <div className="flex-1">
+              <p className="text-xs text-muted-foreground">{cart.reduce((a, i) => a + i.quantity, 0)} item(s)</p>
+              <p className="text-lg font-bold text-emerald-400">{formatCurrency(total)}</p>
+            </div>
+            <button
+              onClick={() => setMobileTab("carrinho")}
+              className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-5 py-3 rounded-xl text-sm flex items-center gap-2"
+            >
+              <ShoppingCart className="w-4 h-4" /> Ver Carrinho
+            </button>
+          </div>
+        )}
+
         {/* Cart panel */}
-        <div className="w-80 shrink-0 flex flex-col gap-3">
+        <div className={cn("w-full md:w-80 shrink-0 flex flex-col gap-3 overflow-y-auto md:overflow-visible pb-4 md:pb-0",
+          mobileTab === "produtos" ? "hidden md:flex" : "flex")}>
           <Card className="bg-black/20 border-white/5">
             <CardContent className="p-3 space-y-2">
               <select value={clientId || ""} onChange={e => { const id = parseInt(e.target.value); const c = (clients as any[]).find(x => x.id === id); setClientId(id || null); setClientName(c?.name || ""); }}
