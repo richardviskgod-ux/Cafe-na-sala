@@ -615,17 +615,30 @@ ${change > 0 ? `<div style="display:flex;justify-content:space-between;"><span>T
                 const inCart = cart.find(i => i.productId === p.id);
                 return (
                   <button key={p.id} onClick={() => { addToCart(p); }}
-                    className={cn("p-3 md:p-3 rounded-xl border text-left transition-all active:scale-[0.96]",
+                    className={cn("rounded-xl border text-left transition-all active:scale-[0.96] overflow-hidden flex flex-col",
                       "min-h-[80px] md:min-h-0",
                       inCart ? "border-emerald-500/40 bg-emerald-500/10" : "border-white/5 bg-black/20 hover:border-white/10")}>
-                    <p className="text-sm md:text-xs text-white font-medium leading-tight line-clamp-2 mb-1.5">{p.name}</p>
-                    <p className="text-base md:text-sm font-bold text-emerald-400">{formatCurrency(parseFloat(p.price))}</p>
-                    {p.stock !== undefined && <p className="text-xs text-muted-foreground mt-0.5">Estoque: {p.stock}</p>}
-                    {inCart && (
-                      <p className="text-xs text-emerald-400 font-bold mt-1 flex items-center gap-1">
-                        <Check className="w-3 h-3" /> {inCart.quantity} no carrinho
-                      </p>
-                    )}
+                    {(p as any).imageUrl ? (
+                      <div className="w-full h-20 md:h-16 overflow-hidden flex-shrink-0">
+                        <img
+                          src={`${BASE}/api/storage${(p as any).imageUrl}`}
+                          alt={p.name}
+                          className="w-full h-full object-cover"
+                        />
+                      </div>
+                    ) : null}
+                    <div className="p-3 md:p-2 flex-1 flex flex-col justify-between">
+                      <p className="text-sm md:text-xs text-white font-medium leading-tight line-clamp-2 mb-1">{p.name}</p>
+                      <div>
+                        <p className="text-base md:text-sm font-bold text-emerald-400">{formatCurrency(parseFloat(p.price))}</p>
+                        {p.stock !== undefined && <p className="text-xs text-muted-foreground mt-0.5">Est: {p.stock}</p>}
+                        {inCart && (
+                          <p className="text-xs text-emerald-400 font-bold mt-1 flex items-center gap-1">
+                            <Check className="w-3 h-3" /> {inCart.quantity} no carr.
+                          </p>
+                        )}
+                      </div>
+                    </div>
                   </button>
                 );
               })}

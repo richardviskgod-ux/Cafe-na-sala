@@ -55,6 +55,7 @@ import deliveriesRouter from "./deliveries";
 import fleetRouter from "./fleet";
 import documentsRouter from "./documents";
 import loyaltyRouter from "./loyalty";
+import storageRouter from "./storage";
 
 const router: IRouter = Router();
 
@@ -114,5 +115,6 @@ router.use(deliveriesRouter);
 router.use(fleetRouter);
 router.use(documentsRouter);
 router.use(loyaltyRouter);
+router.use(storageRouter);
 
 export default router;

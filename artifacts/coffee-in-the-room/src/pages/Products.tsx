@@ -1,5 +1,5 @@
-import { useState, useMemo } from "react";
-import { Plus, Package, Trash2, Zap, Pencil, FileText, AlertTriangle, TrendingUp, Search } from "lucide-react";
+import { useState, useMemo, useRef } from "react";
+import { Plus, Package, Trash2, Zap, Pencil, FileText, AlertTriangle, TrendingUp, Search, Camera, X, ImageOff } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { DashboardLayout } from "./DashboardLayout";
 import { Button } from "@/components/ui/button";
@@ -18,9 +18,23 @@ import {
   getListProductsQueryKey,
 } from "@workspace/api-client-react";
 
-type Product = { id: number; name: string; price: number; stock: number; minStock?: number; costPrice?: number; category?: string; sku?: string };
+type Product = { id: number; name: string; price: number; stock: number; minStock?: number; costPrice?: number; category?: string; sku?: string; imageUrl?: string | null };
 
 const BASE = import.meta.env.BASE_URL.replace(/\/$/, "");
+
+async function uploadImage(file: File): Promise<string> {
+  const urlRes = await fetch(`${BASE}/api/storage/uploads/request-url`, {
+    method: "POST",
+    credentials: "include",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ name: file.name, size: file.size, contentType: file.type }),
+  });
+  if (!urlRes.ok) throw new Error("Falha ao obter URL de upload");
+  const { uploadURL, objectPath } = await urlRes.json();
+  const putRes = await fetch(uploadURL, { method: "PUT", headers: { "Content-Type": file.type }, body: file });
+  if (!putRes.ok) throw new Error("Falha ao enviar imagem");
+  return objectPath as string;
+}
 
 export default function Products() {
   const [isFormOpen, setIsFormOpen] = useState(false);
@@ -28,6 +42,10 @@ export default function Products() {
   const [formData, setFormData] = useState({ name: "", price: "", stock: "", minStock: "", costPrice: "", category: "", sku: "" });
   const [search, setSearch] = useState("");
   const [filterStatus, setFilterStatus] = useState<"all" | "low" | "out">("all");
+  const [imageFile, setImageFile] = useState<File | null>(null);
+  const [imagePreview, setImagePreview] = useState<string | null>(null);
+  const [isUploading, setIsUploading] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   const { toast } = useToast();
   const queryClient = useQueryClient();
@@ -37,18 +55,37 @@ export default function Products() {
     setIsFormOpen(false);
     setEditingProduct(null);
     setFormData({ name: "", price: "", stock: "", minStock: "", costPrice: "", category: "", sku: "" });
+    setImageFile(null);
+    setImagePreview(null);
   };
 
   const openAdd = () => {
     setEditingProduct(null);
     setFormData({ name: "", price: "", stock: "", minStock: "5", costPrice: "", category: "", sku: "" });
+    setImageFile(null);
+    setImagePreview(null);
     setIsFormOpen(true);
   };
 
   const openEdit = (p: Product) => {
     setEditingProduct(p);
     setFormData({ name: p.name, price: String(p.price), stock: String(p.stock), minStock: String(p.minStock ?? 0), costPrice: String(p.costPrice ?? ""), category: p.category ?? "", sku: p.sku ?? "" });
+    setImageFile(null);
+    setImagePreview(p.imageUrl ?? null);
     setIsFormOpen(true);
+  };
+
+  const handleImageChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setImageFile(file);
+    setImagePreview(URL.createObjectURL(file));
+  };
+
+  const removeImage = () => {
+    setImageFile(null);
+    setImagePreview(null);
+    if (fileInputRef.current) fileInputRef.current.value = "";
   };
 
   const refetchProducts = () => queryClient.refetchQueries({ queryKey: getListProductsQueryKey() });
@@ -82,31 +119,60 @@ export default function Products() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    const baseData = {
-      name: formData.name,
-      price: parseFloat(formData.price),
-      stock: parseInt(formData.stock, 10),
-    };
+    setIsUploading(true);
+    try {
+      let resolvedImageUrl: string | null | undefined = undefined;
 
-    if (editingProduct) {
-      updateProduct.mutate({ id: editingProduct.id, data: baseData });
-      // Also patch the extra fields
-      if (formData.minStock || formData.costPrice || formData.category || formData.sku) {
+      if (imageFile) {
+        resolvedImageUrl = await uploadImage(imageFile);
+      } else if (imagePreview === null && editingProduct?.imageUrl) {
+        resolvedImageUrl = null;
+      }
+
+      const baseData = {
+        name: formData.name,
+        price: parseFloat(formData.price),
+        stock: parseInt(formData.stock, 10),
+      };
+
+      const extraData = {
+        minStock: parseInt(formData.minStock || "0"),
+        costPrice: parseFloat(formData.costPrice || "0"),
+        category: formData.category || null,
+        sku: formData.sku || null,
+        ...(resolvedImageUrl !== undefined ? { imageUrl: resolvedImageUrl } : {}),
+      };
+
+      if (editingProduct) {
+        updateProduct.mutate({ id: editingProduct.id, data: baseData });
         await fetch(`${BASE}/api/products/${editingProduct.id}/extra`, {
           method: "PATCH",
           credentials: "include",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            minStock: parseInt(formData.minStock || "0"),
-            costPrice: parseFloat(formData.costPrice || "0"),
-            category: formData.category || null,
-            sku: formData.sku || null,
-          }),
+          body: JSON.stringify(extraData),
         });
         refetchProducts();
+      } else {
+        await new Promise<void>((resolve, reject) => {
+          createProduct.mutate({ data: baseData }, {
+            onSuccess: async (created: any) => {
+              await fetch(`${BASE}/api/products/${created.id}/extra`, {
+                method: "PATCH",
+                credentials: "include",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(extraData),
+              });
+              refetchProducts();
+              resolve();
+            },
+            onError: reject,
+          });
+        });
       }
-    } else {
-      createProduct.mutate({ data: baseData });
+    } catch {
+      toast({ title: "Erro ao salvar produto.", variant: "destructive" });
+    } finally {
+      setIsUploading(false);
     }
   };
 
@@ -121,7 +187,7 @@ export default function Products() {
   const outOfStock = useMemo(() => (products ?? []).filter(p => p.stock === 0).length, [products]);
   const lowStock = useMemo(() => (products ?? []).filter(p => (p as any).minStock > 0 && p.stock > 0 && p.stock <= (p as any).minStock).length, [products]);
 
-  const isPending = createProduct.isPending || updateProduct.isPending;
+  const isPending = createProduct.isPending || updateProduct.isPending || isUploading;
 
   const printCardapio = () => {
     const w = window.open("", "_blank", "width=700,height=900");
@@ -173,7 +239,6 @@ tr:last-child td{border-bottom:2px solid #6d28d9;}
           </div>
         </div>
 
-        {/* Alerts */}
         {(outOfStock > 0 || lowStock > 0) && (
           <div className="flex flex-wrap gap-3">
             {outOfStock > 0 && (
@@ -191,7 +256,6 @@ tr:last-child td{border-bottom:2px solid #6d28d9;}
           </div>
         )}
 
-        {/* Filters */}
         <div className="flex flex-col sm:flex-row gap-3">
           <div className="relative flex-1">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
@@ -236,9 +300,21 @@ tr:last-child td{border-bottom:2px solid #6d28d9;}
                       {isOut ? "SEM ESTOQUE" : "ESTOQUE BAIXO"}
                     </div>
                   )}
-                  <div className="absolute top-0 right-0 p-4 opacity-10 group-hover:opacity-20 transition-opacity">
-                    <Package className="w-24 h-24 text-primary" />
-                  </div>
+
+                  {p.imageUrl ? (
+                    <div className="w-full h-36 overflow-hidden bg-black/20">
+                      <img
+                        src={`${BASE}/api/storage${p.imageUrl}`}
+                        alt={p.name}
+                        className="w-full h-full object-cover opacity-80 group-hover:opacity-100 transition-opacity"
+                      />
+                    </div>
+                  ) : (
+                    <div className="absolute top-0 right-0 p-4 opacity-10 group-hover:opacity-20 transition-opacity">
+                      <Package className="w-24 h-24 text-primary" />
+                    </div>
+                  )}
+
                   <CardHeader>
                     <CardTitle className="truncate pr-8 text-base">{product.name}</CardTitle>
                     {p.category && <p className="text-xs text-muted-foreground">{p.category}</p>}
@@ -303,6 +379,39 @@ tr:last-child td{border-bottom:2px solid #6d28d9;}
             <DialogTitle>{editingProduct ? `Editar: ${editingProduct.name}` : "Novo Produto"}</DialogTitle>
           </DialogHeader>
           <form onSubmit={handleSubmit} className="space-y-4">
+
+            <div className="space-y-2">
+              <label className="text-sm font-medium text-white/80">Foto do Produto</label>
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept="image/*"
+                className="hidden"
+                onChange={handleImageChange}
+              />
+              {imagePreview ? (
+                <div className="relative w-full h-40 rounded-xl overflow-hidden border border-white/10 bg-black/20">
+                  <img src={imagePreview.startsWith("/objects/") ? `${BASE}/api/storage${imagePreview}` : imagePreview} alt="preview" className="w-full h-full object-cover" />
+                  <button type="button" onClick={removeImage}
+                    className="absolute top-2 right-2 p-1.5 rounded-full bg-black/70 hover:bg-red-500/80 text-white transition-colors">
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              ) : (
+                <button type="button" onClick={() => fileInputRef.current?.click()}
+                  className="w-full h-24 rounded-xl border-2 border-dashed border-white/10 hover:border-violet-500/50 bg-white/5 hover:bg-violet-500/5 transition-all flex flex-col items-center justify-center gap-2 text-muted-foreground hover:text-violet-400">
+                  <Camera className="w-6 h-6" />
+                  <span className="text-xs">Clique para adicionar foto</span>
+                </button>
+              )}
+              {imagePreview && (
+                <button type="button" onClick={() => fileInputRef.current?.click()}
+                  className="text-xs text-muted-foreground hover:text-white flex items-center gap-1">
+                  <Camera className="w-3 h-3" /> Trocar foto
+                </button>
+              )}
+            </div>
+
             <div className="space-y-2">
               <label className="text-sm font-medium text-white/80">Nome *</label>
               <Input required value={formData.name} onChange={e => setFormData(f => ({ ...f, name: e.target.value }))} placeholder="Ex: Cappuccino Duplo" />
@@ -345,7 +454,7 @@ tr:last-child td{border-bottom:2px solid #6d28d9;}
               </div>
             )}
             <Button type="submit" className="w-full mt-2" disabled={isPending}>
-              {isPending ? "Salvando..." : editingProduct ? "Salvar Alterações" : "Salvar Produto"}
+              {isUploading ? "Enviando foto..." : isPending ? "Salvando..." : editingProduct ? "Salvar Alterações" : "Salvar Produto"}
             </Button>
           </form>
         </DialogContent>
