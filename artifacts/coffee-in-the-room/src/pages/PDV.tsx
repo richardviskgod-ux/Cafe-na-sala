@@ -9,7 +9,7 @@ import { useListProducts } from "@workspace/api-client-react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   ShoppingCart, Plus, Minus, Trash2, Search, Banknote, CreditCard,
-  Smartphone, Printer, X, Check, QrCode, AlertCircle, Loader2, Zap, Tag, ChevronDown,
+  Smartphone, Printer, X, Check, QrCode, AlertCircle, Loader2, Zap, Tag, ChevronDown, Share2,
 } from "lucide-react";
 import { formatCurrency } from "@/lib/utils";
 import { cn } from "@/lib/utils";
@@ -115,6 +115,7 @@ export default function PDV() {
   const [cardModal, setCardModal] = useState<CardModalState>(INITIAL_CARD);
   const [notApproved, setNotApproved] = useState(false);
   const [mobileTab, setMobileTab] = useState<"produtos" | "carrinho">("produtos");
+  const [receiptOpen, setReceiptOpen] = useState(false);
   const pixPollRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const cardPollRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const searchRef = useRef<HTMLInputElement>(null);
@@ -319,20 +320,46 @@ export default function PDV() {
   }
 
   function printReceipt() {
+    setReceiptOpen(true);
+  }
+
+  function doPrint() {
     const company = settings?.storeName || settings?.companyName || "Minha Empresa";
-    const w = window.open("", "_blank", "width=380,height=600");
-    if (!w) return;
     const rows = cart.map(i => `<div style="display:flex;justify-content:space-between;margin:4px 0;"><span>${i.name} x${i.quantity}</span><span>R$ ${(i.price * i.quantity).toFixed(2)}</span></div>`).join("");
-    w.document.write(`<!DOCTYPE html><html><head><meta charset="utf-8"/><style>*{margin:0;padding:0;box-sizing:border-box;}body{font-family:'Courier New',monospace;font-size:12px;padding:16px;max-width:320px;}.center{text-align:center;}.bold{font-weight:700;}.line{border-top:1px dashed;margin:8px 0;}</style></head><body>
+    const html = `<!DOCTYPE html><html><head><meta charset="utf-8"/><style>*{margin:0;padding:0;box-sizing:border-box;}body{font-family:'Courier New',monospace;font-size:12px;padding:16px;max-width:320px;}.center{text-align:center;}.bold{font-weight:700;}.line{border-top:1px dashed;margin:8px 0;}</style></head><body>
 <div class="center bold">${company}</div><div class="line"></div><div class="center bold">CUPOM NÃO FISCAL</div><div class="line"></div>
-${clientName ? `<p>Cliente: ${clientName}</p>` : ""}${rows}<div class="line"></div>
+${clientName ? `<p>Cliente: ${clientName}</p><div class="line"></div>` : ""}${rows}<div class="line"></div>
 ${discountAmt > 0 ? `<div style="display:flex;justify-content:space-between;"><span>Subtotal</span><span>R$ ${subtotal.toFixed(2)}</span></div><div style="display:flex;justify-content:space-between;"><span>Desconto</span><span>-R$ ${discountAmt.toFixed(2)}</span></div>` : ""}
 <div style="display:flex;justify-content:space-between;" class="bold"><span>TOTAL</span><span>R$ ${total.toFixed(2)}</span></div>
 <div style="display:flex;justify-content:space-between;"><span>Pagamento:</span><span>${PAYMENT_METHODS.find(p => p.key === payMethod)?.label}</span></div>
 ${change > 0 ? `<div style="display:flex;justify-content:space-between;"><span>Troco:</span><span>R$ ${change.toFixed(2)}</span></div>` : ""}
 <div class="line"></div><div class="center">${settings?.receiptFooter || "Obrigado pela preferência!"}</div>
-<script>window.print();window.close();</script></body></html>`);
-    w.document.close();
+<script>window.onload=function(){window.print();}</script></body></html>`;
+    const w = window.open("", "_blank", "width=380,height=600");
+    if (w) { w.document.write(html); w.document.close(); }
+  }
+
+  function shareReceipt() {
+    const company = settings?.storeName || settings?.companyName || "Minha Empresa";
+    const lines = [
+      company, "── CUPOM NÃO FISCAL ──",
+      clientName ? `Cliente: ${clientName}` : "",
+      ...cart.map(i => `${i.name} x${i.quantity}  R$ ${(i.price * i.quantity).toFixed(2)}`),
+      "─────────────────────",
+      discountAmt > 0 ? `Subtotal: R$ ${subtotal.toFixed(2)}` : "",
+      discountAmt > 0 ? `Desconto: -R$ ${discountAmt.toFixed(2)}` : "",
+      `TOTAL: R$ ${total.toFixed(2)}`,
+      `Pagamento: ${PAYMENT_METHODS.find(p => p.key === payMethod)?.label}`,
+      change > 0 ? `Troco: R$ ${change.toFixed(2)}` : "",
+      "─────────────────────",
+      settings?.receiptFooter || "Obrigado pela preferência!",
+    ].filter(Boolean).join("\n");
+    if (navigator.share) {
+      navigator.share({ title: "Cupom", text: lines }).catch(() => {});
+    } else {
+      navigator.clipboard.writeText(lines);
+      toast({ title: "Cupom copiado!" });
+    }
   }
 
   const provider = settings?.cardProvider ?? "manual";
@@ -488,6 +515,60 @@ ${change > 0 ? `<div style="display:flex;justify-content:space-between;"><span>T
           </div>
         )}
 
+        {/* Receipt Modal */}
+        {receiptOpen && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4">
+            <div className="bg-[#0f0f14] border border-white/10 rounded-2xl w-full max-w-sm shadow-2xl flex flex-col max-h-[90vh]">
+              <div className="flex items-center justify-between px-5 pt-5 pb-3 border-b border-white/5">
+                <div className="flex items-center gap-2">
+                  <Printer className="w-5 h-5 text-white/60" />
+                  <h2 className="text-base font-bold text-white">Cupom</h2>
+                </div>
+                <button onClick={() => setReceiptOpen(false)} className="text-muted-foreground hover:text-white">
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+              <div className="overflow-y-auto flex-1 p-5">
+                <div className="font-mono text-xs text-white/80 bg-black/40 border border-white/5 rounded-xl p-4 space-y-0.5 leading-relaxed">
+                  <p className="text-center font-bold text-white text-sm">{settings?.storeName || settings?.companyName || "Minha Empresa"}</p>
+                  <p className="text-center text-white/40">{'─'.repeat(30)}</p>
+                  <p className="text-center font-bold text-white/70">CUPOM NÃO FISCAL</p>
+                  <p className="text-center text-white/40">{'─'.repeat(30)}</p>
+                  {clientName && <p>Cliente: {clientName}</p>}
+                  <div className="py-1 space-y-1">
+                    {cart.map(i => (
+                      <div key={i.productId} className="flex justify-between gap-2">
+                        <span className="flex-1">{i.name} x{i.quantity}</span>
+                        <span className="shrink-0">R$ {(i.price * i.quantity).toFixed(2)}</span>
+                      </div>
+                    ))}
+                  </div>
+                  <p className="text-white/40">{'─'.repeat(30)}</p>
+                  {discountAmt > 0 && <>
+                    <div className="flex justify-between"><span>Subtotal</span><span>R$ {subtotal.toFixed(2)}</span></div>
+                    <div className="flex justify-between"><span>Desconto</span><span>-R$ {discountAmt.toFixed(2)}</span></div>
+                  </>}
+                  <div className="flex justify-between font-bold text-white text-sm pt-0.5">
+                    <span>TOTAL</span><span>R$ {total.toFixed(2)}</span>
+                  </div>
+                  <div className="flex justify-between"><span>Pagamento</span><span>{PAYMENT_METHODS.find(p => p.key === payMethod)?.label}</span></div>
+                  {change > 0 && <div className="flex justify-between"><span>Troco</span><span>R$ {change.toFixed(2)}</span></div>}
+                  <p className="text-white/40">{'─'.repeat(30)}</p>
+                  <p className="text-center text-white/50">{settings?.receiptFooter || "Obrigado pela preferência!"}</p>
+                </div>
+              </div>
+              <div className="flex gap-2 p-4 border-t border-white/5">
+                <Button variant="outline" className="flex-1 border-white/10 text-muted-foreground hover:text-white text-sm" onClick={shareReceipt}>
+                  <Share2 className="w-4 h-4 mr-1.5" /> Compartilhar
+                </Button>
+                <Button className="flex-1 bg-white text-black hover:bg-white/90 font-bold text-sm" onClick={doPrint}>
+                  <Printer className="w-4 h-4 mr-1.5" /> Imprimir
+                </Button>
+              </div>
+            </div>
+          </div>
+        )}
+
         {/* ── Mobile tab bar (hidden on desktop) ── */}
         <div className="md:hidden shrink-0 flex gap-1 bg-black/20 border border-white/5 rounded-2xl p-1">
           <button
@@ -525,7 +606,7 @@ ${change > 0 ? `<div style="display:flex;justify-content:space-between;"><span>T
             <div className="relative flex-1">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
               <Input ref={searchRef} value={search} onChange={e => setSearch(e.target.value)}
-                placeholder="Buscar produto por nome ou código..." className="bg-black/30 border-white/10 text-white pl-9" autoFocus />
+                placeholder="Buscar produto por nome ou código..." className="bg-black/30 border-white/10 text-white pl-9" />
             </div>
           </div>
           <div className="flex-1 overflow-y-auto">
