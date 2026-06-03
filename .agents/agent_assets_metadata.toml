@@ -11,3 +11,9 @@ id = "EDk4VAWwAUvctOyjjSeDR"
 uri = "file://coffee-in-the-room-codigo.pdf"
 type = "pdf"
 title = "Coffee in the Room — Código-fonte completo (atualizado)"
+
+[[outputs]]
+id = "DNdpIWYyk7iIG7WqV5mti"
+uri = "file://artifacts/coffee-in-the-room/public/coffee-in-the-room-site.zip"
+type = "unspecified"
+title = "Coffee in the Room — Código Completo"
