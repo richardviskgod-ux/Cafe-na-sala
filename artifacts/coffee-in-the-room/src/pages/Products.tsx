@@ -1,5 +1,6 @@
 import { customFetch } from "@workspace/api-client-react";
-import { useState, useMemo, useRef } from "react";
+import { useState, useMemo, useRef, useEffect } from "react";
+import { useSearch } from "wouter";
 import { Plus, Package, Trash2, Zap, Pencil, FileText, AlertTriangle, TrendingUp, Search, Printer } from "lucide-react";
 import { useQueryClient, useMutation } from "@tanstack/react-query";
 import { DashboardLayout } from "./DashboardLayout";
@@ -16,12 +17,17 @@ import { CardGallery } from "@/features/products/CardGallery";
 import { printProduct } from "@/features/products/printProduct";
 
 export default function Products() {
+  const scanQuery = new URLSearchParams(useSearch()).get("serial")?.trim().toUpperCase() ?? "";
+  const scannedSerial = /^YUKI-P-\d{8,}$/.test(scanQuery) ? scanQuery : "";
   const quickRequests = useRef(new Map<number, string>());
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [editingProduct, setEditingProduct] = useState<ProductRow | null>(null);
-  const [search, setSearch] = useState("");
+  const [search, setSearch] = useState(scannedSerial);
   const [filterStatus, setFilterStatus] = useState<"all" | "low" | "out">("all");
   const [printingId, setPrintingId] = useState<number | null>(null);
+  useEffect(() => {
+    if (scannedSerial) { setSearch(scannedSerial); setFilterStatus("all"); }
+  }, [scannedSerial]);
 
   const { toast } = useToast();
   const queryClient = useQueryClient();
@@ -65,7 +71,9 @@ export default function Products() {
 
   const filteredProducts = useMemo(() => {
     let list = products ?? [];
-    if (search) list = list.filter(p => p.name.toLowerCase().includes(search.toLowerCase()) || (p as any).sku?.toLowerCase().includes(search.toLowerCase()) || (p as any).category?.toLowerCase().includes(search.toLowerCase()));
+    if (/^YUKI-P-\d{8,}$/.test(search.trim().toUpperCase())) {
+      list = list.filter(p => p.serialNumber === search.trim().toUpperCase());
+    } else if (search) list = list.filter(p => p.name.toLowerCase().includes(search.toLowerCase()) || p.serialNumber?.toLowerCase().includes(search.toLowerCase()) || p.sku?.toLowerCase().includes(search.toLowerCase()) || p.category?.toLowerCase().includes(search.toLowerCase()));
     if (filterStatus === "out") list = list.filter(p => p.stock === 0);
     if (filterStatus === "low") list = list.filter(p => (p as any).minStock > 0 && p.stock > 0 && p.stock <= (p as any).minStock);
     return list;
@@ -109,6 +117,12 @@ tr:last-child td{border-bottom:2px solid #6d28d9;}
   return (
     <DashboardLayout>
       <div className="space-y-6">
+        {scannedSerial && search === scannedSerial && (
+          <div role="status" className="rounded-xl border border-violet-500/30 bg-violet-500/10 px-4 py-3 text-sm text-violet-200">
+            Produto identificado pelo código: <span className="font-mono">{scannedSerial}</span>.
+            {!isLoading && !filteredProducts.length && <p className="mt-1">Produto não encontrado nesta conta. Entre com a conta responsável pelo cadastro.</p>}
+          </div>
+        )}
         <div className="flex flex-col gap-4 sm:flex-row sm:justify-between sm:items-center">
           <div>
             <h1 className="text-2xl font-display font-bold text-white">Produtos</h1>

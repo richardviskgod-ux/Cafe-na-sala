@@ -1,4 +1,5 @@
 - [Official product scope](official-product-scope.md) — Café na Sala serves small/medium businesses; evolve against the Plano Intermediário without fake or duplicate features.
+- [Product label links](product-label-links.md) — QR labels remain private and tied to the database environment used when printing; internal Code 128 is not GTIN.
 - [Drizzle correlations](drizzle-correlations.md) — single-table projections can strip column qualifiers inside correlated subqueries; test against multiple distinct entities.
 - [Automotive traceability rules](parts-traceability-policy.md) — physical units, automotive installation context, privileged releases and declared-only compliance.
 - [OpenAPI module boundaries](openapi-module-boundaries.md) — external schema references work; external parameterized Path Item references fail in this generator.
