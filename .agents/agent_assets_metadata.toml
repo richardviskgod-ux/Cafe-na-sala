@@ -11,9 +11,25 @@ id = "EDk4VAWwAUvctOyjjSeDR"
 uri = "file://coffee-in-the-room-codigo.pdf"
 type = "pdf"
 title = "Coffee in the Room — Código-fonte completo (atualizado)"
+logical_id = "dbb68513-8569-4bf7-8dbf-c10780817687"
 
 [[outputs]]
 id = "DNdpIWYyk7iIG7WqV5mti"
 uri = "file://artifacts/coffee-in-the-room/public/coffee-in-the-room-site.zip"
 type = "unspecified"
 title = "Coffee in the Room — Todos os Arquivos (6.3 MB)"
+logical_id = "2070d50f-46cc-4d8e-840b-e476caa85d6d"
+
+[[outputs]]
+id = "LgnXu9PK_JouiFSXFpU1J"
+uri = "file://reports/diagnostico-tecnico-cafe-na-sala.html"
+type = "html"
+title = "Café na Sala — Diagnóstico técnico · Etapa 1"
+description = "Relatório completo com arquitetura, 61 tabelas, classificação A/B/C/D, problemas com evidências, integrações, proposta de evolução do banco, etapas de implementação e testes. Arquivo independente, com opção de impressão/PDF."
+logical_id = "02aca804-e531-4094-abc6-2ad1464e7f0e"
+content_hash = "sha256:fe989d13ae945c49ad6160675087853a7fabd74896aea246e26cf9a33cd3c20c"
+size = 49882
+mtime_ms = 1792592718680
+storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:907da284-fd3b-470a-b669-6cc93e70f153/02aca804-e531-4094-abc6-2ad1464e7f0e/6e57a5a4-9301-46ac-86d5-0e5cc32be0a0"
+storage_version_token = "1792592750090373"
+content_type = "text/html"
