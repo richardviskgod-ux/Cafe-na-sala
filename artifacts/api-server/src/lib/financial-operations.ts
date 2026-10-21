@@ -1,7 +1,7 @@
 import { createHash, randomUUID } from "node:crypto";
 import {
   db, salesTable, productsTable, clientsTable, cashFlowTable,
-  billsTable, auditLogsTable, profileTable,
+  billsTable, auditLogsTable, profileTable, tracePartsTable,
 } from "@workspace/db";
 import { and, eq, gte, sql } from "drizzle-orm";
 
@@ -58,6 +58,10 @@ async function insertSale(tx: Tx, userId: string, body: SaleInput, productId?: n
   )).for("update");
   if (products.length > 1) throw new FinancialError(409, "Há produtos com o mesmo nome; diferencie os nomes antes de vender");
   const product = products[0];
+  if (product) {
+    const [traced] = await tx.select({ id: tracePartsTable.id }).from(tracePartsTable).where(and(eq(tracePartsTable.productId, product.id), eq(tracePartsTable.userId, userId)));
+    if (traced) throw new FinancialError(409, "Peça rastreável: use a Rastreabilidade para identificar a unidade e vinculá-la à ordem de serviço. A baixa genérica do PDV não é permitida.");
+  }
   if (productId && !product) throw new FinancialError(404, "Produto não encontrado");
   if (!product && body.totalValue === undefined && body.unitPrice === undefined) {
     throw new FinancialError(400, "Informe o valor para um produto não cadastrado");

@@ -16,6 +16,94 @@ tags:
   - name: sales
     description: Sales operations
 paths:
+  /traceability/workspaces:
+    get:
+      operationId: getTraceWorkspaces
+      responses:
+        '200':
+          description: Authorized workspaces
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: './traceability.yaml#/components/schemas/TraceWorkspace' } }
+  /traceability/{workspaceId}:
+    get:
+      operationId: getTraceWorkspace
+      parameters: &traceFilters
+        - { name: workspaceId, in: path, required: true, schema: { type: string } }
+        - { name: q, in: query, schema: { type: string } }
+        - { name: partId, in: query, schema: { type: integer } }
+        - { name: lotId, in: query, schema: { type: integer } }
+        - { name: supplierId, in: query, schema: { type: integer } }
+        - { name: vehicleId, in: query, schema: { type: integer } }
+        - { name: status, in: query, schema: { type: string } }
+        - { name: from, in: query, schema: { type: string } }
+        - { name: to, in: query, schema: { type: string } }
+        - { name: page, in: query, schema: { type: integer, minimum: 1 } }
+      responses:
+        '200':
+          description: Traceability data
+          content:
+            application/json:
+              schema: { $ref: './traceability.yaml#/components/schemas/TraceWorkspaceData' }
+  /traceability/{workspaceId}/units/{id}:
+    get:
+      operationId: getTraceUnit
+      parameters:
+        - { name: workspaceId, in: path, required: true, schema: { type: string } }
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      responses:
+        '200':
+          description: Unit history
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [unit, events]
+                properties:
+                  unit: { $ref: './traceability.yaml#/components/schemas/TraceUnit' }
+                  events: { type: array, items: { $ref: './traceability.yaml#/components/schemas/TraceEvent' } }
+  /traceability/{workspaceId}/actions:
+    post:
+      operationId: traceAction
+      parameters:
+        - { name: workspaceId, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: './traceability.yaml#/components/schemas/TraceActionBody' }
+      responses:
+        '200':
+          description: Atomic operation
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, message]
+                properties:
+                  success: { type: boolean }
+                  message: { type: string }
+                  id: { type: integer }
+  /traceability/{workspaceId}/report:
+    get:
+      operationId: exportTraceReport
+      parameters:
+        - { name: workspaceId, in: path, required: true, schema: { type: string } }
+        - { name: q, in: query, schema: { type: string } }
+        - { name: partId, in: query, schema: { type: integer } }
+        - { name: lotId, in: query, schema: { type: integer } }
+        - { name: supplierId, in: query, schema: { type: integer } }
+        - { name: vehicleId, in: query, schema: { type: integer } }
+        - { name: status, in: query, schema: { type: string } }
+        - { name: from, in: query, schema: { type: string } }
+        - { name: to, in: query, schema: { type: string } }
+        - { name: kind, in: query, schema: { type: string, enum: [units, events] } }
+      responses:
+        '200':
+          description: CSV report
+          content:
+            text/csv:
+              schema: { type: string }
   /healthz:
     get:
       operationId: healthCheck

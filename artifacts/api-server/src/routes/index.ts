@@ -1,6 +1,7 @@
 import { Router, type IRouter } from "express";
 import healthRouter from "./health";
 import { requireAuth } from "../middlewares/requireAuth";
+import traceabilityRouter from "./traceability";
 import exchangeRatesRouter from "./exchange_rates";
 import portalRouter from "./portal";
 import catalogRouter from "./catalog";
@@ -61,6 +62,7 @@ import storageRouter from "./storage";
 const router: IRouter = Router();
 
 router.use(healthRouter);
+router.use(traceabilityRouter);
 router.use(portalRouter);
 router.use(catalogRouter);
 router.use(exchangeRatesRouter);

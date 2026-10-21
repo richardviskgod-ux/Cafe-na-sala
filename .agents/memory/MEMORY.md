@@ -1,3 +1,5 @@
+- [Automotive traceability rules](parts-traceability-policy.md) — physical units, automotive installation context, privileged releases and declared-only compliance.
+- [OpenAPI module boundaries](openapi-module-boundaries.md) — external schema references work; external parameterized Path Item references fail in this generator.
 - [Account ownership continuity](account-ownership.md) — reconnect verified identities without replacing the local account ID or losing ownership of existing business data.
 - [Optional Aurora onboarding](optional-onboarding.md) — core business access must not depend on an AI response or a minimum number of onboarding messages.
 - [Preview process continuity](preview-processes.md) — after merged startup changes, a stale web process can keep the routed port while a new process starts elsewhere.

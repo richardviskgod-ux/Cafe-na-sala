@@ -80,6 +80,7 @@ import Contratos from "./pages/Contratos";
 import GestaoDocumentos from "./pages/GestaoDocumentos";
 import Assinaturas from "./pages/Assinaturas";
 import OrdensServico from "./pages/OrdensServico";
+import Rastreabilidade from "./pages/Rastreabilidade";
 import Checklists from "./pages/Checklists";
 import Notas from "./pages/Notas";
 import NotaFiscal from "./pages/NotaFiscal";
@@ -250,6 +251,7 @@ function AuthenticatedRoutes() {
       <Route path="/products" component={Products} />
       <Route path="/historico-precos" component={HistoricoPrecos} />
       <Route path="/estoque" component={Estoque} />
+      <Route path="/rastreabilidade" component={Rastreabilidade} />
       <Route path="/planejamento-estoque" component={PlanejamentoEstoque} />
       <Route path="/inventario" component={Inventario} />
       <Route path="/relatorio-estoque" component={RelatorioEstoque} />

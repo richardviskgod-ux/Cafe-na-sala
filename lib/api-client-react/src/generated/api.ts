@@ -22,14 +22,21 @@ import type {
   CreateClientBody,
   CreateProductBody,
   ErrorEnvelope,
+  ExportTraceReportParams,
   GetAccountAccess200,
   GetExchangeRates200,
+  GetTraceUnit200,
+  GetTraceWorkspaceParams,
   HealthStatus,
   PortalClient,
   Product,
   Sale,
   SaleInput,
   SuccessResponse,
+  TraceAction200,
+  TraceActionBody,
+  TraceWorkspace,
+  TraceWorkspaceData,
 } from "./api.schemas";
 
 import { customFetch } from "../custom-fetch";
@@ -40,6 +47,462 @@ type AwaitedInput<T> = PromiseLike<T> | T;
 type Awaited<O> = O extends AwaitedInput<infer T> ? T : never;
 
 type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
+
+export const getGetTraceWorkspacesUrl = () => {
+  return `/api/traceability/workspaces`;
+};
+
+export const getTraceWorkspaces = async (
+  options?: RequestInit,
+): Promise<TraceWorkspace[]> => {
+  return customFetch<TraceWorkspace[]>(getGetTraceWorkspacesUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetTraceWorkspacesQueryKey = () => {
+  return [`/api/traceability/workspaces`] as const;
+};
+
+export const getGetTraceWorkspacesQueryOptions = <
+  TData = Awaited<ReturnType<typeof getTraceWorkspaces>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getTraceWorkspaces>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetTraceWorkspacesQueryKey();
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof getTraceWorkspaces>>
+  > = ({ signal }) => getTraceWorkspaces({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getTraceWorkspaces>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetTraceWorkspacesQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getTraceWorkspaces>>
+>;
+export type GetTraceWorkspacesQueryError = ErrorType<unknown>;
+
+export function useGetTraceWorkspaces<
+  TData = Awaited<ReturnType<typeof getTraceWorkspaces>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getTraceWorkspaces>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetTraceWorkspacesQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+export const getGetTraceWorkspaceUrl = (
+  workspaceId: string,
+  params?: GetTraceWorkspaceParams,
+) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? "null" : value.toString());
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/traceability/${workspaceId}?${stringifiedParams}`
+    : `/api/traceability/${workspaceId}`;
+};
+
+export const getTraceWorkspace = async (
+  workspaceId: string,
+  params?: GetTraceWorkspaceParams,
+  options?: RequestInit,
+): Promise<TraceWorkspaceData> => {
+  return customFetch<TraceWorkspaceData>(
+    getGetTraceWorkspaceUrl(workspaceId, params),
+    {
+      ...options,
+      method: "GET",
+    },
+  );
+};
+
+export const getGetTraceWorkspaceQueryKey = (
+  workspaceId: string,
+  params?: GetTraceWorkspaceParams,
+) => {
+  return [
+    `/api/traceability/${workspaceId}`,
+    ...(params ? [params] : []),
+  ] as const;
+};
+
+export const getGetTraceWorkspaceQueryOptions = <
+  TData = Awaited<ReturnType<typeof getTraceWorkspace>>,
+  TError = ErrorType<unknown>,
+>(
+  workspaceId: string,
+  params?: GetTraceWorkspaceParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getTraceWorkspace>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey =
+    queryOptions?.queryKey ?? getGetTraceWorkspaceQueryKey(workspaceId, params);
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof getTraceWorkspace>>
+  > = ({ signal }) =>
+    getTraceWorkspace(workspaceId, params, { signal, ...requestOptions });
+
+  return {
+    queryKey,
+    queryFn,
+    enabled: !!workspaceId,
+    ...queryOptions,
+  } as UseQueryOptions<
+    Awaited<ReturnType<typeof getTraceWorkspace>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetTraceWorkspaceQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getTraceWorkspace>>
+>;
+export type GetTraceWorkspaceQueryError = ErrorType<unknown>;
+
+export function useGetTraceWorkspace<
+  TData = Awaited<ReturnType<typeof getTraceWorkspace>>,
+  TError = ErrorType<unknown>,
+>(
+  workspaceId: string,
+  params?: GetTraceWorkspaceParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getTraceWorkspace>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetTraceWorkspaceQueryOptions(
+    workspaceId,
+    params,
+    options,
+  );
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+export const getGetTraceUnitUrl = (workspaceId: string, id: number) => {
+  return `/api/traceability/${workspaceId}/units/${id}`;
+};
+
+export const getTraceUnit = async (
+  workspaceId: string,
+  id: number,
+  options?: RequestInit,
+): Promise<GetTraceUnit200> => {
+  return customFetch<GetTraceUnit200>(getGetTraceUnitUrl(workspaceId, id), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetTraceUnitQueryKey = (workspaceId: string, id: number) => {
+  return [`/api/traceability/${workspaceId}/units/${id}`] as const;
+};
+
+export const getGetTraceUnitQueryOptions = <
+  TData = Awaited<ReturnType<typeof getTraceUnit>>,
+  TError = ErrorType<unknown>,
+>(
+  workspaceId: string,
+  id: number,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getTraceUnit>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey =
+    queryOptions?.queryKey ?? getGetTraceUnitQueryKey(workspaceId, id);
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getTraceUnit>>> = ({
+    signal,
+  }) => getTraceUnit(workspaceId, id, { signal, ...requestOptions });
+
+  return {
+    queryKey,
+    queryFn,
+    enabled: !!(workspaceId && id),
+    ...queryOptions,
+  } as UseQueryOptions<
+    Awaited<ReturnType<typeof getTraceUnit>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetTraceUnitQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getTraceUnit>>
+>;
+export type GetTraceUnitQueryError = ErrorType<unknown>;
+
+export function useGetTraceUnit<
+  TData = Awaited<ReturnType<typeof getTraceUnit>>,
+  TError = ErrorType<unknown>,
+>(
+  workspaceId: string,
+  id: number,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getTraceUnit>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetTraceUnitQueryOptions(workspaceId, id, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+export const getTraceActionUrl = (workspaceId: string) => {
+  return `/api/traceability/${workspaceId}/actions`;
+};
+
+export const traceAction = async (
+  workspaceId: string,
+  traceActionBody: TraceActionBody,
+  options?: RequestInit,
+): Promise<TraceAction200> => {
+  return customFetch<TraceAction200>(getTraceActionUrl(workspaceId), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(traceActionBody),
+  });
+};
+
+export const getTraceActionMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof traceAction>>,
+    TError,
+    { workspaceId: string; data: BodyType<TraceActionBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof traceAction>>,
+  TError,
+  { workspaceId: string; data: BodyType<TraceActionBody> },
+  TContext
+> => {
+  const mutationKey = ["traceAction"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof traceAction>>,
+    { workspaceId: string; data: BodyType<TraceActionBody> }
+  > = (props) => {
+    const { workspaceId, data } = props ?? {};
+
+    return traceAction(workspaceId, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type TraceActionMutationResult = NonNullable<
+  Awaited<ReturnType<typeof traceAction>>
+>;
+export type TraceActionMutationBody = BodyType<TraceActionBody>;
+export type TraceActionMutationError = ErrorType<unknown>;
+
+export const useTraceAction = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof traceAction>>,
+    TError,
+    { workspaceId: string; data: BodyType<TraceActionBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof traceAction>>,
+  TError,
+  { workspaceId: string; data: BodyType<TraceActionBody> },
+  TContext
+> => {
+  return useMutation(getTraceActionMutationOptions(options));
+};
+
+export const getExportTraceReportUrl = (
+  workspaceId: string,
+  params?: ExportTraceReportParams,
+) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? "null" : value.toString());
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/traceability/${workspaceId}/report?${stringifiedParams}`
+    : `/api/traceability/${workspaceId}/report`;
+};
+
+export const exportTraceReport = async (
+  workspaceId: string,
+  params?: ExportTraceReportParams,
+  options?: RequestInit,
+): Promise<string> => {
+  return customFetch<string>(getExportTraceReportUrl(workspaceId, params), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getExportTraceReportQueryKey = (
+  workspaceId: string,
+  params?: ExportTraceReportParams,
+) => {
+  return [
+    `/api/traceability/${workspaceId}/report`,
+    ...(params ? [params] : []),
+  ] as const;
+};
+
+export const getExportTraceReportQueryOptions = <
+  TData = Awaited<ReturnType<typeof exportTraceReport>>,
+  TError = ErrorType<unknown>,
+>(
+  workspaceId: string,
+  params?: ExportTraceReportParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof exportTraceReport>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey =
+    queryOptions?.queryKey ?? getExportTraceReportQueryKey(workspaceId, params);
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof exportTraceReport>>
+  > = ({ signal }) =>
+    exportTraceReport(workspaceId, params, { signal, ...requestOptions });
+
+  return {
+    queryKey,
+    queryFn,
+    enabled: !!workspaceId,
+    ...queryOptions,
+  } as UseQueryOptions<
+    Awaited<ReturnType<typeof exportTraceReport>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type ExportTraceReportQueryResult = NonNullable<
+  Awaited<ReturnType<typeof exportTraceReport>>
+>;
+export type ExportTraceReportQueryError = ErrorType<unknown>;
+
+export function useExportTraceReport<
+  TData = Awaited<ReturnType<typeof exportTraceReport>>,
+  TError = ErrorType<unknown>,
+>(
+  workspaceId: string,
+  params?: ExportTraceReportParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof exportTraceReport>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getExportTraceReportQueryOptions(
+    workspaceId,
+    params,
+    options,
+  );
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
 
 /**
  * @summary Health check

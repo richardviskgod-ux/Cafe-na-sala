@@ -1,5 +1,6 @@
-import { customFetch } from "@workspace/api-client-react";
+import { customFetch, useListClients } from "@workspace/api-client-react";
 import { useState, useMemo } from "react";
+import { Link } from "wouter";
 import { DashboardLayout } from "./DashboardLayout";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -22,7 +23,7 @@ async function apiFetch(path: string, opts?: RequestInit) {
 }
 
 interface ServiceOrder {
-  id: number; orderNumber: string; clientName: string | null; clientPhone: string | null;
+  id: number; orderNumber: string; clientId: number | null; clientName: string | null; clientPhone: string | null;
   status: string; serviceType: string | null; description: string | null;
   diagnosis: string | null; resolution: string | null; price: number;
   estimatedDelivery: string | null; deliveredAt: string | null;
@@ -49,7 +50,7 @@ const PRIORITY_STYLES: Record<string, string> = {
 const STATUS_FLOW = ["open", "in_progress", "waiting_parts", "ready", "delivered"];
 
 const emptyForm = {
-  clientName: "", clientPhone: "", serviceType: "", description: "",
+  clientId: "", clientName: "", clientPhone: "", serviceType: "", description: "",
   price: "", estimatedDelivery: "", technicianName: "", priority: "medium", notes: "",
 };
 
@@ -61,6 +62,7 @@ export default function OrdensServico() {
   const { toast } = useToast();
   const queryClient = useQueryClient();
 
+  const { data: clientList = [] } = useListClients();
   const { data: orders = [] } = useQuery<ServiceOrder[]>({
     queryKey: ["service-orders"],
     queryFn: () => apiFetch("/api/service-orders"),
@@ -107,9 +109,14 @@ export default function OrdensServico() {
             </h1>
             <p className="text-muted-foreground text-sm mt-1">Gerencie reparos, serviços e assistência técnica</p>
           </div>
-          <Button onClick={() => setOpen(true)} className="bg-blue-600 hover:bg-blue-700">
-            <Plus className="w-4 h-4 mr-2" /> Nova OS
-          </Button>
+          <div className="flex gap-2 flex-wrap">
+            <Link href="/rastreabilidade" className="inline-flex items-center px-3 h-9 rounded-md border border-primary/40 text-primary text-sm hover:bg-primary/10" data-testid="link-traceability">
+              Rastreabilidade de peças
+            </Link>
+            <Button onClick={() => setOpen(true)} className="bg-blue-600 hover:bg-blue-700">
+              <Plus className="w-4 h-4 mr-2" /> Nova OS
+            </Button>
+          </div>
         </div>
 
         {/* Stats */}
@@ -225,6 +232,24 @@ export default function OrdensServico() {
 
               <div className="grid grid-cols-2 gap-3 text-sm">
                 {selected.clientName && <div><p className="text-xs text-muted-foreground">Cliente</p><p className="text-white">{selected.clientName}</p></div>}
+                {!selected.clientId && (
+                  <div className="col-span-full space-y-2">
+                    <label htmlFor="os-link-client" className="text-xs text-muted-foreground">Vincular cliente cadastrado para rastreabilidade</label>
+                    <select id="os-link-client" data-testid="select-os-link-client" defaultValue="" disabled={updateStatus.isPending}
+                      className="w-full rounded-lg border border-white/10 bg-background px-3 py-2 text-sm text-white"
+                      onChange={e => {
+                        if (!e.target.value) return;
+                        updateStatus.mutate({ id: selected.id, clientId: Number(e.target.value) }, {
+                          onSuccess: (saved: ServiceOrder) => { setSelected(saved); toast({ title: "Cliente vinculado à ordem de serviço" }); },
+                          onError: () => toast({ title: "Não foi possível vincular o cliente", variant: "destructive" }),
+                        });
+                      }}>
+                      <option value="">Selecione o cliente correto</option>
+                      {clientList.map(client => <option key={client.id} value={client.id}>{client.name}</option>)}
+                    </select>
+                    <p className="text-xs text-muted-foreground">O vínculo deve ser escolhido; não é feito automaticamente pelo nome.</p>
+                  </div>
+                )}
                 {selected.clientPhone && <div><p className="text-xs text-muted-foreground">Telefone</p><p className="text-white">{selected.clientPhone}</p></div>}
                 {selected.serviceType && <div><p className="text-xs text-muted-foreground">Tipo</p><p className="text-white">{selected.serviceType}</p></div>}
                 {selected.technicianName && <div><p className="text-xs text-muted-foreground">Técnico</p><p className="text-white">{selected.technicianName}</p></div>}
@@ -269,6 +294,18 @@ export default function OrdensServico() {
           </DialogHeader>
           <div className="space-y-3 pt-2">
             <div className="grid grid-cols-2 gap-3">
+              <div className="col-span-2">
+                <label className="text-xs text-muted-foreground mb-1 block">Cliente cadastrado (vincula peças rastreadas)</label>
+                <select value={form.clientId} data-testid="select-os-client"
+                  onChange={e => {
+                    const c = clientList.find(x => String(x.id) === e.target.value);
+                    setForm(f => ({ ...f, clientId: e.target.value, ...(c ? { clientName: c.name, clientPhone: c.phone || f.clientPhone } : {}) }));
+                  }}
+                  className="w-full bg-black/30 border border-white/10 rounded-lg px-3 py-2 text-sm text-white">
+                  <option value="">Sem vínculo (digitar nome)</option>
+                  {clientList.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
+                </select>
+              </div>
               <div>
                 <label className="text-xs text-muted-foreground mb-1 block">Cliente</label>
                 <Input value={form.clientName} onChange={e => setForm(f => ({ ...f, clientName: e.target.value }))}
@@ -323,7 +360,7 @@ export default function OrdensServico() {
               <Button variant="outline" className="flex-1 border-white/10 text-muted-foreground" onClick={() => { setOpen(false); setForm(emptyForm); }}>Cancelar</Button>
               <Button className="flex-1 bg-blue-600 hover:bg-blue-700"
                 disabled={!form.clientName || create.isPending}
-                onClick={() => create.mutate({ ...form, price: parseFloat(form.price) || 0 })}>
+                onClick={() => { const { clientId, ...rest } = form; create.mutate({ ...rest, ...(clientId ? { clientId: Number(clientId) } : {}), price: parseFloat(form.price) || 0 }); }}>
                 {create.isPending ? "Criando..." : "Criar OS"}
               </Button>
             </div>

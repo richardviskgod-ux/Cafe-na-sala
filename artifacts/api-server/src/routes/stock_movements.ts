@@ -1,6 +1,6 @@
 import { requireAuth } from "../middlewares/requireAuth";
 import { Router, type IRouter } from "express";
-import { db, stockMovementsTable, productsTable } from "@workspace/db";
+import { db, stockMovementsTable, productsTable, tracePartsTable } from "@workspace/db";
 import { eq, and, desc } from "drizzle-orm";
 import { logAudit } from "../lib/audit";
 
@@ -42,6 +42,8 @@ router.post("/stock-movements", requireAuth, async (req, res) => {
   const [product] = await db.select().from(productsTable)
     .where(and(eq(productsTable.id, productId), eq(productsTable.userId, req.dbUser.id)));
   if (!product) { res.status(404).json({ error: "Produto não encontrado" }); return; }
+  const [traced] = await db.select({ id: tracePartsTable.id }).from(tracePartsTable).where(and(eq(tracePartsTable.productId, product.id), eq(tracePartsTable.userId, req.dbUser.id)));
+  if (traced) { res.status(409).json({ error: "Peça rastreável: registre entrada, retirada ou devolução no módulo Rastreabilidade." }); return; }
 
   const prevStock = product.stock;
   const delta = type === "in" ? parseInt(quantity) : -parseInt(quantity);

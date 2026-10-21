@@ -107,6 +107,282 @@ export interface SaleInput {
   installments: number;
 }
 
+export type TraceWorkspaceRole =
+  (typeof TraceWorkspaceRole)[keyof typeof TraceWorkspaceRole];
+
+export const TraceWorkspaceRole = {
+  owner: "owner",
+  manager: "manager",
+  technician: "technician",
+  viewer: "viewer",
+} as const;
+
+export interface TraceWorkspace {
+  id: string;
+  label: string;
+  role: TraceWorkspaceRole;
+}
+
+export interface TraceReference {
+  id: number;
+  name: string;
+}
+
+export interface TraceProduct {
+  id: number;
+  name: string;
+  stock: number;
+  price: number;
+}
+
+export type TracePartTrackingMode =
+  (typeof TracePartTrackingMode)[keyof typeof TracePartTrackingMode];
+
+export const TracePartTrackingMode = {
+  unit: "unit",
+  lot: "lot",
+  serial: "serial",
+} as const;
+
+export interface TracePart {
+  id: number;
+  productId: number;
+  name: string;
+  internalCode: string;
+  description: string;
+  manufacturer: string;
+  brand: string;
+  model: string;
+  gtin?: string | null;
+  trackingMode: TracePartTrackingMode;
+  requiresInmetro: boolean;
+  certificationNumber?: string | null;
+  certificationSeal?: string | null;
+  certificationExpiresAt?: string | null;
+  stock: number;
+  price: number;
+  costPrice: number;
+}
+
+export interface TraceLot {
+  id: number;
+  partId: number;
+  code: string;
+  expiresAt?: string | null;
+  blocked: boolean;
+  blockReason?: string | null;
+  blockedBy?: string | null;
+  blockedAt?: string | null;
+}
+
+export interface TraceInvoice {
+  id: number;
+  supplierId: number;
+  number: string;
+  series: string;
+  accessKey?: string | null;
+  issuedAt: string;
+  total: number;
+  notes?: string;
+}
+
+export interface TraceVehicle {
+  id: number;
+  clientId: number;
+  plate: string;
+  vin: string;
+  model: string;
+  clientName: string;
+}
+
+export interface TraceOrder {
+  id: number;
+  orderNumber: string;
+  status: string;
+  clientId?: number | null;
+  clientName?: string | null;
+  technicianName?: string | null;
+}
+
+export interface TraceUnit {
+  id: number;
+  partId: number;
+  lotId: number;
+  internalSerial: string;
+  manufacturerSerial?: string | null;
+  partName: string;
+  internalCode: string;
+  lotCode: string;
+  gtin?: string | null;
+  status: string;
+  blocked: boolean;
+  unitBlocked: boolean;
+  lotBlocked: boolean;
+  blockReason?: string | null;
+  expired: boolean;
+  expiresAt?: string | null;
+  location: string;
+  supplierId?: number | null;
+  supplierName?: string | null;
+  invoiceNumber?: string | null;
+  vehicleId?: number | null;
+  plate?: string | null;
+  vin?: string | null;
+  vehicleModel?: string | null;
+  clientName?: string | null;
+  serviceOrderId?: number | null;
+  orderNumber?: string | null;
+  technicianName?: string | null;
+  receivedAt: string;
+  updatedAt: string;
+}
+
+export type TraceEventDetails = { [key: string]: unknown };
+
+export interface TraceEvent {
+  id: number;
+  unitId?: number | null;
+  partId?: number | null;
+  lotId?: number | null;
+  type: string;
+  reason: string;
+  actorName: string;
+  happenedAt: string;
+  recordedAt: string;
+  details: TraceEventDetails;
+}
+
+export type TraceMemberRole =
+  (typeof TraceMemberRole)[keyof typeof TraceMemberRole];
+
+export const TraceMemberRole = {
+  manager: "manager",
+  technician: "technician",
+  viewer: "viewer",
+} as const;
+
+export interface TraceMember {
+  id: number;
+  memberId: string;
+  role: TraceMemberRole;
+  name: string;
+  email?: string | null;
+}
+
+export type TraceWorkspaceDataPermissions = {
+  manage: boolean;
+  operate: boolean;
+  release: boolean;
+  access: boolean;
+};
+
+export type TraceWorkspaceDataStats = {
+  total: number;
+  available: number;
+  installed: number;
+  blocked: number;
+  expired: number;
+};
+
+export type TraceWorkspaceDataRecall = {
+  available: boolean;
+  message: string;
+};
+
+export interface TraceWorkspaceData {
+  workspaceId: string;
+  role: string;
+  permissions: TraceWorkspaceDataPermissions;
+  parts: TracePart[];
+  lots: TraceLot[];
+  units: TraceUnit[];
+  total: number;
+  page: number;
+  pageSize: number;
+  suppliers: TraceReference[];
+  invoices: TraceInvoice[];
+  vehicles: TraceVehicle[];
+  orders: TraceOrder[];
+  clients: TraceReference[];
+  technicians: TraceReference[];
+  products: TraceProduct[];
+  members: TraceMember[];
+  stats: TraceWorkspaceDataStats;
+  recentEvents: TraceEvent[];
+  recall: TraceWorkspaceDataRecall;
+}
+
+export type TraceActionBodyAction =
+  (typeof TraceActionBodyAction)[keyof typeof TraceActionBodyAction];
+
+export const TraceActionBodyAction = {
+  create_part: "create_part",
+  update_part: "update_part",
+  create_supplier: "create_supplier",
+  create_invoice: "create_invoice",
+  create_vehicle: "create_vehicle",
+  receive: "receive",
+  unit_event: "unit_event",
+  block_lot: "block_lot",
+  release_lot: "release_lot",
+  grant_access: "grant_access",
+  revoke_access: "revoke_access",
+} as const;
+
+export type TraceActionBodyPayload = { [key: string]: unknown };
+
+export interface TraceActionBody {
+  action: TraceActionBodyAction;
+  requestId: string;
+  payload: TraceActionBodyPayload;
+}
+
+export type GetTraceWorkspaceParams = {
+  q?: string;
+  partId?: number;
+  lotId?: number;
+  supplierId?: number;
+  vehicleId?: number;
+  status?: string;
+  from?: string;
+  to?: string;
+  /**
+   * @minimum 1
+   */
+  page?: number;
+};
+
+export type GetTraceUnit200 = {
+  unit: TraceUnit;
+  events: TraceEvent[];
+};
+
+export type TraceAction200 = {
+  success: boolean;
+  message: string;
+  id?: number;
+};
+
+export type ExportTraceReportParams = {
+  q?: string;
+  partId?: number;
+  lotId?: number;
+  supplierId?: number;
+  vehicleId?: number;
+  status?: string;
+  from?: string;
+  to?: string;
+  kind?: ExportTraceReportKind;
+};
+
+export type ExportTraceReportKind =
+  (typeof ExportTraceReportKind)[keyof typeof ExportTraceReportKind];
+
+export const ExportTraceReportKind = {
+  units: "units",
+  events: "events",
+} as const;
+
 export type GetAccountAccess200 = {
   id: string;
 };

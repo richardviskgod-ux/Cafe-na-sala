@@ -7,7 +7,8 @@
     "dev": "NODE_ENV=development tsx ./src/index.ts",
     "build": "tsx ./build.ts",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "test:financial": "tsx --test src/lib/financial-operations.test.ts"
+    "test:financial": "tsx --test src/lib/financial-operations.test.ts",
+    "test:traceability": "tsx --test src/lib/traceability.test.ts"
   },
   "dependencies": {
     "@clerk/express": "^2.1.80",
@@ -23,7 +24,8 @@
     "google-auth-library": "^10.6.2",
     "http-proxy-middleware": "^4.2.0",
     "pino": "^10.4.0",
-    "pino-http": "^11.0.0"
+    "pino-http": "^11.0.0",
+    "zod": "catalog:"
   },
   "devDependencies": {
     "@types/cors": "^2.8.19",

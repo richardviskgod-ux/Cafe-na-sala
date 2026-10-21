@@ -1,0 +1,295 @@
+paths:
+  /traceability/workspaces:
+    get:
+      operationId: getTraceWorkspaces
+      tags: [traceability]
+      responses:
+        '200':
+          description: Workspaces authorized for this account
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/TraceWorkspace' }
+  /traceability/{workspaceId}:
+    parameters: [{ $ref: '#/components/parameters/Workspace' }]
+    get:
+      operationId: getTraceWorkspace
+      tags: [traceability]
+      parameters: &filters
+        - { name: q, in: query, schema: { type: string } }
+        - { name: partId, in: query, schema: { type: integer } }
+        - { name: lotId, in: query, schema: { type: integer } }
+        - { name: supplierId, in: query, schema: { type: integer } }
+        - { name: vehicleId, in: query, schema: { type: integer } }
+        - { name: status, in: query, schema: { type: string } }
+        - { name: from, in: query, schema: { type: string } }
+        - { name: to, in: query, schema: { type: string } }
+        - { name: page, in: query, schema: { type: integer, minimum: 1 } }
+      responses:
+        '200':
+          description: Real inventory and authorized related records
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TraceWorkspaceData' }
+  /traceability/{workspaceId}/units/{id}:
+    parameters:
+      - { $ref: '#/components/parameters/Workspace' }
+      - { name: id, in: path, required: true, schema: { type: integer } }
+    get:
+      operationId: getTraceUnit
+      tags: [traceability]
+      responses:
+        '200':
+          description: Unit and immutable history
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [unit, events]
+                properties:
+                  unit: { $ref: '#/components/schemas/TraceUnit' }
+                  events: { type: array, items: { $ref: '#/components/schemas/TraceEvent' } }
+  /traceability/{workspaceId}/actions:
+    parameters: [{ $ref: '#/components/parameters/Workspace' }]
+    post:
+      operationId: traceAction
+      tags: [traceability]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/TraceActionBody' }
+      responses:
+        '200':
+          description: Atomic and audited operation
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, message]
+                properties:
+                  success: { type: boolean }
+                  message: { type: string }
+                  id: { type: integer }
+  /traceability/{workspaceId}/report:
+    parameters: [{ $ref: '#/components/parameters/Workspace' }]
+    get:
+      operationId: exportTraceReport
+      tags: [traceability]
+      parameters:
+        - { name: q, in: query, schema: { type: string } }
+        - { name: partId, in: query, schema: { type: integer } }
+        - { name: lotId, in: query, schema: { type: integer } }
+        - { name: supplierId, in: query, schema: { type: integer } }
+        - { name: vehicleId, in: query, schema: { type: integer } }
+        - { name: status, in: query, schema: { type: string } }
+        - { name: from, in: query, schema: { type: string } }
+        - { name: to, in: query, schema: { type: string } }
+        - { name: kind, in: query, schema: { type: string, enum: [units, events] } }
+      responses:
+        '200':
+          description: CSV with authorized filtered records, safe for spreadsheets
+          content:
+            text/csv:
+              schema: { type: string }
+components:
+  parameters:
+    Workspace: { name: workspaceId, in: path, required: true, schema: { type: string } }
+  schemas:
+    TraceWorkspace:
+      type: object
+      required: [id, label, role]
+      properties:
+        id: { type: string }
+        label: { type: string }
+        role: { type: string, enum: [owner, manager, technician, viewer] }
+    TraceReference:
+      type: object
+      required: [id, name]
+      properties:
+        id: { type: integer }
+        name: { type: string }
+    TraceProduct:
+      type: object
+      required: [id, name, stock, price]
+      properties:
+        id: { type: integer }
+        name: { type: string }
+        stock: { type: integer }
+        price: { type: number }
+    TracePart:
+      type: object
+      required: [id, productId, name, internalCode, description, manufacturer, brand, model, trackingMode, requiresInmetro, stock, price, costPrice]
+      properties:
+        id: { type: integer }
+        productId: { type: integer }
+        name: { type: string }
+        internalCode: { type: string }
+        description: { type: string }
+        manufacturer: { type: string }
+        brand: { type: string }
+        model: { type: string }
+        gtin: { type: string, nullable: true }
+        trackingMode: { type: string, enum: [unit, lot, serial] }
+        requiresInmetro: { type: boolean }
+        certificationNumber: { type: string, nullable: true }
+        certificationSeal: { type: string, nullable: true }
+        certificationExpiresAt: { type: string, nullable: true }
+        stock: { type: integer }
+        price: { type: number }
+        costPrice: { type: number }
+    TraceLot:
+      type: object
+      required: [id, partId, code, blocked]
+      properties:
+        id: { type: integer }
+        partId: { type: integer }
+        code: { type: string }
+        expiresAt: { type: string, nullable: true }
+        blocked: { type: boolean }
+        blockReason: { type: string, nullable: true }
+        blockedBy: { type: string, nullable: true }
+        blockedAt: { type: string, nullable: true }
+    TraceInvoice:
+      type: object
+      required: [id, supplierId, number, series, issuedAt, total]
+      properties:
+        id: { type: integer }
+        supplierId: { type: integer }
+        number: { type: string }
+        series: { type: string }
+        accessKey: { type: string, nullable: true }
+        issuedAt: { type: string }
+        total: { type: number }
+        notes: { type: string }
+    TraceVehicle:
+      type: object
+      required: [id, clientId, plate, vin, model, clientName]
+      properties:
+        id: { type: integer }
+        clientId: { type: integer }
+        plate: { type: string }
+        vin: { type: string }
+        model: { type: string }
+        clientName: { type: string }
+    TraceOrder:
+      type: object
+      required: [id, orderNumber, status]
+      properties:
+        id: { type: integer }
+        orderNumber: { type: string }
+        status: { type: string }
+        clientId: { type: integer, nullable: true }
+        clientName: { type: string, nullable: true }
+        technicianName: { type: string, nullable: true }
+    TraceUnit:
+      type: object
+      required: [id, partId, lotId, internalSerial, partName, internalCode, lotCode, status, blocked, unitBlocked, lotBlocked, expired, location, receivedAt, updatedAt]
+      properties:
+        id: { type: integer }
+        partId: { type: integer }
+        lotId: { type: integer }
+        internalSerial: { type: string }
+        manufacturerSerial: { type: string, nullable: true }
+        partName: { type: string }
+        internalCode: { type: string }
+        lotCode: { type: string }
+        gtin: { type: string, nullable: true }
+        status: { type: string }
+        blocked: { type: boolean }
+        unitBlocked: { type: boolean }
+        lotBlocked: { type: boolean }
+        blockReason: { type: string, nullable: true }
+        expired: { type: boolean }
+        expiresAt: { type: string, nullable: true }
+        location: { type: string }
+        supplierId: { type: integer, nullable: true }
+        supplierName: { type: string, nullable: true }
+        invoiceNumber: { type: string, nullable: true }
+        vehicleId: { type: integer, nullable: true }
+        plate: { type: string, nullable: true }
+        vin: { type: string, nullable: true }
+        vehicleModel: { type: string, nullable: true }
+        clientName: { type: string, nullable: true }
+        serviceOrderId: { type: integer, nullable: true }
+        orderNumber: { type: string, nullable: true }
+        technicianName: { type: string, nullable: true }
+        receivedAt: { type: string }
+        updatedAt: { type: string }
+    TraceEvent:
+      type: object
+      required: [id, type, reason, actorName, happenedAt, recordedAt, details]
+      properties:
+        id: { type: integer }
+        unitId: { type: integer, nullable: true }
+        partId: { type: integer, nullable: true }
+        lotId: { type: integer, nullable: true }
+        type: { type: string }
+        reason: { type: string }
+        actorName: { type: string }
+        happenedAt: { type: string }
+        recordedAt: { type: string }
+        details: { type: object, additionalProperties: true }
+    TraceMember:
+      type: object
+      required: [id, memberId, role, name]
+      properties:
+        id: { type: integer }
+        memberId: { type: string }
+        role: { type: string, enum: [manager, technician, viewer] }
+        name: { type: string }
+        email: { type: string, nullable: true }
+    TraceWorkspaceData:
+      type: object
+      required: [workspaceId, role, permissions, parts, lots, units, total, page, pageSize, suppliers, invoices, vehicles, orders, clients, technicians, products, members, stats, recentEvents, recall]
+      properties:
+        workspaceId: { type: string }
+        role: { type: string }
+        permissions:
+          type: object
+          required: [manage, operate, release, access]
+          properties:
+            manage: { type: boolean }
+            operate: { type: boolean }
+            release: { type: boolean }
+            access: { type: boolean }
+        parts: { type: array, items: { $ref: '#/components/schemas/TracePart' } }
+        lots: { type: array, items: { $ref: '#/components/schemas/TraceLot' } }
+        units: { type: array, items: { $ref: '#/components/schemas/TraceUnit' } }
+        total: { type: integer }
+        page: { type: integer }
+        pageSize: { type: integer }
+        suppliers: { type: array, items: { $ref: '#/components/schemas/TraceReference' } }
+        invoices: { type: array, items: { $ref: '#/components/schemas/TraceInvoice' } }
+        vehicles: { type: array, items: { $ref: '#/components/schemas/TraceVehicle' } }
+        orders: { type: array, items: { $ref: '#/components/schemas/TraceOrder' } }
+        clients: { type: array, items: { $ref: '#/components/schemas/TraceReference' } }
+        technicians: { type: array, items: { $ref: '#/components/schemas/TraceReference' } }
+        products: { type: array, items: { $ref: '#/components/schemas/TraceProduct' } }
+        members: { type: array, items: { $ref: '#/components/schemas/TraceMember' } }
+        stats:
+          type: object
+          required: [total, available, installed, blocked, expired]
+          properties:
+            total: { type: integer }
+            available: { type: integer }
+            installed: { type: integer }
+            blocked: { type: integer }
+            expired: { type: integer }
+        recentEvents: { type: array, items: { $ref: '#/components/schemas/TraceEvent' } }
+        recall:
+          type: object
+          required: [available, message]
+          properties:
+            available: { type: boolean }
+            message: { type: string }
+    TraceActionBody:
+      type: object
+      required: [action, requestId, payload]
+      properties:
+        action:
+          type: string
+          enum: [create_part, update_part, create_supplier, create_invoice, create_vehicle, receive, unit_event, block_lot, release_lot, grant_access, revoke_access]
+        requestId: { type: string, format: uuid }
+        payload: { type: object, additionalProperties: true }

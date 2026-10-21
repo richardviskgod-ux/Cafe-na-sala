@@ -1,6 +1,6 @@
 import { requireAuth } from "../middlewares/requireAuth";
 import { Router, type IRouter } from "express";
-import { db, serviceOrdersTable, cashFlowTable } from "@workspace/db";
+import { db, serviceOrdersTable, cashFlowTable, clientsTable, traceUnitsTable } from "@workspace/db";
 import { eq, and, desc } from "drizzle-orm";
 
 const router: IRouter = Router();
@@ -25,11 +25,17 @@ router.get("/service-orders", requireAuth, async (req, res) => {
 });
 
 router.post("/service-orders", requireAuth, async (req, res) => {
-  const { clientName, clientPhone, serviceType, description, price, estimatedDelivery, technicianName, priority, notes } = req.body;
+  const { clientId, clientName, clientPhone, serviceType, description, price, estimatedDelivery, technicianName, priority, notes } = req.body;
+  if (clientId !== undefined && (!Number.isSafeInteger(clientId) || clientId < 1)) {
+    res.status(400).json({ error: "Cliente cadastrado inválido" }); return;
+  }
+  const [client] = clientId === undefined ? [] : await db.select().from(clientsTable)
+    .where(and(eq(clientsTable.id, clientId), eq(clientsTable.userId, req.dbUser.id)));
+  if (clientId !== undefined && !client) { res.status(404).json({ error: "Cliente não encontrado nesta conta" }); return; }
   const orderNumber = `OS-${Date.now().toString().slice(-6)}`;
   const [row] = await db.insert(serviceOrdersTable).values({
-    userId: req.dbUser.id, orderNumber, clientName: clientName || null,
-    clientPhone: clientPhone || null, serviceType: serviceType || null,
+    userId: req.dbUser.id, orderNumber, clientId: client?.id ?? null, clientName: clientName || client?.name || null,
+    clientPhone: clientPhone || client?.phone || null, serviceType: serviceType || null,
     description: description || null, price: price ? String(parseFloat(price)) : "0",
     estimatedDelivery: estimatedDelivery || null, technicianName: technicianName || null,
     priority: priority || "medium", notes: notes || null,
@@ -44,9 +50,22 @@ router.patch("/service-orders/:id", requireAuth, async (req, res) => {
   const [before] = await db.select().from(serviceOrdersTable)
     .where(and(eq(serviceOrdersTable.id, id), eq(serviceOrdersTable.userId, req.dbUser.id)));
   if (!before) { res.status(404).json({ error: "Ordem não encontrada" }); return; }
+  const clientId = req.body.clientId;
+  if (clientId !== undefined && (!Number.isSafeInteger(clientId) || clientId < 1)) {
+    res.status(400).json({ error: "Cliente cadastrado inválido" }); return;
+  }
+  const [client] = clientId === undefined ? [] : await db.select().from(clientsTable)
+    .where(and(eq(clientsTable.id, clientId), eq(clientsTable.userId, req.dbUser.id)));
+  if (clientId !== undefined && !client) { res.status(404).json({ error: "Cliente não encontrado nesta conta" }); return; }
+  if (client && client.id !== before.clientId) {
+    const [linkedUnit] = await db.select({ id: traceUnitsTable.id }).from(traceUnitsTable)
+      .where(and(eq(traceUnitsTable.serviceOrderId, id), eq(traceUnitsTable.userId, req.dbUser.id))).limit(1);
+    if (linkedUnit) { res.status(409).json({ error: "Esta OS já possui peças vinculadas. Preserve o cliente e o histórico da instalação." }); return; }
+  }
 
   const [row] = await db.update(serviceOrdersTable).set({
-    status, diagnosis, resolution,
+    status, diagnosis, resolution, clientId: client?.id,
+    clientName: client?.name, clientPhone: client?.phone,
     price: price !== undefined ? String(parseFloat(price)) : undefined,
     deliveredAt, technicianName, notes, estimatedDelivery, updatedAt: new Date(),
   }).where(and(eq(serviceOrdersTable.id, id), eq(serviceOrdersTable.userId, req.dbUser.id))).returning();

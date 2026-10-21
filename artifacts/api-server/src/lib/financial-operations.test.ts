@@ -10,7 +10,7 @@ import { cancelSale, deleteBill, FinancialError, quickSale, recordSale, setBillP
 // Empty table structures only, never copies of customer records. All sessions in
 // this test process use a random private schema, including concurrent sessions.
 const schema = `financial_test_${randomUUID().replaceAll("-", "")}`;
-const tables = ["products", "clients", "sales", "bills", "cash_flow", "profiles", "audit_logs"];
+const tables = ["products", "clients", "sales", "bills", "cash_flow", "profiles", "audit_logs", "trace_parts"];
 const owner = "isolated-owner";
 const otherOwner = "isolated-other-owner";
 const input = {

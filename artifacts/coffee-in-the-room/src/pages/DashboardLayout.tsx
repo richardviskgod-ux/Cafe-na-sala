@@ -11,7 +11,7 @@ import {
   Gift, Target, Clock, FileText, FolderKanban, Archive, MapPin, RotateCcw, ClipboardCheck,
   FileSignature, Car, FolderOpen, PackageSearch, Zap, Receipt, HandCoins, Route, Boxes,
   BadgePercent, PartyPopper, MessageSquare, BrainCircuit, SlidersHorizontal, ImageIcon, Trash2,
-  Lock, KeyRound, Loader2, Landmark,
+  Lock, KeyRound, Loader2, Landmark, ScanLine,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { AIAvatar } from "@/components/AIAvatar";
@@ -60,6 +60,7 @@ const navGroups = [
     items: [
       { name: "Produtos", href: "/products", icon: Coffee },
       { name: "Controle de Estoque", href: "/estoque", icon: Boxes },
+      { name: "Rastreabilidade de Peças", href: "/rastreabilidade", icon: ScanLine },
       { name: "Fornecedores", href: "/fornecedores", icon: Truck },
       { name: "Pedidos de Compra", href: "/pedidos-compra", icon: ShoppingBag },
       { name: "Planejamento de Reposição", href: "/planejamento-estoque", icon: PackageSearch },

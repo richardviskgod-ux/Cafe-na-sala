@@ -7,6 +7,302 @@
  */
 import * as zod from "zod";
 
+export const GetTraceWorkspacesResponseItem = zod.object({
+  id: zod.string(),
+  label: zod.string(),
+  role: zod.enum(["owner", "manager", "technician", "viewer"]),
+});
+export const GetTraceWorkspacesResponse = zod.array(
+  GetTraceWorkspacesResponseItem,
+);
+
+export const GetTraceWorkspaceParams = zod.object({
+  workspaceId: zod.coerce.string(),
+});
+
+export const GetTraceWorkspaceQueryParams = zod.object({
+  q: zod.coerce.string().optional(),
+  partId: zod.coerce.number().optional(),
+  lotId: zod.coerce.number().optional(),
+  supplierId: zod.coerce.number().optional(),
+  vehicleId: zod.coerce.number().optional(),
+  status: zod.coerce.string().optional(),
+  from: zod.coerce.string().optional(),
+  to: zod.coerce.string().optional(),
+  page: zod.coerce.number().min(1).optional(),
+});
+
+export const GetTraceWorkspaceResponse = zod.object({
+  workspaceId: zod.string(),
+  role: zod.string(),
+  permissions: zod.object({
+    manage: zod.boolean(),
+    operate: zod.boolean(),
+    release: zod.boolean(),
+    access: zod.boolean(),
+  }),
+  parts: zod.array(
+    zod.object({
+      id: zod.number(),
+      productId: zod.number(),
+      name: zod.string(),
+      internalCode: zod.string(),
+      description: zod.string(),
+      manufacturer: zod.string(),
+      brand: zod.string(),
+      model: zod.string(),
+      gtin: zod.string().nullish(),
+      trackingMode: zod.enum(["unit", "lot", "serial"]),
+      requiresInmetro: zod.boolean(),
+      certificationNumber: zod.string().nullish(),
+      certificationSeal: zod.string().nullish(),
+      certificationExpiresAt: zod.string().nullish(),
+      stock: zod.number(),
+      price: zod.number(),
+      costPrice: zod.number(),
+    }),
+  ),
+  lots: zod.array(
+    zod.object({
+      id: zod.number(),
+      partId: zod.number(),
+      code: zod.string(),
+      expiresAt: zod.string().nullish(),
+      blocked: zod.boolean(),
+      blockReason: zod.string().nullish(),
+      blockedBy: zod.string().nullish(),
+      blockedAt: zod.string().nullish(),
+    }),
+  ),
+  units: zod.array(
+    zod.object({
+      id: zod.number(),
+      partId: zod.number(),
+      lotId: zod.number(),
+      internalSerial: zod.string(),
+      manufacturerSerial: zod.string().nullish(),
+      partName: zod.string(),
+      internalCode: zod.string(),
+      lotCode: zod.string(),
+      gtin: zod.string().nullish(),
+      status: zod.string(),
+      blocked: zod.boolean(),
+      unitBlocked: zod.boolean(),
+      lotBlocked: zod.boolean(),
+      blockReason: zod.string().nullish(),
+      expired: zod.boolean(),
+      expiresAt: zod.string().nullish(),
+      location: zod.string(),
+      supplierId: zod.number().nullish(),
+      supplierName: zod.string().nullish(),
+      invoiceNumber: zod.string().nullish(),
+      vehicleId: zod.number().nullish(),
+      plate: zod.string().nullish(),
+      vin: zod.string().nullish(),
+      vehicleModel: zod.string().nullish(),
+      clientName: zod.string().nullish(),
+      serviceOrderId: zod.number().nullish(),
+      orderNumber: zod.string().nullish(),
+      technicianName: zod.string().nullish(),
+      receivedAt: zod.string(),
+      updatedAt: zod.string(),
+    }),
+  ),
+  total: zod.number(),
+  page: zod.number(),
+  pageSize: zod.number(),
+  suppliers: zod.array(
+    zod.object({
+      id: zod.number(),
+      name: zod.string(),
+    }),
+  ),
+  invoices: zod.array(
+    zod.object({
+      id: zod.number(),
+      supplierId: zod.number(),
+      number: zod.string(),
+      series: zod.string(),
+      accessKey: zod.string().nullish(),
+      issuedAt: zod.string(),
+      total: zod.number(),
+      notes: zod.string().optional(),
+    }),
+  ),
+  vehicles: zod.array(
+    zod.object({
+      id: zod.number(),
+      clientId: zod.number(),
+      plate: zod.string(),
+      vin: zod.string(),
+      model: zod.string(),
+      clientName: zod.string(),
+    }),
+  ),
+  orders: zod.array(
+    zod.object({
+      id: zod.number(),
+      orderNumber: zod.string(),
+      status: zod.string(),
+      clientId: zod.number().nullish(),
+      clientName: zod.string().nullish(),
+      technicianName: zod.string().nullish(),
+    }),
+  ),
+  clients: zod.array(
+    zod.object({
+      id: zod.number(),
+      name: zod.string(),
+    }),
+  ),
+  technicians: zod.array(
+    zod.object({
+      id: zod.number(),
+      name: zod.string(),
+    }),
+  ),
+  products: zod.array(
+    zod.object({
+      id: zod.number(),
+      name: zod.string(),
+      stock: zod.number(),
+      price: zod.number(),
+    }),
+  ),
+  members: zod.array(
+    zod.object({
+      id: zod.number(),
+      memberId: zod.string(),
+      role: zod.enum(["manager", "technician", "viewer"]),
+      name: zod.string(),
+      email: zod.string().nullish(),
+    }),
+  ),
+  stats: zod.object({
+    total: zod.number(),
+    available: zod.number(),
+    installed: zod.number(),
+    blocked: zod.number(),
+    expired: zod.number(),
+  }),
+  recentEvents: zod.array(
+    zod.object({
+      id: zod.number(),
+      unitId: zod.number().nullish(),
+      partId: zod.number().nullish(),
+      lotId: zod.number().nullish(),
+      type: zod.string(),
+      reason: zod.string(),
+      actorName: zod.string(),
+      happenedAt: zod.string(),
+      recordedAt: zod.string(),
+      details: zod.record(zod.string(), zod.unknown()),
+    }),
+  ),
+  recall: zod.object({
+    available: zod.boolean(),
+    message: zod.string(),
+  }),
+});
+
+export const GetTraceUnitParams = zod.object({
+  workspaceId: zod.coerce.string(),
+  id: zod.coerce.number(),
+});
+
+export const GetTraceUnitResponse = zod.object({
+  unit: zod.object({
+    id: zod.number(),
+    partId: zod.number(),
+    lotId: zod.number(),
+    internalSerial: zod.string(),
+    manufacturerSerial: zod.string().nullish(),
+    partName: zod.string(),
+    internalCode: zod.string(),
+    lotCode: zod.string(),
+    gtin: zod.string().nullish(),
+    status: zod.string(),
+    blocked: zod.boolean(),
+    unitBlocked: zod.boolean(),
+    lotBlocked: zod.boolean(),
+    blockReason: zod.string().nullish(),
+    expired: zod.boolean(),
+    expiresAt: zod.string().nullish(),
+    location: zod.string(),
+    supplierId: zod.number().nullish(),
+    supplierName: zod.string().nullish(),
+    invoiceNumber: zod.string().nullish(),
+    vehicleId: zod.number().nullish(),
+    plate: zod.string().nullish(),
+    vin: zod.string().nullish(),
+    vehicleModel: zod.string().nullish(),
+    clientName: zod.string().nullish(),
+    serviceOrderId: zod.number().nullish(),
+    orderNumber: zod.string().nullish(),
+    technicianName: zod.string().nullish(),
+    receivedAt: zod.string(),
+    updatedAt: zod.string(),
+  }),
+  events: zod.array(
+    zod.object({
+      id: zod.number(),
+      unitId: zod.number().nullish(),
+      partId: zod.number().nullish(),
+      lotId: zod.number().nullish(),
+      type: zod.string(),
+      reason: zod.string(),
+      actorName: zod.string(),
+      happenedAt: zod.string(),
+      recordedAt: zod.string(),
+      details: zod.record(zod.string(), zod.unknown()),
+    }),
+  ),
+});
+
+export const TraceActionParams = zod.object({
+  workspaceId: zod.coerce.string(),
+});
+
+export const TraceActionBody = zod.object({
+  action: zod.enum([
+    "create_part",
+    "update_part",
+    "create_supplier",
+    "create_invoice",
+    "create_vehicle",
+    "receive",
+    "unit_event",
+    "block_lot",
+    "release_lot",
+    "grant_access",
+    "revoke_access",
+  ]),
+  requestId: zod.string().uuid(),
+  payload: zod.record(zod.string(), zod.unknown()),
+});
+
+export const TraceActionResponse = zod.object({
+  success: zod.boolean(),
+  message: zod.string(),
+  id: zod.number().optional(),
+});
+
+export const ExportTraceReportParams = zod.object({
+  workspaceId: zod.coerce.string(),
+});
+
+export const ExportTraceReportQueryParams = zod.object({
+  q: zod.coerce.string().optional(),
+  partId: zod.coerce.number().optional(),
+  lotId: zod.coerce.number().optional(),
+  supplierId: zod.coerce.number().optional(),
+  vehicleId: zod.coerce.number().optional(),
+  status: zod.coerce.string().optional(),
+  from: zod.coerce.string().optional(),
+  to: zod.coerce.string().optional(),
+  kind: zod.enum(["units", "events"]).optional(),
+});
+
 /**
  * @summary Health check
  */
