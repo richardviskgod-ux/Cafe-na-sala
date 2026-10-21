@@ -262,6 +262,14 @@ async function signObjectURL({
     );
   }
 
-  const { signed_url: signedURL } = await response.json();
-  return signedURL;
+  const result: unknown = await response.json();
+  if (
+    typeof result !== "object" ||
+    result === null ||
+    !("signed_url" in result) ||
+    typeof result.signed_url !== "string"
+  ) {
+    throw new Error("Object storage returned an invalid signed URL response");
+  }
+  return result.signed_url;
 }

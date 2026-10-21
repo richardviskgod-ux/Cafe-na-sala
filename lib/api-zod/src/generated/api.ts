@@ -154,6 +154,9 @@ export const ResetSystemResponse = zod.object({
  * @summary List all sales
  */
 export const ListSalesResponseItem = zod.object({
+  rawDate: zod.string().optional(),
+  notes: zod.string().nullish(),
+  source: zod.string().nullish(),
   id: zod.number(),
   clientName: zod.string(),
   productName: zod.string(),
@@ -169,7 +172,15 @@ export const ListSalesResponse = zod.array(ListSalesResponseItem);
 /**
  * @summary Register a sale
  */
+export const createSaleBodyUnitPriceMin = 0;
+
+export const createSaleBodyTotalValueMin = 0;
+
 export const CreateSaleBody = zod.object({
+  unitPrice: zod.number().min(createSaleBodyUnitPriceMin).optional(),
+  totalValue: zod.number().min(createSaleBodyTotalValueMin).optional(),
+  notes: zod.string().nullish(),
+  source: zod.string().nullish(),
   clientName: zod.string(),
   productName: zod.string(),
   paymentMethod: zod.string(),
@@ -205,7 +216,17 @@ export const GetCurrentAuthUserHeader = zod.object({
     .describe("Opaque session token — Bearer <sid>."),
 });
 
-export const GetCurrentAuthUserResponse = zod.unknown();
+export const GetCurrentAuthUserResponse = zod.object({
+  user: zod
+    .object({
+      id: zod.string(),
+      email: zod.string().nullable(),
+      firstName: zod.string().nullable(),
+      lastName: zod.string().nullable(),
+      profileImageUrl: zod.string().nullable(),
+    })
+    .nullable(),
+});
 
 /**
  * @summary Start the browser OIDC login flow
@@ -236,9 +257,18 @@ export const LogoutBrowserSessionHeader = zod.object({
 /**
  * @summary Exchange a mobile OIDC code for a session token
  */
-export const ExchangeMobileAuthorizationCodeBody = zod.unknown();
 
-export const ExchangeMobileAuthorizationCodeResponse = zod.unknown();
+export const ExchangeMobileAuthorizationCodeBody = zod.object({
+  code: zod.string().min(1),
+  code_verifier: zod.string().min(1),
+  redirect_uri: zod.string().url().min(1),
+  state: zod.string().min(1),
+  nonce: zod.string().min(1).optional(),
+});
+
+export const ExchangeMobileAuthorizationCodeResponse = zod.object({
+  token: zod.string(),
+});
 
 /**
  * @summary Delete a mobile session token
@@ -250,4 +280,6 @@ export const LogoutMobileSessionHeader = zod.object({
     .describe("Opaque session token — Bearer <sid>."),
 });
 
-export const LogoutMobileSessionResponse = zod.unknown();
+export const LogoutMobileSessionResponse = zod.object({
+  success: zod.boolean(),
+});

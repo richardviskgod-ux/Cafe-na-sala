@@ -15,6 +15,7 @@ export function CurrencyWidget() {
   const [rates, setRates] = useState<Rate[]>([]);
   const [loading, setLoading] = useState(true);
   const [pulse, setPulse] = useState(false);
+  const [unavailable, setUnavailable] = useState(false);
   const prevRates = useRef<Rate[]>([]);
 
   const fetchRates = async () => {
@@ -23,7 +24,11 @@ export function CurrencyWidget() {
         "https://economia.awesomeapi.com.br/json/last/USD-BRL,EUR-BRL",
         { signal: AbortSignal.timeout(6000) }
       );
+      if (!res.ok) throw new Error("Exchange rate provider unavailable");
       const data = await res.json();
+      if (!Number.isFinite(Number(data.USDBRL?.bid)) || !Number.isFinite(Number(data.EURBRL?.bid))) {
+        throw new Error("Invalid exchange rate response");
+      }
       const next: Rate[] = [
         {
           code: "USD",
@@ -53,7 +58,9 @@ export function CurrencyWidget() {
 
       prevRates.current = next;
       setRates(next);
+      setUnavailable(false);
     } catch {
+      setUnavailable(true);
     } finally {
       setLoading(false);
     }
@@ -71,6 +78,14 @@ export function CurrencyWidget() {
         {[0, 1].map(i => (
           <div key={i} className="h-12 rounded-xl bg-white/5 animate-pulse" />
         ))}
+      </div>
+    );
+  }
+
+  if (unavailable) {
+    return (
+      <div role="status" className="px-3 py-2 text-xs text-muted-foreground">
+        Cotações temporariamente indisponíveis.
       </div>
     );
   }

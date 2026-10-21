@@ -66,8 +66,11 @@ router.post("/stock-movements", async (req, res) => {
     note: note || null,
   }).returning();
 
-  await logAudit(req.user.id, "STOCK_MOVEMENT", "products", productId,
-    { type, quantity, prevStock, newStock, product: product.name });
+  await logAudit({
+    userId: req.user.id, action: "STOCK_MOVEMENT", entity: "products", entityId: productId,
+    description: `Movimentação de estoque: ${product.name}`,
+    details: { type, quantity, prevStock, newStock, product: product.name },
+  });
 
   res.status(201).json({
     id: movement.id,

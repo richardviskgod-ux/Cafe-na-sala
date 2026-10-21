@@ -24,6 +24,8 @@ const OIDC_COOKIE_TTL = 10 * 60 * 1000;
 
 const router: IRouter = Router();
 
+class UnverifiedEmailConflictError extends Error {}
+
 function getOrigin(req: Request): string {
   const proto = req.headers["x-forwarded-proto"] || "https";
   const host =
@@ -92,7 +94,7 @@ async function upsertUser(claims: Record<string, unknown>) {
     return updatedUser;
   }
 
-  if (userData.email) {
+  if (userData.email && claims.email_verified === true) {
     // Preserve the existing account's database ID when the identity provider
     // changes its subject for an email that is already registered.
     const [user] = await db
@@ -104,6 +106,19 @@ async function upsertUser(claims: Record<string, unknown>) {
       })
       .returning();
     return user;
+  }
+
+  if (userData.email) {
+    const [existingEmail] = await db
+      .select({ id: usersTable.id })
+      .from(usersTable)
+      .where(eq(usersTable.email, userData.email))
+      .limit(1);
+    if (existingEmail) {
+      throw new UnverifiedEmailConflictError(
+        "A verified email is required to reconnect an existing account",
+      );
+    }
   }
 
   const [user] = await db
@@ -202,9 +217,16 @@ router.get("/callback", async (req: Request, res: Response) => {
     return;
   }
 
-  const dbUser = await upsertUser(
-    claims as unknown as Record<string, unknown>,
-  );
+  let dbUser: Awaited<ReturnType<typeof upsertUser>>;
+  try {
+    dbUser = await upsertUser(claims as unknown as Record<string, unknown>);
+  } catch (error) {
+    if (error instanceof UnverifiedEmailConflictError) {
+      res.status(403).send("Confirme seu e-mail no provedor de login e tente entrar novamente.");
+      return;
+    }
+    throw error;
+  }
 
   const now = Math.floor(Date.now() / 1000);
   const sessionData: SessionData = {

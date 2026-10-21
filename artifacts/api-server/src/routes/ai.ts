@@ -248,9 +248,9 @@ router.post("/ai/diagnostico", async (req, res) => {
     recentSales.forEach(s => { paymentMap[s.paymentMethod] = (paymentMap[s.paymentMethod] || 0) + 1; });
 
     const pendingOrders = orders.filter(o => o.status === "pendente" || o.status === "em execução").length;
-    const completedOrders30d = orders.filter(o => o.status === "pronto" && o.updatedAt && new Date(o.updatedAt) >= thirtyDaysAgo).length;
+    const readyOrdersCreated30d = orders.filter(o => o.status === "pronto" && o.createdAt >= thirtyDaysAgo).length;
 
-    const unpaidBills = bills.filter(b => b.status !== "paid");
+    const unpaidBills = bills.filter(b => !b.paidAt);
     const totalUnpaid = unpaidBills.reduce((a, b) => a + parseFloat(b.amount), 0);
     const overdueBills = unpaidBills.filter(b => b.dueDate && new Date(b.dueDate) < new Date()).length;
 
@@ -284,7 +284,7 @@ ${topExpenseCategories.length > 0 ? topExpenseCategories.map(([cat, val]) => `- 
 
 ### Ordens de Serviço
 - Em aberto/execução: ${pendingOrders}
-- Concluídas nos últimos 30 dias: ${completedOrders30d}
+- Criadas nos últimos 30 dias e atualmente prontas: ${readyOrdersCreated30d}
 
 ### Contas a Pagar
 - Contas em aberto: ${unpaidBills.length} · Total: R$ ${totalUnpaid.toFixed(2)}

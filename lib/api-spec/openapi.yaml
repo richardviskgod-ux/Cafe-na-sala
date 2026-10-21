@@ -400,6 +400,70 @@ components:
       schema:
         type: string
   schemas:
+    AuthUser:
+      type: object
+      required: [id, email, firstName, lastName, profileImageUrl]
+      properties:
+        id:
+          type: string
+        email:
+          type: string
+          nullable: true
+        firstName:
+          type: string
+          nullable: true
+        lastName:
+          type: string
+          nullable: true
+        profileImageUrl:
+          type: string
+          nullable: true
+    AuthUserEnvelope:
+      type: object
+      required: [user]
+      properties:
+        user:
+          allOf:
+            - $ref: '#/components/schemas/AuthUser'
+          nullable: true
+    MobileTokenExchangeRequest:
+      type: object
+      required: [code, code_verifier, redirect_uri, state]
+      properties:
+        code:
+          type: string
+          minLength: 1
+        code_verifier:
+          type: string
+          minLength: 1
+        redirect_uri:
+          type: string
+          minLength: 1
+          format: uri
+        state:
+          type: string
+          minLength: 1
+        nonce:
+          type: string
+          minLength: 1
+    MobileTokenExchangeSuccess:
+      type: object
+      required: [token]
+      properties:
+        token:
+          type: string
+    LogoutSuccess:
+      type: object
+      required: [success]
+      properties:
+        success:
+          type: boolean
+    ErrorEnvelope:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: string
     PortalClient:
       type: object
       properties:
@@ -539,6 +603,14 @@ components:
     Sale:
       type: object
       properties:
+        rawDate:
+          type: string
+        notes:
+          type: string
+          nullable: true
+        source:
+          type: string
+          nullable: true
         id:
           type: integer
         clientName:
@@ -571,6 +643,18 @@ components:
     CreateSaleBody:
       type: object
       properties:
+        unitPrice:
+          type: number
+          minimum: 0
+        totalValue:
+          type: number
+          minimum: 0
+        notes:
+          type: string
+          nullable: true
+        source:
+          type: string
+          nullable: true
         clientName:
           type: string
         productName:

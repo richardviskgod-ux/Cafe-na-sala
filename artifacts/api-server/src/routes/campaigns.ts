@@ -34,7 +34,7 @@ router.post("/campaigns", async (req, res) => {
     userId: req.user.id, title, type: type || "promo",
     message, targetSegment: targetSegment || "all", status: "draft", sentCount: 0,
   }).returning();
-  await logAudit(req.user.id, "CAMPAIGN_CREATED", "campaigns", row.id, { title, type, targetSegment });
+  await logAudit({ userId: req.user.id, action: "CAMPAIGN_CREATED", entity: "campaigns", entityId: row.id, description: `Campanha criada: ${title}`, details: { title, type, targetSegment } });
   res.status(201).json(fmt(row));
 });
 
@@ -59,7 +59,7 @@ router.post("/campaigns/:id/send", async (req, res) => {
     targetClients = clients.filter(c => c.birthday && c.birthday.toString().substring(5, 7) === mm);
   } else if (segment === "vip") {
     // VIP = clients with purchaseCount >= 5 (simulated via cashback points as proxy)
-    targetClients = clients.filter(c => (c.cashbackBalance ?? 0) >= 50);
+    targetClients = clients.filter(c => parseFloat(c.cashbackBalance ?? "0") >= 50);
   }
 
   const sentCount = targetClients.length || 1;
@@ -69,7 +69,7 @@ router.post("/campaigns/:id/send", async (req, res) => {
     .where(eq(campaignsTable.id, id))
     .returning();
 
-  await logAudit(req.user.id, "CAMPAIGN_SENT", "campaigns", id, { title: campaign.title, sentCount });
+  await logAudit({ userId: req.user.id, action: "CAMPAIGN_SENT", entity: "campaigns", entityId: id, description: `Campanha processada: ${campaign.title}`, details: { title: campaign.title, sentCount } });
   res.json({ ...fmt(updated), sentCount });
 });
 

@@ -44,7 +44,7 @@ router.post("/subscriptions", async (req, res) => {
     nextBillingDate: nextBillingDate || null, paymentMethod: paymentMethod || null,
     notes: notes || null,
   }).returning();
-  await logAudit(req.user.id, "SUBSCRIPTION_CREATED", "subscriptions", row.id, { planName, amount });
+  await logAudit({ userId: req.user.id, action: "SUBSCRIPTION_CREATED", entity: "subscriptions", entityId: row.id, description: `Assinatura criada: ${planName}`, details: { planName, amount } });
   res.status(201).json(fmt(row));
 });
 

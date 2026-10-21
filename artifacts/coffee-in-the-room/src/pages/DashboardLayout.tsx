@@ -835,7 +835,7 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
                   </div>
                   {hiddenTabs.length > 0 && (
                     <button
-                      onClick={() => { saveHiddenTabs(userId, []); setHiddenTabs([]); }}
+                      onClick={() => { if (userId) saveHiddenTabs(userId, []); setHiddenTabs([]); }}
                       className="w-full mt-3 py-1.5 rounded-xl border border-white/10 text-xs text-muted-foreground hover:text-white hover:bg-white/5 transition-colors"
                     >
                       Mostrar todas as abas
@@ -986,7 +986,7 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
         userName={displayName}
         userAvatar={user?.profileImageUrl ?? undefined}
       />
-      {!onboardingDone && (
+      {!onboardingDone && userId && (
         <AuroraOnboarding
           userId={userId}
           onComplete={() => setOnboardingDone(true)}

@@ -100,7 +100,7 @@ export default function Funcionarios() {
 
   const handleSubmit = () => {
     if (!form.name.trim()) { toast({ title: "Nome obrigatório", variant: "destructive" }); return; }
-    const payload = { name: form.name.trim(), email: form.email || undefined, phone: form.phone || undefined, role: form.role, pin: form.pin || undefined };
+    const payload = { name: form.name.trim(), email: form.email, phone: form.phone, role: form.role, pin: form.pin || undefined };
     if (editing) updateMutation.mutate({ id: editing.id, data: payload });
     else createMutation.mutate(payload);
   };

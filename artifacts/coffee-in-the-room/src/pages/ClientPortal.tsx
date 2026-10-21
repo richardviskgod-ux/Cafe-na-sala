@@ -5,7 +5,7 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { formatCurrency } from "@/lib/utils";
-import { useGetClientByCode } from "@workspace/api-client-react";
+import { useGetClientByCode, getGetClientByCodeQueryKey } from "@workspace/api-client-react";
 import { User, ShoppingBag, Wallet, ArrowLeft, Store } from "lucide-react";
 import { Link } from "wouter";
 
@@ -16,7 +16,7 @@ export default function ClientPortal() {
 
   const { data: client, isLoading, isError } = useGetClientByCode(
     submittedCode ?? 0,
-    { query: { enabled: submittedCode !== null } }
+    { query: { enabled: submittedCode !== null, queryKey: getGetClientByCodeQueryKey(submittedCode ?? 0) } }
   );
 
   const handleSubmit = (e: React.FormEvent) => {

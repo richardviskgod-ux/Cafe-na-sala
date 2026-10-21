@@ -108,9 +108,9 @@ export default function RelatorioEstoque() {
             </CardContent>
           </Card>
           {[
-            { label: "Sem Estoque", count: totals.outOfStock, ...statusConfig.out },
-            { label: "Estoque Crítico", count: totals.critical, ...statusConfig.critical },
-            { label: "Estoque Baixo", count: totals.low, ...statusConfig.low },
+            { ...statusConfig.out, label: "Sem Estoque", count: totals.outOfStock },
+            { ...statusConfig.critical, label: "Estoque Crítico", count: totals.critical },
+            { ...statusConfig.low, label: "Estoque Baixo", count: totals.low },
           ].map(s => (
             <Card key={s.label} className={cn("border", s.bg)}>
               <CardContent className="p-4">

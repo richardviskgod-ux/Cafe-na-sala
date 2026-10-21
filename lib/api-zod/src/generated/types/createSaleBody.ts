@@ -7,6 +7,12 @@
  */
 
 export interface CreateSaleBody {
+  /** @minimum 0 */
+  unitPrice?: number;
+  /** @minimum 0 */
+  totalValue?: number;
+  notes?: string | null;
+  source?: string | null;
   clientName: string;
   productName: string;
   paymentMethod: string;

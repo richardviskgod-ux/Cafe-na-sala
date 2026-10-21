@@ -1,5 +1,5 @@
-import { useState, useRef, useEffect } from "react";
-import { Send, Loader2, Sparkles, ArrowRight } from "lucide-react";
+import { useState, useRef, useEffect, useCallback } from "react";
+import { Send, Loader2, Sparkles, ArrowRight, X } from "lucide-react";
 import auroraImg from "/aurora.png";
 import { cn } from "@/lib/utils";
 
@@ -24,13 +24,15 @@ async function streamSSE(
   messages: Msg[],
   onChunk: (t: string) => void,
   onDone: () => void,
-  onError: (m: string) => void
+  onError: (m: string) => void,
+  signal: AbortSignal,
 ) {
   try {
     const res = await fetch(`${BASE}/api/ai/chat`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       credentials: "include",
+      signal: AbortSignal.any([signal, AbortSignal.timeout(20_000)]),
       body: JSON.stringify({
         messages,
         systemOverride: ONBOARDING_SYSTEM,
@@ -58,7 +60,7 @@ async function streamSSE(
     }
     onDone();
   } catch {
-    onError("Erro de conexão");
+    if (!signal.aborted) onError("A Aurora não respondeu a tempo. Você pode continuar usando o sistema.");
   }
 }
 
@@ -74,7 +76,22 @@ export function AuroraOnboarding({ userId, onComplete }: { userId: string; onCom
   const [talking, setTalking] = useState(false);
   const bottomRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
-  const greeted = useRef(false);
+  const requestRef = useRef<AbortController | null>(null);
+  const [error, setError] = useState("");
+
+  const complete = useCallback(() => {
+    requestRef.current?.abort();
+    localStorage.setItem(ONBOARDING_KEY(userId), "done");
+    onComplete();
+  }, [userId, onComplete]);
+
+  useEffect(() => {
+    const handleEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") complete();
+    };
+    window.addEventListener("keydown", handleEscape);
+    return () => window.removeEventListener("keydown", handleEscape);
+  }, [complete]);
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -82,8 +99,8 @@ export function AuroraOnboarding({ userId, onComplete }: { userId: string; onCom
 
   // Auto-greet on mount
   useEffect(() => {
-    if (greeted.current) return;
-    greeted.current = true;
+    const controller = new AbortController();
+    requestRef.current = controller;
     const initMsg: Msg = {
       role: "user",
       content: "[SISTEMA] Este é o primeiro acesso do usuário. Dê as boas-vindas, se apresente como Aurora e pergunte o nome e tipo de negócio. Seja muito animada e acolhedora.",
@@ -99,8 +116,10 @@ export function AuroraOnboarding({ userId, onComplete }: { userId: string; onCom
         setMessages([{ role: "assistant", content: aiText }]);
       },
       () => { setLoading(false); setTalking(false); setTimeout(() => inputRef.current?.focus(), 100); },
-      () => { setLoading(false); setTalking(false); }
+      (message) => { setError(message); setLoading(false); setTalking(false); },
+      controller.signal,
     );
+    return () => requestRef.current?.abort();
   }, []);
 
   async function send() {
@@ -110,9 +129,13 @@ export function AuroraOnboarding({ userId, onComplete }: { userId: string; onCom
     const newMessages = [...messages, userMsg];
     setMessages(newMessages);
     setInput("");
+    setError("");
     setUserMsgCount(c => c + 1);
     setLoading(true);
     setTalking(true);
+    requestRef.current?.abort();
+    const controller = new AbortController();
+    requestRef.current = controller;
     let aiText = "";
     setMessages(prev => [...prev, { role: "assistant", content: "" }]);
     await streamSSE(
@@ -126,7 +149,8 @@ export function AuroraOnboarding({ userId, onComplete }: { userId: string; onCom
         });
       },
       () => { setLoading(false); setTalking(false); },
-      () => { setLoading(false); setTalking(false); }
+      (message) => { setError(message); setLoading(false); setTalking(false); },
+      controller.signal,
     );
   }
 
@@ -134,19 +158,20 @@ export function AuroraOnboarding({ userId, onComplete }: { userId: string; onCom
     if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(); }
   }
 
-  function complete() {
-    localStorage.setItem(ONBOARDING_KEY(userId), "done");
-    onComplete();
-  }
-
-  const canProceed = userMsgCount >= 3;
-
   return (
-    <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/80 backdrop-blur-md p-4">
+    <div role="dialog" aria-modal="true" aria-label="Apresentação da Aurora" className="fixed inset-0 z-[100] flex items-center justify-center bg-black/80 backdrop-blur-md p-4">
       <div className="w-full max-w-lg flex flex-col bg-[#0d0620] border border-purple-500/20 rounded-3xl shadow-2xl shadow-purple-500/20 overflow-hidden max-h-[90vh]">
 
         {/* Header */}
         <div className="relative bg-gradient-to-br from-purple-900/60 to-violet-900/40 px-6 py-5 border-b border-white/5 text-center">
+          <button
+            type="button"
+            onClick={complete}
+            aria-label="Fechar apresentação da Aurora"
+            className="absolute right-3 top-3 rounded-lg p-2 text-white/70 hover:bg-white/10 hover:text-white"
+          >
+            <X className="h-5 w-5" />
+          </button>
           <div className="flex items-center justify-center mb-3">
             <div
               className="relative w-20 h-20 rounded-full overflow-hidden border-2 border-purple-400/50 shadow-xl shadow-purple-500/30"
@@ -174,13 +199,9 @@ export function AuroraOnboarding({ userId, onComplete }: { userId: string; onCom
               />
             ))}
           </div>
-          {!canProceed && (
-            <p className="text-xs text-muted-foreground/60 mt-1.5">
-              {userMsgCount === 0
-                ? "Diga olá para a Aurora para começar"
-                : `Mais ${3 - userMsgCount} mensagem${3 - userMsgCount > 1 ? "ns" : ""} para desbloquear o sistema`}
-            </p>
-          )}
+          <p className="text-xs text-muted-foreground/60 mt-1.5">
+            Esta apresentação é opcional. Você pode usar o sistema a qualquer momento.
+          </p>
         </div>
 
         {/* Messages */}
@@ -198,11 +219,11 @@ export function AuroraOnboarding({ userId, onComplete }: { userId: string; onCom
                   ? "bg-purple-600/80 text-white rounded-tr-sm"
                   : "bg-white/5 border border-white/8 text-white/90 rounded-tl-sm whitespace-pre-wrap"
               )}>
-                {msg.content || (
+                {msg.content || (loading ? (
                   <span className="flex gap-1.5 items-center text-muted-foreground">
                     <Loader2 className="w-3.5 h-3.5 animate-spin" /> Aurora está digitando...
                   </span>
-                )}
+                ) : "Você pode continuar usando o sistema e conversar com a Aurora depois.")}
               </div>
             </div>
           ))}
@@ -211,15 +232,15 @@ export function AuroraOnboarding({ userId, onComplete }: { userId: string; onCom
 
         {/* Input */}
         <div className="px-4 py-3 border-t border-white/5 bg-black/20 space-y-2">
-          {canProceed && (
+          {error && <p role="status" className="text-xs text-amber-200">{error}</p>}
             <button
+              type="button"
               onClick={complete}
               className="w-full flex items-center justify-center gap-2 py-2.5 rounded-xl bg-gradient-to-r from-purple-600 to-violet-600 hover:from-purple-500 hover:to-violet-500 text-white font-semibold text-sm transition-all shadow-lg shadow-purple-500/30 animate-in fade-in slide-in-from-bottom-2 duration-300"
             >
               <ArrowRight className="w-4 h-4" />
-              Entrar no Sistema
+              Usar o sistema agora
             </button>
-          )}
           <div className="flex items-center gap-2">
             <input
               ref={inputRef}

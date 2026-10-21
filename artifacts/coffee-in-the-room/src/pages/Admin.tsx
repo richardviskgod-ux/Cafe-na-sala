@@ -59,7 +59,7 @@ export default function Admin() {
     }
 
     // Reset all system data first
-    await resetSystem.mutateAsync({});
+    await resetSystem.mutateAsync();
 
     // Save new code
     localStorage.setItem(STORAGE_KEY, newCode);

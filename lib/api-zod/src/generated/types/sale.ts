@@ -7,6 +7,9 @@
  */
 
 export interface Sale {
+  rawDate?: string;
+  notes?: string | null;
+  source?: string | null;
   id: number;
   clientName: string;
   productName: string;
