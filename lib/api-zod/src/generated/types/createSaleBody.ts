@@ -12,6 +12,4 @@ export interface CreateSaleBody {
   paymentMethod: string;
   quantity: number;
   installments: number;
-  unitPrice?: number;
-  totalValue?: number;
 }

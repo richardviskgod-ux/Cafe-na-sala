@@ -1,5 +1,6 @@
 import * as oidc from "openid-client";
 import { Router, type IRouter, type Request, type Response } from "express";
+import { eq } from "drizzle-orm";
 import {
   GetCurrentAuthUserResponse,
   ExchangeMobileAuthorizationCodeBody,
@@ -68,14 +69,51 @@ async function upsertUser(claims: Record<string, unknown>) {
       | null,
   };
 
+  const profileUpdate = {
+    email: userData.email,
+    firstName: userData.firstName,
+    lastName: userData.lastName,
+    profileImageUrl: userData.profileImageUrl,
+    updatedAt: new Date(),
+  };
+
+  const [userWithSameSubject] = await db
+    .select()
+    .from(usersTable)
+    .where(eq(usersTable.id, userData.id))
+    .limit(1);
+
+  if (userWithSameSubject) {
+    const [updatedUser] = await db
+      .update(usersTable)
+      .set(profileUpdate)
+      .where(eq(usersTable.id, userData.id))
+      .returning();
+    return updatedUser;
+  }
+
+  if (userData.email) {
+    // Preserve the existing account's database ID when the identity provider
+    // changes its subject for an email that is already registered.
+    const [user] = await db
+      .insert(usersTable)
+      .values(userData)
+      .onConflictDoUpdate({
+        target: usersTable.email,
+        set: profileUpdate,
+      })
+      .returning();
+    return user;
+  }
+
   const [user] = await db
     .insert(usersTable)
     .values(userData)
     .onConflictDoUpdate({
       target: usersTable.id,
       set: {
-        ...userData,
-        updatedAt: new Date(),
+        ...profileUpdate,
+        id: userData.id,
       },
     })
     .returning();

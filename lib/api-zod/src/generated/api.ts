@@ -162,8 +162,6 @@ export const ListSalesResponseItem = zod.object({
   installments: zod.number(),
   totalValue: zod.number(),
   installmentValue: zod.number(),
-  notes: zod.string().nullable().optional(),
-  source: zod.string().nullable().optional(),
   date: zod.string(),
 });
 export const ListSalesResponse = zod.array(ListSalesResponseItem);
@@ -177,10 +175,6 @@ export const CreateSaleBody = zod.object({
   paymentMethod: zod.string(),
   quantity: zod.number(),
   installments: zod.number(),
-  notes: zod.string().optional(),
-  source: zod.string().optional(),
-  unitPrice: zod.number().optional(),
-  totalValue: zod.number().optional(),
 });
 
 /**
