@@ -2,18 +2,28 @@ import { requireAuth } from "../middlewares/requireAuth";
 import { Router, type IRouter, type Request, type Response } from "express";
 import { Readable } from "stream";
 import { ObjectStorageService, ObjectNotFoundError } from "../lib/objectStorage";
+import { productPhotoNamespace } from "../lib/product-photo-path";
 
 const router: IRouter = Router();
 const objectStorageService = new ObjectStorageService();
 
 router.post("/storage/uploads/request-url", requireAuth, async (req: Request, res: Response) => {
-  const { name, size, contentType } = req.body ?? {};
+  const { name, size, contentType, purpose } = req.body ?? {};
   if (!name || !size || !contentType) {
     res.status(400).json({ error: "Missing required fields: name, size, contentType" });
     return;
   }
+  if (purpose === "product-photo" && (
+    !["image/jpeg", "image/png", "image/webp", "image/gif", "image/avif"].includes(contentType) ||
+    !Number.isSafeInteger(size) || size <= 0 || size > 20 * 1024 * 1024
+  )) {
+    res.status(400).json({ error: "Envie uma imagem JPG, PNG, WebP, GIF ou AVIF de até 20 MB." });
+    return;
+  }
   try {
-    const uploadURL = await objectStorageService.getObjectEntityUploadURL();
+    const uploadURL = await objectStorageService.getObjectEntityUploadURL(
+      purpose === "product-photo" ? productPhotoNamespace(req.dbUser.id) : undefined,
+    );
     const objectPath = objectStorageService.normalizeObjectEntityPath(uploadURL);
     res.json({ uploadURL, objectPath, metadata: { name, size, contentType } });
   } catch (error) {

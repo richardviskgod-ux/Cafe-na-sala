@@ -6,8 +6,11 @@
  * OpenAPI spec version: 0.1.0
  */
 
-export interface CreateProductBody {
-  name: string;
-  price: number;
-  stock: number;
+export interface ProductPhoto {
+  objectPath: string;
+  /**
+   * @minimum 0.5
+   * @maximum 3
+   */
+  zoom: number;
 }

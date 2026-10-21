@@ -13,6 +13,7 @@ export const productsTable = pgTable("products", {
   category: text("category"),
   sku: text("sku"),
   imageUrl: text("image_url"),
+  photoVersion: integer("photo_version").notNull().default(0),
 });
 
 export const insertProductSchema = createInsertSchema(productsTable).omit({ id: true });

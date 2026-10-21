@@ -140,7 +140,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/CreateProductBody"
+              $ref: "#/components/schemas/ProductInput"
       responses:
         "201":
           description: Created
@@ -150,6 +150,43 @@ paths:
                 $ref: "#/components/schemas/Product"
 
   /products/{id}:
+    get:
+      operationId: getProduct
+      tags: [products]
+      summary: Read saved product information for printing
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer }
+      responses:
+        "200":
+          description: Saved product
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Product" }
+    patch:
+      operationId: saveProductDetails
+      tags: [products]
+      summary: Atomically save product fields and photo gallery
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ProductUpdate" }
+      responses:
+        "200":
+          description: Updated product
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Product" }
+        "409":
+          description: Gallery modified elsewhere or protected tracked product fields
     delete:
       operationId: deleteProduct
       tags: [products]
@@ -167,6 +204,23 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/SuccessResponse"
+
+  /products/{id}/photos:
+    get:
+      operationId: getProductPhotos
+      tags: [products]
+      summary: Read full gallery including legacy product photo
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer }
+      responses:
+        "200":
+          description: Ordered photos and optimistic concurrency version
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ProductGallery" }
 
   /products/{id}/sell:
     post:
@@ -501,21 +555,73 @@ components:
           type: number
         stock:
           type: integer
+        minStock: { type: integer }
+        costPrice: { type: number }
+        category: { type: ["string", "null"] }
+        sku: { type: ["string", "null"] }
+        imageUrl: { type: ["string", "null"] }
+        serialNumber: { type: string }
+        imageZoom: { type: number }
+        photoCount: { type: integer }
+        photoVersion: { type: integer }
+        isTracked: { type: boolean }
       required:
         - id
         - name
         - price
         - stock
 
-    CreateProductBody:
+    ProductPhoto:
+      type: object
+      required: [objectPath, zoom]
+      properties:
+        objectPath: { type: string }
+        zoom: { type: number, minimum: 0.5, maximum: 3 }
+
+    ProductGallery:
+      type: object
+      required: [photoVersion, photos]
+      properties:
+        photoVersion: { type: integer }
+        photos:
+          type: array
+          items: { $ref: "#/components/schemas/ProductPhoto" }
+
+    ProductUpdate:
+      type: object
+      properties:
+        name: { type: string, minLength: 1, maxLength: 300 }
+        price: { type: number, minimum: 0 }
+        stock: { type: integer, minimum: 0 }
+        minStock: { type: integer, minimum: 0 }
+        costPrice: { type: number, minimum: 0 }
+        category: { type: ["string", "null"], maxLength: 200 }
+        sku: { type: ["string", "null"], maxLength: 200 }
+        photoVersion: { type: integer, minimum: 0 }
+        photos:
+          type: array
+          items: { $ref: "#/components/schemas/ProductPhoto" }
+
+    ProductInput:
       type: object
       properties:
         name:
           type: string
+          minLength: 1
+          maxLength: 300
         price:
           type: number
+          minimum: 0
         stock:
           type: integer
+          minimum: 0
+        minStock: { type: integer, minimum: 0 }
+        costPrice: { type: number, minimum: 0 }
+        category: { type: ["string", "null"], maxLength: 200 }
+        sku: { type: ["string", "null"], maxLength: 200 }
+        photos:
+          type: array
+          items: { $ref: "#/components/schemas/ProductPhoto" }
       required:
         - name
         - price

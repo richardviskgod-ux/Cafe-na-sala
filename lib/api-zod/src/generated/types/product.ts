@@ -11,4 +11,17 @@ export interface Product {
   name: string;
   price: number;
   stock: number;
+  minStock?: number;
+  costPrice?: number;
+  /** @nullable */
+  category?: string | null;
+  /** @nullable */
+  sku?: string | null;
+  /** @nullable */
+  imageUrl?: string | null;
+  serialNumber?: string;
+  imageZoom?: number;
+  photoCount?: number;
+  photoVersion?: number;
+  isTracked?: boolean;
 }

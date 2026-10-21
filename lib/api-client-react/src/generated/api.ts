@@ -20,7 +20,6 @@ import type {
   AmountBody,
   Client,
   CreateClientBody,
-  CreateProductBody,
   ErrorEnvelope,
   ExportTraceReportParams,
   GetAccountAccess200,
@@ -30,6 +29,9 @@ import type {
   HealthStatus,
   PortalClient,
   Product,
+  ProductGallery,
+  ProductInput,
+  ProductUpdate,
   Sale,
   SaleInput,
   SuccessResponse,
@@ -662,14 +664,14 @@ export const getCreateProductUrl = () => {
 };
 
 export const createProduct = async (
-  createProductBody: CreateProductBody,
+  productInput: ProductInput,
   options?: RequestInit,
 ): Promise<Product> => {
   return customFetch<Product>(getCreateProductUrl(), {
     ...options,
     method: "POST",
     headers: { "Content-Type": "application/json", ...options?.headers },
-    body: JSON.stringify(createProductBody),
+    body: JSON.stringify(productInput),
   });
 };
 
@@ -680,14 +682,14 @@ export const getCreateProductMutationOptions = <
   mutation?: UseMutationOptions<
     Awaited<ReturnType<typeof createProduct>>,
     TError,
-    { data: BodyType<CreateProductBody> },
+    { data: BodyType<ProductInput> },
     TContext
   >;
   request?: SecondParameter<typeof customFetch>;
 }): UseMutationOptions<
   Awaited<ReturnType<typeof createProduct>>,
   TError,
-  { data: BodyType<CreateProductBody> },
+  { data: BodyType<ProductInput> },
   TContext
 > => {
   const mutationKey = ["createProduct"];
@@ -701,7 +703,7 @@ export const getCreateProductMutationOptions = <
 
   const mutationFn: MutationFunction<
     Awaited<ReturnType<typeof createProduct>>,
-    { data: BodyType<CreateProductBody> }
+    { data: BodyType<ProductInput> }
   > = (props) => {
     const { data } = props ?? {};
 
@@ -714,7 +716,7 @@ export const getCreateProductMutationOptions = <
 export type CreateProductMutationResult = NonNullable<
   Awaited<ReturnType<typeof createProduct>>
 >;
-export type CreateProductMutationBody = BodyType<CreateProductBody>;
+export type CreateProductMutationBody = BodyType<ProductInput>;
 export type CreateProductMutationError = ErrorType<unknown>;
 
 /**
@@ -727,17 +729,191 @@ export const useCreateProduct = <
   mutation?: UseMutationOptions<
     Awaited<ReturnType<typeof createProduct>>,
     TError,
-    { data: BodyType<CreateProductBody> },
+    { data: BodyType<ProductInput> },
     TContext
   >;
   request?: SecondParameter<typeof customFetch>;
 }): UseMutationResult<
   Awaited<ReturnType<typeof createProduct>>,
   TError,
-  { data: BodyType<CreateProductBody> },
+  { data: BodyType<ProductInput> },
   TContext
 > => {
   return useMutation(getCreateProductMutationOptions(options));
+};
+
+/**
+ * @summary Read saved product information for printing
+ */
+export const getGetProductUrl = (id: number) => {
+  return `/api/products/${id}`;
+};
+
+export const getProduct = async (
+  id: number,
+  options?: RequestInit,
+): Promise<Product> => {
+  return customFetch<Product>(getGetProductUrl(id), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetProductQueryKey = (id: number) => {
+  return [`/api/products/${id}`] as const;
+};
+
+export const getGetProductQueryOptions = <
+  TData = Awaited<ReturnType<typeof getProduct>>,
+  TError = ErrorType<unknown>,
+>(
+  id: number,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getProduct>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetProductQueryKey(id);
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getProduct>>> = ({
+    signal,
+  }) => getProduct(id, { signal, ...requestOptions });
+
+  return {
+    queryKey,
+    queryFn,
+    enabled: !!id,
+    ...queryOptions,
+  } as UseQueryOptions<
+    Awaited<ReturnType<typeof getProduct>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetProductQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getProduct>>
+>;
+export type GetProductQueryError = ErrorType<unknown>;
+
+/**
+ * @summary Read saved product information for printing
+ */
+
+export function useGetProduct<
+  TData = Awaited<ReturnType<typeof getProduct>>,
+  TError = ErrorType<unknown>,
+>(
+  id: number,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getProduct>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetProductQueryOptions(id, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Atomically save product fields and photo gallery
+ */
+export const getSaveProductDetailsUrl = (id: number) => {
+  return `/api/products/${id}`;
+};
+
+export const saveProductDetails = async (
+  id: number,
+  productUpdate: ProductUpdate,
+  options?: RequestInit,
+): Promise<Product> => {
+  return customFetch<Product>(getSaveProductDetailsUrl(id), {
+    ...options,
+    method: "PATCH",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(productUpdate),
+  });
+};
+
+export const getSaveProductDetailsMutationOptions = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof saveProductDetails>>,
+    TError,
+    { id: number; data: BodyType<ProductUpdate> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof saveProductDetails>>,
+  TError,
+  { id: number; data: BodyType<ProductUpdate> },
+  TContext
+> => {
+  const mutationKey = ["saveProductDetails"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof saveProductDetails>>,
+    { id: number; data: BodyType<ProductUpdate> }
+  > = (props) => {
+    const { id, data } = props ?? {};
+
+    return saveProductDetails(id, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type SaveProductDetailsMutationResult = NonNullable<
+  Awaited<ReturnType<typeof saveProductDetails>>
+>;
+export type SaveProductDetailsMutationBody = BodyType<ProductUpdate>;
+export type SaveProductDetailsMutationError = ErrorType<void>;
+
+/**
+ * @summary Atomically save product fields and photo gallery
+ */
+export const useSaveProductDetails = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof saveProductDetails>>,
+    TError,
+    { id: number; data: BodyType<ProductUpdate> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof saveProductDetails>>,
+  TError,
+  { id: number; data: BodyType<ProductUpdate> },
+  TContext
+> => {
+  return useMutation(getSaveProductDetailsMutationOptions(options));
 };
 
 /**
@@ -823,6 +999,93 @@ export const useDeleteProduct = <
 > => {
   return useMutation(getDeleteProductMutationOptions(options));
 };
+
+/**
+ * @summary Read full gallery including legacy product photo
+ */
+export const getGetProductPhotosUrl = (id: number) => {
+  return `/api/products/${id}/photos`;
+};
+
+export const getProductPhotos = async (
+  id: number,
+  options?: RequestInit,
+): Promise<ProductGallery> => {
+  return customFetch<ProductGallery>(getGetProductPhotosUrl(id), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetProductPhotosQueryKey = (id: number) => {
+  return [`/api/products/${id}/photos`] as const;
+};
+
+export const getGetProductPhotosQueryOptions = <
+  TData = Awaited<ReturnType<typeof getProductPhotos>>,
+  TError = ErrorType<unknown>,
+>(
+  id: number,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getProductPhotos>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetProductPhotosQueryKey(id);
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof getProductPhotos>>
+  > = ({ signal }) => getProductPhotos(id, { signal, ...requestOptions });
+
+  return {
+    queryKey,
+    queryFn,
+    enabled: !!id,
+    ...queryOptions,
+  } as UseQueryOptions<
+    Awaited<ReturnType<typeof getProductPhotos>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetProductPhotosQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getProductPhotos>>
+>;
+export type GetProductPhotosQueryError = ErrorType<unknown>;
+
+/**
+ * @summary Read full gallery including legacy product photo
+ */
+
+export function useGetProductPhotos<
+  TData = Awaited<ReturnType<typeof getProductPhotos>>,
+  TError = ErrorType<unknown>,
+>(
+  id: number,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getProductPhotos>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetProductPhotosQueryOptions(id, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
 
 /**
  * Atomically records stock, sale and cash. Reuse Idempotency-Key when retrying the same sale.

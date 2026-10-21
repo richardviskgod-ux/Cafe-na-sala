@@ -7,6 +7,7 @@ export * from "./trace_vehicles";
 export * from "./trace_memberships";
 export * from "./trace_requests";
 export * from "./products";
+export * from "./product_images";
 export * from "./clients";
 export * from "./sales";
 export * from "./auth";

@@ -3,5 +3,9 @@ export {
   CreateClientBody,
   CreateProductBody,
   CreateSaleBody,
+  GetTraceWorkspaceParams,
+  ExportTraceReportParams,
+  TraceActionBody,
 } from "./generated/api";
 export * from "./generated/api";
+export * from "./generated/types";

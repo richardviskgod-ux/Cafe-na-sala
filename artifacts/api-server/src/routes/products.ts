@@ -4,35 +4,49 @@ import { db, productsTable, tracePartsTable } from "@workspace/db";
 import { quickSale } from "../lib/financial-operations";
 import { financialHandler, financialId } from "../lib/financial-http";
 import { and, eq } from "drizzle-orm";
+import { ZodError } from "zod/v4";
+import { ProductError, readProducts, readProductPhotos, saveCatalogProduct } from "../lib/product-catalog";
 import {
   CreateProductBody,
   DeleteProductParams,
   QuickSellProductParams,
+  SaveProductDetailsBody,
 } from "@workspace/api-zod";
 
 const router: IRouter = Router();
 
 router.get("/products", requireAuth, async (req, res) => {
-  const products = await db
-    .select()
-    .from(productsTable)
-    .where(eq(productsTable.userId, req.dbUser.id))
-    .orderBy(productsTable.id);
-  res.json(products.map((p) => ({
-    id: p.id, name: p.name, price: parseFloat(p.price), stock: p.stock,
-    minStock: p.minStock, costPrice: parseFloat(p.costPrice ?? "0"),
-    category: p.category, sku: p.sku, imageUrl: p.imageUrl ?? null,
-  })));
+  res.json(await readProducts(req.dbUser.id));
 });
 
 router.post("/products", requireAuth, async (req, res) => {
-  const body = CreateProductBody.parse(req.body);
-  const [product] = await db
-    .insert(productsTable)
-    .values({ userId: req.dbUser.id, name: body.name, price: String(body.price), stock: body.stock })
-    .returning();
-  res.status(201).json({ id: product.id, name: product.name, price: parseFloat(product.price), stock: product.stock });
+  try {
+    const id = await saveCatalogProduct(req.dbUser.id, CreateProductBody.parse(req.body));
+    res.status(201).json((await readProducts(req.dbUser.id, id))[0]);
+  } catch (error) { respondProductError(error, res); }
 });
+
+router.get("/products/:id", requireAuth, async (req, res) => {
+  const id = Number(req.params.id);
+  if (!Number.isSafeInteger(id) || id < 1) { res.status(400).json({ error: "Produto inválido" }); return; }
+  const [p] = await readProducts(req.dbUser.id, id);
+  if (!p) { res.status(404).json({ error: "Produto não encontrado" }); return; }
+  res.json(p);
+});
+
+router.get("/products/:id/photos", requireAuth, async (req, res) => {
+  try {
+    const id = Number(req.params.id);
+    if (!Number.isSafeInteger(id) || id < 1) throw new ProductError(400, "Produto inválido");
+    res.json(await readProductPhotos(req.dbUser.id, id));
+  } catch (error) { respondProductError(error, res); }
+});
+
+function respondProductError(error: unknown, res: import("express").Response) {
+  if (error instanceof ProductError) { res.status(error.status).json({ error: error.message }); return; }
+  if (error instanceof ZodError) { res.status(400).json({ error: "Confira os dados informados", details: error.issues }); return; }
+  throw error;
+}
 
 router.delete("/products/:id", requireAuth, async (req, res) => {
   const { id } = DeleteProductParams.parse({ id: parseInt(Array.isArray(req.params.id) ? req.params.id[0] : req.params.id) });
@@ -43,21 +57,12 @@ router.delete("/products/:id", requireAuth, async (req, res) => {
 });
 
 router.patch("/products/:id", requireAuth, async (req, res) => {
-  const { id } = DeleteProductParams.parse({ id: parseInt(Array.isArray(req.params.id) ? req.params.id[0] : req.params.id) });
-  const body = CreateProductBody.parse(req.body);
-  const [traced] = await db.select({ stock: productsTable.stock }).from(tracePartsTable)
-    .innerJoin(productsTable, eq(productsTable.id, tracePartsTable.productId))
-    .where(and(eq(tracePartsTable.productId, id), eq(tracePartsTable.userId, req.dbUser.id)));
-  if (traced) {
-    res.status(409).json({ error: "Edite esta peça pelo módulo Rastreabilidade para registrar alterações e preservar lote, série e auditoria." }); return;
-  }
-  const [updated] = await db
-    .update(productsTable)
-    .set({ name: body.name, price: String(body.price), stock: traced ? undefined : body.stock })
-    .where(and(eq(productsTable.id, id), eq(productsTable.userId, req.dbUser.id)))
-    .returning();
-  if (!updated) { res.status(404).json({ error: "Produto não encontrado" }); return; }
-  res.json({ id: updated.id, name: updated.name, price: parseFloat(updated.price), stock: updated.stock });
+  try {
+    const { id } = DeleteProductParams.parse({ id: Number(req.params.id) });
+    if (id < 1) throw new ProductError(400, "Produto inválido");
+    await saveCatalogProduct(req.dbUser.id, SaveProductDetailsBody.parse(req.body), id);
+    res.json((await readProducts(req.dbUser.id, id))[0]);
+  } catch (error) { respondProductError(error, res); }
 });
 
 router.patch("/products/:id/extra", requireAuth, async (req, res) => {

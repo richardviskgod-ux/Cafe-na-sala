@@ -318,16 +318,150 @@ export const ListProductsResponseItem = zod.object({
   name: zod.string(),
   price: zod.number(),
   stock: zod.number(),
+  minStock: zod.number().optional(),
+  costPrice: zod.number().optional(),
+  category: zod.string().nullish(),
+  sku: zod.string().nullish(),
+  imageUrl: zod.string().nullish(),
+  serialNumber: zod.string().optional(),
+  imageZoom: zod.number().optional(),
+  photoCount: zod.number().optional(),
+  photoVersion: zod.number().optional(),
+  isTracked: zod.boolean().optional(),
 });
 export const ListProductsResponse = zod.array(ListProductsResponseItem);
 
 /**
  * @summary Create a product
  */
+export const createProductBodyNameMax = 300;
+
+export const createProductBodyPriceMin = 0;
+
+export const createProductBodyStockMin = 0;
+
+export const createProductBodyMinStockMin = 0;
+
+export const createProductBodyCostPriceMin = 0;
+
+export const createProductBodyCategoryMax = 200;
+
+export const createProductBodySkuMax = 200;
+
+export const createProductBodyPhotosItemZoomMin = 0.5;
+export const createProductBodyPhotosItemZoomMax = 3;
+
 export const CreateProductBody = zod.object({
+  name: zod.string().min(1).max(createProductBodyNameMax),
+  price: zod.number().min(createProductBodyPriceMin),
+  stock: zod.number().min(createProductBodyStockMin),
+  minStock: zod.number().min(createProductBodyMinStockMin).optional(),
+  costPrice: zod.number().min(createProductBodyCostPriceMin).optional(),
+  category: zod.string().max(createProductBodyCategoryMax).nullish(),
+  sku: zod.string().max(createProductBodySkuMax).nullish(),
+  photos: zod
+    .array(
+      zod.object({
+        objectPath: zod.string(),
+        zoom: zod
+          .number()
+          .min(createProductBodyPhotosItemZoomMin)
+          .max(createProductBodyPhotosItemZoomMax),
+      }),
+    )
+    .optional(),
+});
+
+/**
+ * @summary Read saved product information for printing
+ */
+export const GetProductParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+export const GetProductResponse = zod.object({
+  id: zod.number(),
   name: zod.string(),
   price: zod.number(),
   stock: zod.number(),
+  minStock: zod.number().optional(),
+  costPrice: zod.number().optional(),
+  category: zod.string().nullish(),
+  sku: zod.string().nullish(),
+  imageUrl: zod.string().nullish(),
+  serialNumber: zod.string().optional(),
+  imageZoom: zod.number().optional(),
+  photoCount: zod.number().optional(),
+  photoVersion: zod.number().optional(),
+  isTracked: zod.boolean().optional(),
+});
+
+/**
+ * @summary Atomically save product fields and photo gallery
+ */
+export const SaveProductDetailsParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+export const saveProductDetailsBodyNameMax = 300;
+
+export const saveProductDetailsBodyPriceMin = 0;
+
+export const saveProductDetailsBodyStockMin = 0;
+
+export const saveProductDetailsBodyMinStockMin = 0;
+
+export const saveProductDetailsBodyCostPriceMin = 0;
+
+export const saveProductDetailsBodyCategoryMax = 200;
+
+export const saveProductDetailsBodySkuMax = 200;
+
+export const saveProductDetailsBodyPhotoVersionMin = 0;
+
+export const saveProductDetailsBodyPhotosItemZoomMin = 0.5;
+export const saveProductDetailsBodyPhotosItemZoomMax = 3;
+
+export const SaveProductDetailsBody = zod.object({
+  name: zod.string().min(1).max(saveProductDetailsBodyNameMax).optional(),
+  price: zod.number().min(saveProductDetailsBodyPriceMin).optional(),
+  stock: zod.number().min(saveProductDetailsBodyStockMin).optional(),
+  minStock: zod.number().min(saveProductDetailsBodyMinStockMin).optional(),
+  costPrice: zod.number().min(saveProductDetailsBodyCostPriceMin).optional(),
+  category: zod.string().max(saveProductDetailsBodyCategoryMax).nullish(),
+  sku: zod.string().max(saveProductDetailsBodySkuMax).nullish(),
+  photoVersion: zod
+    .number()
+    .min(saveProductDetailsBodyPhotoVersionMin)
+    .optional(),
+  photos: zod
+    .array(
+      zod.object({
+        objectPath: zod.string(),
+        zoom: zod
+          .number()
+          .min(saveProductDetailsBodyPhotosItemZoomMin)
+          .max(saveProductDetailsBodyPhotosItemZoomMax),
+      }),
+    )
+    .optional(),
+});
+
+export const SaveProductDetailsResponse = zod.object({
+  id: zod.number(),
+  name: zod.string(),
+  price: zod.number(),
+  stock: zod.number(),
+  minStock: zod.number().optional(),
+  costPrice: zod.number().optional(),
+  category: zod.string().nullish(),
+  sku: zod.string().nullish(),
+  imageUrl: zod.string().nullish(),
+  serialNumber: zod.string().optional(),
+  imageZoom: zod.number().optional(),
+  photoCount: zod.number().optional(),
+  photoVersion: zod.number().optional(),
+  isTracked: zod.boolean().optional(),
 });
 
 /**
@@ -339,6 +473,29 @@ export const DeleteProductParams = zod.object({
 
 export const DeleteProductResponse = zod.object({
   success: zod.boolean(),
+});
+
+/**
+ * @summary Read full gallery including legacy product photo
+ */
+export const GetProductPhotosParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+export const getProductPhotosResponsePhotosItemZoomMin = 0.5;
+export const getProductPhotosResponsePhotosItemZoomMax = 3;
+
+export const GetProductPhotosResponse = zod.object({
+  photoVersion: zod.number(),
+  photos: zod.array(
+    zod.object({
+      objectPath: zod.string(),
+      zoom: zod
+        .number()
+        .min(getProductPhotosResponsePhotosItemZoomMin)
+        .max(getProductPhotosResponsePhotosItemZoomMax),
+    }),
+  ),
 });
 
 /**
@@ -364,6 +521,16 @@ export const QuickSellProductResponse = zod.object({
   name: zod.string(),
   price: zod.number(),
   stock: zod.number(),
+  minStock: zod.number().optional(),
+  costPrice: zod.number().optional(),
+  category: zod.string().nullish(),
+  sku: zod.string().nullish(),
+  imageUrl: zod.string().nullish(),
+  serialNumber: zod.string().optional(),
+  imageZoom: zod.number().optional(),
+  photoCount: zod.number().optional(),
+  photoVersion: zod.number().optional(),
+  isTracked: zod.boolean().optional(),
 });
 
 /**

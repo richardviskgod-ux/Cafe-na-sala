@@ -38,12 +38,89 @@ export interface Product {
   name: string;
   price: number;
   stock: number;
+  minStock?: number;
+  costPrice?: number;
+  /** @nullable */
+  category?: string | null;
+  /** @nullable */
+  sku?: string | null;
+  /** @nullable */
+  imageUrl?: string | null;
+  serialNumber?: string;
+  imageZoom?: number;
+  photoCount?: number;
+  photoVersion?: number;
+  isTracked?: boolean;
 }
 
-export interface CreateProductBody {
+export interface ProductPhoto {
+  objectPath: string;
+  /**
+   * @minimum 0.5
+   * @maximum 3
+   */
+  zoom: number;
+}
+
+export interface ProductGallery {
+  photoVersion: number;
+  photos: ProductPhoto[];
+}
+
+export interface ProductUpdate {
+  /**
+   * @minLength 1
+   * @maxLength 300
+   */
+  name?: string;
+  /** @minimum 0 */
+  price?: number;
+  /** @minimum 0 */
+  stock?: number;
+  /** @minimum 0 */
+  minStock?: number;
+  /** @minimum 0 */
+  costPrice?: number;
+  /**
+   * @maxLength 200
+   * @nullable
+   */
+  category?: string | null;
+  /**
+   * @maxLength 200
+   * @nullable
+   */
+  sku?: string | null;
+  /** @minimum 0 */
+  photoVersion?: number;
+  photos?: ProductPhoto[];
+}
+
+export interface ProductInput {
+  /**
+   * @minLength 1
+   * @maxLength 300
+   */
   name: string;
+  /** @minimum 0 */
   price: number;
+  /** @minimum 0 */
   stock: number;
+  /** @minimum 0 */
+  minStock?: number;
+  /** @minimum 0 */
+  costPrice?: number;
+  /**
+   * @maxLength 200
+   * @nullable
+   */
+  category?: string | null;
+  /**
+   * @maxLength 200
+   * @nullable
+   */
+  sku?: string | null;
+  photos?: ProductPhoto[];
 }
 
 export interface Client {
