@@ -1,3 +1,4 @@
 - [Account ownership continuity](account-ownership.md) — reconnect verified identities without replacing the local account ID or losing ownership of existing business data.
 - [Optional Aurora onboarding](optional-onboarding.md) — core business access must not depend on an AI response or a minimum number of onboarding messages.
 - [Preview process continuity](preview-processes.md) — after merged startup changes, a stale web process can keep the routed port while a new process starts elsewhere.
+- [Financial reversals](financial-reversals.md) — legacy records lack reliable links; require reconciliation rather than matching names or cash descriptions.

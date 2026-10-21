@@ -1,7 +1,9 @@
 import { requireAuth } from "../middlewares/requireAuth";
 import { Router, type IRouter } from "express";
-import { db, billsTable, cashFlowTable } from "@workspace/db";
+import { db, billsTable } from "@workspace/db";
 import { and, eq, desc } from "drizzle-orm";
+import { setBillPaid, deleteBill } from "../lib/financial-operations";
+import { financialHandler, financialId } from "../lib/financial-http";
 
 const router: IRouter = Router();
 
@@ -33,6 +35,10 @@ router.post("/bills", requireAuth, async (req, res) => {
   if (!type || !description || !amount || !dueDate) {
     res.status(400).json({ error: "Campos obrigatórios faltando" }); return;
   }
+  if (!["payable", "receivable"].includes(type) || !Number.isFinite(Number(amount)) ||
+      Number(amount) <= 0 || Number(amount) > 99999999.99 || Number.isNaN(new Date(dueDate).getTime())) {
+    res.status(400).json({ error: "Tipo, valor ou vencimento inválido" }); return;
+  }
   const [row] = await db.insert(billsTable).values({
     userId: req.dbUser.id, type, description,
     amount: String(parseFloat(amount)),
@@ -44,37 +50,19 @@ router.post("/bills", requireAuth, async (req, res) => {
   res.status(201).json(fmt(row));
 });
 
-router.patch("/bills/:id/pay", requireAuth, async (req, res) => {
-  const id = parseInt(Array.isArray(req.params.id) ? req.params.id[0] : req.params.id);
-  const [row] = await db.update(billsTable).set({ paidAt: new Date() })
-    .where(and(eq(billsTable.id, id), eq(billsTable.userId, req.dbUser.id))).returning();
-  if (!row) { res.status(404).json({ error: "Não encontrado" }); return; }
-
-  // Auto-lançamento no Fluxo de Caixa
-  await db.insert(cashFlowTable).values({
-    userId: row.userId,
-    type: row.type === "payable" ? "expense" : "income",
-    amount: row.amount,
-    description: `${row.type === "payable" ? "Pagamento" : "Recebimento"}: ${row.description}${row.clientName ? ` — ${row.clientName}` : ""}`,
-    paymentMethod: "Dinheiro",
-    category: row.category || "Contas",
-  });
-
+router.patch("/bills/:id/pay", requireAuth, financialHandler(async (req, res) => {
+  const row = await setBillPaid(req.dbUser.id, financialId(req.params.id), true);
   res.json(fmt(row));
-});
+}));
 
-router.patch("/bills/:id/unpay", requireAuth, async (req, res) => {
-  const id = parseInt(Array.isArray(req.params.id) ? req.params.id[0] : req.params.id);
-  const [row] = await db.update(billsTable).set({ paidAt: null })
-    .where(and(eq(billsTable.id, id), eq(billsTable.userId, req.dbUser.id))).returning();
-  if (!row) { res.status(404).json({ error: "Não encontrado" }); return; }
+router.patch("/bills/:id/unpay", requireAuth, financialHandler(async (req, res) => {
+  const row = await setBillPaid(req.dbUser.id, financialId(req.params.id), false);
   res.json(fmt(row));
-});
+}));
 
-router.delete("/bills/:id", requireAuth, async (req, res) => {
-  const id = parseInt(Array.isArray(req.params.id) ? req.params.id[0] : req.params.id);
-  await db.delete(billsTable).where(and(eq(billsTable.id, id), eq(billsTable.userId, req.dbUser.id)));
+router.delete("/bills/:id", requireAuth, financialHandler(async (req, res) => {
+  await deleteBill(req.dbUser.id, financialId(req.params.id));
   res.json({ success: true });
-});
+}));
 
 export default router;

@@ -21,13 +21,14 @@ import type {
   Client,
   CreateClientBody,
   CreateProductBody,
-  CreateSaleBody,
+  ErrorEnvelope,
   GetAccountAccess200,
   GetExchangeRates200,
   HealthStatus,
   PortalClient,
   Product,
   Sale,
+  SaleInput,
   SuccessResponse,
 } from "./api.schemas";
 
@@ -361,6 +362,7 @@ export const useDeleteProduct = <
 };
 
 /**
+ * Atomically records stock, sale and cash. Reuse Idempotency-Key when retrying the same sale.
  * @summary Quick sell (decrement stock)
  */
 export const getQuickSellProductUrl = (id: number) => {
@@ -943,7 +945,7 @@ export const useResetSystem = <
 };
 
 /**
- * @summary List all sales
+ * @summary List active sales (cancelled sales are excluded)
  */
 export const getListSalesUrl = () => {
   return `/api/sales`;
@@ -988,7 +990,7 @@ export type ListSalesQueryResult = NonNullable<
 export type ListSalesQueryError = ErrorType<unknown>;
 
 /**
- * @summary List all sales
+ * @summary List active sales (cancelled sales are excluded)
  */
 
 export function useListSales<
@@ -1008,6 +1010,7 @@ export function useListSales<
 }
 
 /**
+ * Atomic stock, customer balance, sale and cash entry. Reuse requestId for retries; cancelled or changed requests return 409. Requests without an identifier represent distinct sales.
  * @summary Register a sale
  */
 export const getCreateSaleUrl = () => {
@@ -1015,32 +1018,32 @@ export const getCreateSaleUrl = () => {
 };
 
 export const createSale = async (
-  createSaleBody: CreateSaleBody,
+  saleInput: SaleInput,
   options?: RequestInit,
 ): Promise<Sale> => {
   return customFetch<Sale>(getCreateSaleUrl(), {
     ...options,
     method: "POST",
     headers: { "Content-Type": "application/json", ...options?.headers },
-    body: JSON.stringify(createSaleBody),
+    body: JSON.stringify(saleInput),
   });
 };
 
 export const getCreateSaleMutationOptions = <
-  TError = ErrorType<unknown>,
+  TError = ErrorType<ErrorEnvelope>,
   TContext = unknown,
 >(options?: {
   mutation?: UseMutationOptions<
     Awaited<ReturnType<typeof createSale>>,
     TError,
-    { data: BodyType<CreateSaleBody> },
+    { data: BodyType<SaleInput> },
     TContext
   >;
   request?: SecondParameter<typeof customFetch>;
 }): UseMutationOptions<
   Awaited<ReturnType<typeof createSale>>,
   TError,
-  { data: BodyType<CreateSaleBody> },
+  { data: BodyType<SaleInput> },
   TContext
 > => {
   const mutationKey = ["createSale"];
@@ -1054,7 +1057,7 @@ export const getCreateSaleMutationOptions = <
 
   const mutationFn: MutationFunction<
     Awaited<ReturnType<typeof createSale>>,
-    { data: BodyType<CreateSaleBody> }
+    { data: BodyType<SaleInput> }
   > = (props) => {
     const { data } = props ?? {};
 
@@ -1067,27 +1070,27 @@ export const getCreateSaleMutationOptions = <
 export type CreateSaleMutationResult = NonNullable<
   Awaited<ReturnType<typeof createSale>>
 >;
-export type CreateSaleMutationBody = BodyType<CreateSaleBody>;
-export type CreateSaleMutationError = ErrorType<unknown>;
+export type CreateSaleMutationBody = BodyType<SaleInput>;
+export type CreateSaleMutationError = ErrorType<ErrorEnvelope>;
 
 /**
  * @summary Register a sale
  */
 export const useCreateSale = <
-  TError = ErrorType<unknown>,
+  TError = ErrorType<ErrorEnvelope>,
   TContext = unknown,
 >(options?: {
   mutation?: UseMutationOptions<
     Awaited<ReturnType<typeof createSale>>,
     TError,
-    { data: BodyType<CreateSaleBody> },
+    { data: BodyType<SaleInput> },
     TContext
   >;
   request?: SecondParameter<typeof customFetch>;
 }): UseMutationResult<
   Awaited<ReturnType<typeof createSale>>,
   TError,
-  { data: BodyType<CreateSaleBody> },
+  { data: BodyType<SaleInput> },
   TContext
 > => {
   return useMutation(getCreateSaleMutationOptions(options));

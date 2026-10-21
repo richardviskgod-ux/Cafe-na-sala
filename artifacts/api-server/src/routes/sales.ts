@@ -1,133 +1,45 @@
 import { requireAuth } from "../middlewares/requireAuth";
 import { Router, type IRouter } from "express";
-import { addPointsToUser } from "./profile";
-import { db, salesTable, productsTable, clientsTable, cashFlowTable } from "@workspace/db";
-import { and, eq } from "drizzle-orm";
-import { CreateSaleBody, DeleteProductParams } from "@workspace/api-zod";
-import { logAudit } from "../lib/audit";
+import { db, salesTable } from "@workspace/db";
+import { and, eq, isNull } from "drizzle-orm";
+import { CreateSaleBody } from "@workspace/api-zod";
+import { cancelSale, recordSale } from "../lib/financial-operations";
+import { financialHandler, financialId } from "../lib/financial-http";
 
 const router: IRouter = Router();
 
-function formatDate(d: Date) {
-  return d.toLocaleString("pt-BR", {
-    day: "2-digit", month: "2-digit", year: "numeric",
-    hour: "2-digit", minute: "2-digit",
-  });
+function formatSale(s: typeof salesTable.$inferSelect) {
+  return {
+    id: s.id, clientName: s.clientName, productName: s.productName,
+    paymentMethod: s.paymentMethod, quantity: s.quantity, installments: s.installments,
+    totalValue: Number(s.totalValue), installmentValue: Number(s.installmentValue),
+    notes: s.notes ?? null, source: s.source ?? null,
+    date: s.date.toLocaleString("pt-BR", {
+      day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit",
+    }),
+    rawDate: s.date.toISOString(),
+  };
 }
 
 router.get("/sales", requireAuth, async (req, res) => {
-  const sales = await db
-    .select()
-    .from(salesTable)
-    .where(eq(salesTable.userId, req.dbUser.id))
+  const sales = await db.select().from(salesTable)
+    .where(and(eq(salesTable.userId, req.dbUser.id), isNull(salesTable.cancelledAt)))
     .orderBy(salesTable.id);
-  res.json(sales.map((s) => ({
-    id: s.id,
-    clientName: s.clientName,
-    productName: s.productName,
-    paymentMethod: s.paymentMethod,
-    quantity: s.quantity,
-    installments: s.installments,
-    totalValue: parseFloat(s.totalValue),
-    installmentValue: parseFloat(s.installmentValue),
-    notes: s.notes ?? null,
-    source: s.source ?? null,
-    date: formatDate(s.date),
-    rawDate: s.date.toISOString(),
-  })));
+  res.json(sales.map(formatSale));
 });
 
-router.post("/sales", requireAuth, async (req, res) => {
-  let body: ReturnType<typeof CreateSaleBody.parse>;
-  try { body = CreateSaleBody.parse(req.body); }
-  catch (e: any) { res.status(400).json({ error: "Dados inválidos", details: e.errors ?? e.message }); return; }
-  const installments = Math.max(1, body.installments);
-  const uid = req.dbUser.id;
-
-  const [product] = await db
-    .select()
-    .from(productsTable)
-    .where(and(eq(productsTable.name, body.productName), eq(productsTable.userId, uid)));
-
-  if (product) {
-    if (product.stock < body.quantity) { res.status(400).json({ error: "Estoque insuficiente" }); return; }
-    await db
-      .update(productsTable)
-      .set({ stock: product.stock - body.quantity })
-      .where(and(eq(productsTable.name, body.productName), eq(productsTable.userId, uid)));
+router.post("/sales", requireAuth, financialHandler(async (req, res) => {
+  const parsed = CreateSaleBody.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: "Dados inválidos", details: parsed.error.message }); return;
   }
+  const { sale, replayed } = await recordSale(req.dbUser.id, parsed.data);
+  res.status(replayed ? 200 : 201).json(formatSale(sale));
+}));
 
-  const pricePerUnit = product ? parseFloat(product.price) : (body.unitPrice ?? 0);
-  const totalValue = body.totalValue ?? (pricePerUnit * body.quantity);
-  const installmentValue = totalValue / installments;
-
-  if (body.clientName !== "Avulso" && body.clientName.trim() !== "") {
-    const [client] = await db
-      .select()
-      .from(clientsTable)
-      .where(and(eq(clientsTable.name, body.clientName), eq(clientsTable.userId, uid)));
-    if (client) {
-      const newTotal = parseFloat(client.totalPurchases) + totalValue;
-      const newBalance = newTotal - parseFloat(client.totalPaid);
-      await db
-        .update(clientsTable)
-        .set({ totalPurchases: String(newTotal), balance: String(newBalance) })
-        .where(and(eq(clientsTable.id, client.id), eq(clientsTable.userId, uid)));
-    }
-  }
-
-  const [sale] = await db
-    .insert(salesTable)
-    .values({
-      userId: uid,
-      clientName: body.clientName,
-      productName: body.productName,
-      paymentMethod: body.paymentMethod,
-      quantity: body.quantity,
-      installments,
-      totalValue: String(totalValue),
-      installmentValue: String(installmentValue),
-      notes: body.notes || null,
-      source: body.source || null,
-    })
-    .returning();
-
-  // Auto-lançamento no Fluxo de Caixa
-  const cashDesc = body.notes
-    ? `Venda: ${body.productName}${body.quantity > 1 ? ` (${body.quantity}x)` : ""} — ${body.clientName} | ${body.notes}`
-    : `Venda: ${body.productName}${body.quantity > 1 ? ` (${body.quantity}x)` : ""} — ${body.clientName}`;
-
-  await db.insert(cashFlowTable).values({
-    userId: uid,
-    type: "income",
-    amount: String(totalValue),
-    description: cashDesc,
-    paymentMethod: body.paymentMethod,
-    category: "Vendas",
-    source: body.source || null,
-  });
-
-  await addPointsToUser(uid, 10);
-  await logAudit({ userId: uid, action: "SALE", entity: "sale", entityId: sale.id, description: `Venda de "${body.productName}" para ${body.clientName} — R$ ${totalValue.toFixed(2)}`, details: { quantity: body.quantity, paymentMethod: body.paymentMethod, totalValue } });
-
-  res.status(201).json({
-    id: sale.id,
-    clientName: sale.clientName,
-    productName: sale.productName,
-    paymentMethod: sale.paymentMethod,
-    quantity: sale.quantity,
-    installments: sale.installments,
-    totalValue: parseFloat(sale.totalValue),
-    installmentValue: parseFloat(sale.installmentValue),
-    date: formatDate(sale.date),
-  });
-});
-
-router.delete("/sales/:id", requireAuth, async (req, res) => {
-  const { id } = DeleteProductParams.parse({ id: parseInt(Array.isArray(req.params.id) ? req.params.id[0] : req.params.id) });
-  await db.delete(salesTable).where(and(eq(salesTable.id, id), eq(salesTable.userId, req.dbUser.id)));
-  await logAudit({ userId: req.dbUser.id, action: "DELETE", entity: "sale", entityId: id, description: `Venda #${id} cancelada/removida` });
+router.delete("/sales/:id", requireAuth, financialHandler(async (req, res) => {
+  await cancelSale(req.dbUser.id, financialId(req.params.id));
   res.json({ success: true });
-});
+}));
 
 export default router;

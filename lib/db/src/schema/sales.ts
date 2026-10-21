@@ -1,4 +1,4 @@
-import { pgTable, serial, text, timestamp, integer, numeric } from "drizzle-orm/pg-core";
+import { pgTable, serial, text, timestamp, integer, numeric, uniqueIndex } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod/v4";
 
@@ -14,8 +14,14 @@ export const salesTable = pgTable("sales", {
   installmentValue: numeric("installment_value", { precision: 10, scale: 2 }).notNull().default("0"),
   notes: text("notes"),
   source: text("source"),
+  productId: integer("product_id"),
+  clientId: integer("client_id"),
+  cashEntryId: integer("cash_entry_id"),
+  cancelledAt: timestamp("cancelled_at"),
+  requestId: text("request_id"),
+  requestHash: text("request_hash"),
   date: timestamp("date").notNull().defaultNow(),
-});
+}, (table) => [uniqueIndex("sales_user_request_unique").on(table.userId, table.requestId)]);
 
 export const insertSaleSchema = createInsertSchema(salesTable).omit({ id: true, date: true });
 export type InsertSale = z.infer<typeof insertSaleSchema>;

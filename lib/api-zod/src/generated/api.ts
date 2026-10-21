@@ -46,10 +46,21 @@ export const DeleteProductResponse = zod.object({
 });
 
 /**
+ * Atomically records stock, sale and cash. Reuse Idempotency-Key when retrying the same sale.
  * @summary Quick sell (decrement stock)
  */
 export const QuickSellProductParams = zod.object({
   id: zod.coerce.number(),
+});
+
+export const quickSellProductHeaderIdempotencyKeyMax = 100;
+
+export const QuickSellProductHeader = zod.object({
+  "Idempotency-Key": zod
+    .string()
+    .min(1)
+    .max(quickSellProductHeaderIdempotencyKeyMax)
+    .optional(),
 });
 
 export const QuickSellProductResponse = zod.object({
@@ -151,7 +162,7 @@ export const ResetSystemResponse = zod.object({
 });
 
 /**
- * @summary List all sales
+ * @summary List active sales (cancelled sales are excluded)
  */
 export const ListSalesResponseItem = zod.object({
   rawDate: zod.string().optional(),
@@ -170,13 +181,24 @@ export const ListSalesResponseItem = zod.object({
 export const ListSalesResponse = zod.array(ListSalesResponseItem);
 
 /**
+ * Atomic stock, customer balance, sale and cash entry. Reuse requestId for retries; cancelled or changed requests return 409. Requests without an identifier represent distinct sales.
  * @summary Register a sale
  */
+export const createSaleBodyRequestIdMax = 100;
+
 export const createSaleBodyUnitPriceMin = 0;
 
 export const createSaleBodyTotalValueMin = 0;
 
 export const CreateSaleBody = zod.object({
+  requestId: zod
+    .string()
+    .min(1)
+    .max(createSaleBodyRequestIdMax)
+    .optional()
+    .describe(
+      "Reuse for retries of the same sale; a different payload returns 409.",
+    ),
   unitPrice: zod.number().min(createSaleBodyUnitPriceMin).optional(),
   totalValue: zod.number().min(createSaleBodyTotalValueMin).optional(),
   notes: zod.string().nullish(),
@@ -184,8 +206,23 @@ export const CreateSaleBody = zod.object({
   clientName: zod.string(),
   productName: zod.string(),
   paymentMethod: zod.string(),
+  quantity: zod.number().min(1),
+  installments: zod.number().min(1),
+});
+
+export const CreateSaleResponse = zod.object({
+  rawDate: zod.string().optional(),
+  notes: zod.string().nullish(),
+  source: zod.string().nullish(),
+  id: zod.number(),
+  clientName: zod.string(),
+  productName: zod.string(),
+  paymentMethod: zod.string(),
   quantity: zod.number(),
   installments: zod.number(),
+  totalValue: zod.number(),
+  installmentValue: zod.number(),
+  date: zod.string(),
 });
 
 /**

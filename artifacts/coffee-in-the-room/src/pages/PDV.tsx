@@ -120,6 +120,8 @@ export default function PDV() {
   const pixPollRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const cardPollRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const searchRef = useRef<HTMLInputElement>(null);
+  const saleRequests = useRef(new Map<string, string>());
+  const savingSale = useRef(false);
   const { toast } = useToast();
   const { guard } = useConfigGuard();
   const queryClient = useQueryClient();
@@ -187,26 +189,38 @@ export default function PDV() {
   function removeCoupon() { setAppliedCoupon(null); setDiscount(""); }
 
   async function registerSale() {
+    if (savingSale.current) return;
+    savingSale.current = true;
+    let completed = false;
     setIsSaving(true);
     try {
       for (const item of cart) {
-        await apiPost("/api/sales", {
+        const body = {
           productName: item.name, quantity: item.quantity,
           clientName: clientName || "Avulso",
           paymentMethod: payMethod, installments: 1,
           unitPrice: item.price,
           totalValue: item.price * item.quantity,
-        });
+        };
+        const fingerprint = JSON.stringify({ ...body, productId: item.productId });
+        const requestId = saleRequests.current.get(fingerprint) ?? crypto.randomUUID();
+        saleRequests.current.set(fingerprint, requestId);
+        await apiPost("/api/sales", { ...body, requestId });
       }
-      queryClient.invalidateQueries({ queryKey: ["/api/sales"] });
-      queryClient.invalidateQueries({ queryKey: ["/api/cashflow"] });
+      completed = true;
+      queryClient.invalidateQueries();
       setSuccess(true);
       setPixModal(INITIAL_PIX);
       setCardModal(INITIAL_CARD);
-      setTimeout(() => { setSuccess(false); clearCart(); }, 2500);
+      setTimeout(() => {
+        setSuccess(false); clearCart();
+        saleRequests.current.clear();
+        savingSale.current = false;
+      }, 2500);
     } catch (e: any) {
       toast({ title: "Erro ao finalizar venda", description: e.message, variant: "destructive" });
     } finally {
+      if (!completed) savingSale.current = false;
       setIsSaving(false);
     }
   }

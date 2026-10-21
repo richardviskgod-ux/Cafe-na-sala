@@ -1,7 +1,7 @@
 import { requireAuth } from "../middlewares/requireAuth";
 import { Router, type IRouter } from "express";
 import { db, cashFlowTable } from "@workspace/db";
-import { and, eq, desc } from "drizzle-orm";
+import { and, eq, desc, isNull } from "drizzle-orm";
 
 const router: IRouter = Router();
 
@@ -43,7 +43,15 @@ router.post("/cashflow", requireAuth, async (req, res) => {
 
 router.delete("/cashflow/:id", requireAuth, async (req, res) => {
   const id = parseInt(Array.isArray(req.params.id) ? req.params.id[0] : req.params.id);
-  await db.delete(cashFlowTable).where(and(eq(cashFlowTable.id, id), eq(cashFlowTable.userId, req.dbUser.id)));
+  const [removed] = await db.delete(cashFlowTable).where(and(
+    eq(cashFlowTable.id, id), eq(cashFlowTable.userId, req.dbUser.id), isNull(cashFlowTable.operationKey),
+  )).returning();
+  if (!removed) {
+    const [existing] = await db.select().from(cashFlowTable).where(and(eq(cashFlowTable.id, id), eq(cashFlowTable.userId, req.dbUser.id)));
+    if (existing?.operationKey) {
+      res.status(409).json({ error: "Lançamento vinculado: cancele a venda ou desfaça o pagamento na origem" }); return;
+    }
+  }
   res.json({ success: true });
 });
 

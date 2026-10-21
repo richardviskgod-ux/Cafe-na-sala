@@ -6,7 +6,13 @@
  * OpenAPI spec version: 0.1.0
  */
 
-export interface CreateSaleBody {
+export interface SaleInput {
+  /**
+   * Reuse for retries of the same sale; a different payload returns 409.
+   * @minLength 1
+   * @maxLength 100
+   */
+  requestId?: string;
   /** @minimum 0 */
   unitPrice?: number;
   /** @minimum 0 */
@@ -16,6 +22,8 @@ export interface CreateSaleBody {
   clientName: string;
   productName: string;
   paymentMethod: string;
+  /** @minimum 1 */
   quantity: number;
+  /** @minimum 1 */
   installments: number;
 }

@@ -51,11 +51,17 @@ export default function Contas() {
   });
 
   const markPaid = useMarkBillPaid({
-    mutation: { onSuccess: () => { refetch(); toast({ title: "Status atualizado!" }); } },
+    mutation: {
+      onSuccess: () => { queryClient.invalidateQueries(); toast({ title: "Status e caixa atualizados!" }); },
+      onError: (err: unknown) => toast({ title: err instanceof Error ? err.message : "Erro ao atualizar pagamento", variant: "destructive" }),
+    },
   });
 
   const remove = useDeleteBill({
-    mutation: { onSuccess: () => { refetch(); toast({ title: "Conta removida!" }); } },
+    mutation: {
+      onSuccess: () => { refetch(); toast({ title: "Conta removida!" }); },
+      onError: (err: unknown) => toast({ title: err instanceof Error ? err.message : "Erro ao remover conta", variant: "destructive" }),
+    },
   });
 
   const handleSubmit = (e: React.FormEvent) => {
@@ -134,6 +140,7 @@ export default function Contas() {
             <Card key={b.id} className={`bg-black/20 border-white/5 hover:bg-black/40 transition-colors ${b.overdue && !b.paidAt ? "border-amber-500/30" : ""}`}>
               <CardContent className="p-4 flex items-center gap-3">
                 <button
+                  disabled={markPaid.isPending || remove.isPending}
                   onClick={() => markPaid.mutate({ id: b.id, unpay: !!b.paidAt })}
                   className="shrink-0 text-muted-foreground hover:text-white transition-colors"
                   title={b.paidAt ? "Marcar como não pago" : "Marcar como pago"}>

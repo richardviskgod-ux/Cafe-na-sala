@@ -3,7 +3,7 @@ import { Router } from "express";
 import { openai } from "@workspace/integrations-openai-ai-server";
 import { db } from "@workspace/db";
 import { salesTable, cashFlowTable, ordersTable, billsTable, productsTable } from "@workspace/db/schema";
-import { eq, desc } from "drizzle-orm";
+import { eq, desc, and, isNull } from "drizzle-orm";
 
 const router = Router();
 
@@ -207,7 +207,7 @@ router.post("/ai/diagnostico", requireAuth, async (req, res) => {
     const thirtyDaysAgo = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
 
     const [sales, cashflow, orders, bills, products] = await Promise.all([
-      db.select().from(salesTable).where(eq(salesTable.userId, uid)).orderBy(desc(salesTable.id)),
+      db.select().from(salesTable).where(and(eq(salesTable.userId, uid), isNull(salesTable.cancelledAt))).orderBy(desc(salesTable.id)),
       db.select().from(cashFlowTable).where(eq(cashFlowTable.userId, uid)).orderBy(desc(cashFlowTable.date)),
       db.select().from(ordersTable).where(eq(ordersTable.userId, uid)).orderBy(desc(ordersTable.id)),
       db.select().from(billsTable).where(eq(billsTable.userId, uid)).orderBy(desc(billsTable.id)),

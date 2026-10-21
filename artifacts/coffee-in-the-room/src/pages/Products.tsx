@@ -1,7 +1,7 @@
 import { customFetch } from "@workspace/api-client-react";
 import { useState, useMemo, useRef } from "react";
 import { Plus, Package, Trash2, Zap, Pencil, FileText, AlertTriangle, TrendingUp, Search, Camera, X, ImageOff } from "lucide-react";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQueryClient, useMutation } from "@tanstack/react-query";
 import { DashboardLayout } from "./DashboardLayout";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -14,7 +14,6 @@ import {
   useListProducts,
   useCreateProduct,
   useDeleteProduct,
-  useQuickSellProduct,
   useUpdateProduct,
   getListProductsQueryKey,
 } from "@workspace/api-client-react";
@@ -38,6 +37,7 @@ async function uploadImage(file: File): Promise<string> {
 }
 
 export default function Products() {
+  const quickRequests = useRef(new Map<number, string>());
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [editingProduct, setEditingProduct] = useState<Product | null>(null);
   const [formData, setFormData] = useState({ name: "", price: "", stock: "", minStock: "", costPrice: "", category: "", sku: "" });
@@ -111,11 +111,20 @@ export default function Products() {
     },
   });
 
-  const quickSell = useQuickSellProduct({
-    mutation: {
-      onSuccess: () => { refetchProducts(); toast({ title: "Venda rápida registrada!" }); },
-      onError: () => toast({ title: "Erro ao registrar venda rápida.", variant: "destructive" }),
+  const quickSell = useMutation({
+    mutationFn: ({ id }: { id: number }) => {
+      const key = quickRequests.current.get(id) ?? crypto.randomUUID();
+      quickRequests.current.set(id, key);
+      return customFetch(`${BASE}/api/products/${id}/sell`, {
+        method: "POST", headers: { "Idempotency-Key": key },
+      });
     },
+    onSuccess: (_data, { id }) => {
+      quickRequests.current.delete(id);
+      queryClient.invalidateQueries();
+      toast({ title: "Venda rápida registrada!" });
+    },
+    onError: (err: unknown) => toast({ title: err instanceof Error ? err.message : "Erro ao registrar venda rápida.", variant: "destructive" }),
   });
 
   const handleSubmit = async (e: React.FormEvent) => {

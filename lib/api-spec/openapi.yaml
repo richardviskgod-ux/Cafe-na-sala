@@ -85,7 +85,15 @@ paths:
       operationId: quickSellProduct
       tags: [products]
       summary: Quick sell (decrement stock)
+      description: Atomically records stock, sale and cash. Reuse Idempotency-Key when retrying the same sale.
       parameters:
+        - name: Idempotency-Key
+          in: header
+          required: false
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 100
         - name: id
           in: path
           required: true
@@ -217,7 +225,7 @@ paths:
     get:
       operationId: listSales
       tags: [sales]
-      summary: List all sales
+      summary: List active sales (cancelled sales are excluded)
       responses:
         "200":
           description: List of sales
@@ -231,13 +239,38 @@ paths:
       operationId: createSale
       tags: [sales]
       summary: Register a sale
+      description: Atomic stock, customer balance, sale and cash entry. Reuse requestId for retries; cancelled or changed requests return 409. Requests without an identifier represent distinct sales.
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/CreateSaleBody"
+              $ref: "#/components/schemas/SaleInput"
       responses:
+        "200":
+          description: Existing sale returned after an identical retry
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Sale"
+        "400":
+          description: Invalid input or insufficient stock
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: Conflicting request identifier or ambiguous product/client name
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "500":
+          description: Operation failed and transaction was rolled back
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
         "201":
           description: Created
           content:
@@ -500,9 +533,14 @@ components:
         - installmentValue
         - date
 
-    CreateSaleBody:
+    SaleInput:
       type: object
       properties:
+        requestId:
+          type: string
+          minLength: 1
+          maxLength: 100
+          description: Reuse for retries of the same sale; a different payload returns 409.
         unitPrice:
           type: number
           minimum: 0
@@ -523,8 +561,10 @@ components:
           type: string
         quantity:
           type: integer
+          minimum: 1
         installments:
           type: integer
+          minimum: 1
       required:
         - clientName
         - productName

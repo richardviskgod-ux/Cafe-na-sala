@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useRef } from "react";
 import { ShoppingBag, CreditCard, Banknote, QrCode, Hash, Trash2, Printer, BarChart3 } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { DashboardLayout } from "./DashboardLayout";
@@ -13,8 +13,6 @@ import {
   useDeleteSale,
   useListProducts,
   useListClients,
-  getListSalesQueryKey,
-  getListProductsQueryKey,
 } from "@workspace/api-client-react";
 
 function printReceipt(sale: any) {
@@ -68,6 +66,7 @@ function getSourceLabel(method: string) {
 }
 
 export default function Sales() {
+  const pendingRequest = useRef<{ payload: string; id: string } | null>(null);
   const [formData, setFormData] = useState({
     clientName: "",
     productName: "",
@@ -88,13 +87,13 @@ export default function Sales() {
   const createSale = useCreateSale({
     mutation: {
       onSuccess: () => {
-        queryClient.invalidateQueries({ queryKey: getListSalesQueryKey() });
-        queryClient.invalidateQueries({ queryKey: getListProductsQueryKey() });
+        queryClient.invalidateQueries();
+        pendingRequest.current = null;
         setFormData({ clientName: "", productName: "", paymentMethod: "Dinheiro", quantity: 1, installments: 1, notes: "", source: "" });
         toast({ title: "Venda registrada com sucesso!" });
       },
       onError: (err: unknown) => {
-        const msg = (err as { response?: { data?: { error?: string } } })?.response?.data?.error;
+        const msg = err instanceof Error ? err.message : undefined;
         toast({ title: msg ?? "Erro ao registrar venda.", variant: "destructive" });
       },
     },
@@ -103,15 +102,21 @@ export default function Sales() {
   const deleteSale = useDeleteSale({
     mutation: {
       onSuccess: () => {
-        queryClient.invalidateQueries({ queryKey: getListSalesQueryKey() });
-        toast({ title: "Venda removida!" });
+        queryClient.invalidateQueries();
+        toast({ title: "Venda cancelada e valores estornados!" });
       },
+      onError: (err: unknown) => toast({ title: err instanceof Error ? err.message : "Erro ao cancelar venda.", variant: "destructive" }),
     },
   });
 
   const handleCreate = (e: React.FormEvent) => {
     e.preventDefault();
-    createSale.mutate({ data: formData });
+    if (createSale.isPending) return;
+    const payload = JSON.stringify(formData);
+    if (pendingRequest.current?.payload !== payload) {
+      pendingRequest.current = { payload, id: crypto.randomUUID() };
+    }
+    createSale.mutate({ data: { ...formData, requestId: pendingRequest.current.id } });
   };
 
   const selectedProduct = products?.find((p) => p.name === formData.productName);
@@ -324,7 +329,8 @@ export default function Sales() {
                       <Button variant="ghost" size="icon"
                         className="shrink-0 text-muted-foreground hover:text-destructive hover:bg-destructive/10"
                         title="Remover venda"
-                        onClick={() => { if (confirm(`Remover a venda de "${sale.productName}"?`)) deleteSale.mutate({ id: sale.id }); }}>
+                        disabled={deleteSale.isPending}
+                        onClick={() => { if (confirm(`Cancelar a venda de "${sale.productName}" e estornar estoque, saldo do cliente e caixa?`)) deleteSale.mutate({ id: sale.id }); }}>
                         <Trash2 className="w-4 h-4" />
                       </Button>
                     </div>
