@@ -1,8 +1,14 @@
 import { Switch, Route, Router as WouterRouter, Redirect } from "wouter";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryClient, QueryClientProvider, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useEffect, useRef } from "react";
+import { ClerkProvider, SignIn, SignUp, useAuth, useClerk } from "@clerk/react";
+import { publishableKeyFromHost } from "@clerk/react/internal";
+import { shadcn } from "@clerk/themes";
+import { ptBR } from "@clerk/localizations";
+import { customFetch, ApiError } from "@workspace/api-client-react";
+import { useLocation } from "wouter";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
-import { useAuth } from "@workspace/replit-auth-web";
 
 import Login from "./pages/Login";
 import ClientPortal from "./pages/ClientPortal";
@@ -92,11 +98,102 @@ import ConfiguracoesBancarias from "./pages/ConfiguracoesBancarias";
 import NotFound from "./pages/not-found";
 
 const queryClient = new QueryClient();
+const basePath = import.meta.env.BASE_URL.replace(/\/$/, "");
+const clerkPubKey = publishableKeyFromHost(
+  window.location.hostname,
+  import.meta.env.VITE_CLERK_PUBLISHABLE_KEY,
+);
+// Replit-managed Clerk supplies VITE_CLERK_PROXY_URL at production build time.
+// It is intentionally empty in development. Per the managed Clerk setup
+// contract, pass it unconditionally: do not hardcode /api/__clerk here or add
+// a PROD/NODE_ENV fallback. The API mounts that proxy before body parsers.
+const clerkProxyUrl = import.meta.env.VITE_CLERK_PROXY_URL;
+
+function stripBase(path: string): string {
+  return basePath && path.startsWith(basePath)
+    ? path.slice(basePath.length) || "/"
+    : path;
+}
+
+if (!clerkPubKey) throw new Error("Missing VITE_CLERK_PUBLISHABLE_KEY");
+
+const clerkAppearance = {
+  theme: shadcn,
+  cssLayerName: "clerk",
+  options: {
+    logoPlacement: "inside" as const,
+    logoLinkUrl: basePath || "/",
+    logoImageUrl: `${window.location.origin}${basePath}/logo.svg`,
+  },
+  variables: {
+    colorPrimary: "#9947eb", colorForeground: "#f4effa",
+    colorMutedForeground: "#c5b6d6", colorDanger: "#fc718e",
+    colorBackground: "#1b102a", colorInput: "#10091c",
+    colorInputForeground: "#f4effa", colorNeutral: "#c5b6d6",
+    fontFamily: "Inter, sans-serif", borderRadius: "0.75rem",
+  },
+  elements: {
+    rootBox: "w-full flex justify-center",
+    cardBox: "bg-[#1b102a] rounded-2xl w-[440px] max-w-full overflow-hidden",
+    card: "!shadow-none !border-0 !bg-transparent !rounded-none",
+    footer: "!shadow-none !border-0 !bg-transparent !rounded-none",
+    headerTitle: "text-[#f4effa]", headerSubtitle: "text-[#c5b6d6]",
+    socialButtonsBlockButtonText: "text-[#f4effa]", formFieldLabel: "text-[#f4effa]",
+    footerActionLink: "text-[#ca9bff]", footerActionText: "text-[#c5b6d6]",
+    dividerText: "text-[#c5b6d6]", identityPreviewEditButton: "text-[#ca9bff]",
+    formFieldSuccessText: "text-emerald-300", alertText: "text-[#f4effa]",
+    logoBox: "h-16", logoImage: "h-16",
+    socialButtonsBlockButton: "border-white/20 bg-white/5",
+    formButtonPrimary: "bg-[#9947eb] text-white",
+    formFieldInput: "bg-[#10091c] text-[#f4effa] border-white/20",
+    footerAction: "bg-transparent", dividerLine: "bg-white/20",
+    alert: "bg-white/5 border-white/20", otpCodeFieldInput: "text-[#f4effa]",
+    formFieldRow: "mb-4", main: "gap-5",
+  },
+};
+
+function SignInPage() {
+  return <div className="min-h-screen flex items-center justify-center bg-background p-4">
+    <SignIn routing="path" path={`${basePath}/sign-in`} signUpUrl={`${basePath}/sign-up`} />
+  </div>;
+}
+function SignUpPage() {
+  return <div className="min-h-screen flex items-center justify-center bg-background p-4">
+    <SignUp routing="path" path={`${basePath}/sign-up`} signInUrl={`${basePath}/sign-in`} />
+  </div>;
+}
+
+function ClerkQueryClientCacheInvalidator() {
+  const { addListener } = useClerk();
+  const queryClient = useQueryClient();
+  const prevUserIdRef = useRef<string | null | undefined>(undefined);
+  useEffect(() => {
+    const unsubscribe = addListener(({ user }) => {
+      const userId = user?.id ?? null;
+      if (prevUserIdRef.current !== undefined && prevUserIdRef.current !== userId) queryClient.clear();
+      prevUserIdRef.current = userId;
+    });
+    return unsubscribe;
+  }, [addListener, queryClient]);
+  return null;
+}
 
 function AuthenticatedRoutes() {
-  const { isAuthenticated, isLoading } = useAuth();
+  const { isSignedIn, isLoaded, userId } = useAuth();
+  const { signOut } = useClerk();
+  const [location] = useLocation();
+  const isPublic = location === "/" || location === "/login" || location === "/portal" ||
+    location === "/catalogo" || location.startsWith("/sign-in") || location.startsWith("/sign-up");
+  // This is local application access, not an identity fetch. Wait for Clerk
+  // before provisioning and show a terminal error rather than a sign-in loop.
+  const account = useQuery({
+    queryKey: ["account", userId],
+    queryFn: () => customFetch<{ id: string }>(`${basePath}/api/account`),
+    enabled: isLoaded && !!isSignedIn && !isPublic,
+    retry: false,
+  });
 
-  if (isLoading) {
+  if (!isLoaded || (isSignedIn && !isPublic && account.isPending)) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-background">
         <div className="w-10 h-10 border-2 border-primary border-t-transparent rounded-full animate-spin" />
@@ -104,13 +201,26 @@ function AuthenticatedRoutes() {
     );
   }
 
-  if (!isAuthenticated) {
+  if (isSignedIn && !isPublic && account.isError) {
+    const denied = account.error instanceof ApiError && [401, 403].includes(account.error.status);
+    return <div className="min-h-screen flex flex-col items-center justify-center gap-4 p-8 text-foreground">
+      <h1 className="text-2xl">{denied ? "Acesso não autorizado" : "Não foi possível carregar sua conta"}</h1>
+      <p>{denied ? "Sua sessão está ativa, mas não foi possível acessar os dados desta conta." : "Tente novamente para acessar seus dados."}</p>
+      <button onClick={() => account.refetch()}>Tentar novamente</button>
+      <button onClick={() => signOut({ redirectUrl: basePath || "/" })}>Sair</button>
+    </div>;
+  }
+
+  if (!isSignedIn) {
     return (
       <Switch>
+        <Route path="/" component={Login} />
         <Route path="/login" component={Login} />
+        <Route path="/sign-in/*?" component={SignInPage} />
+        <Route path="/sign-up/*?" component={SignUpPage} />
         <Route path="/portal" component={ClientPortal} />
         <Route path="/catalogo" component={Catalogo} />
-        <Route>{() => <Redirect to="/login" />}</Route>
+        <Route>{() => <Redirect to="/sign-in" />}</Route>
       </Switch>
     );
   }
@@ -118,6 +228,8 @@ function AuthenticatedRoutes() {
   return (
     <Switch>
       <Route path="/login">{() => <Redirect to="/dashboard" />}</Route>
+      <Route path="/sign-in/*?" component={SignInPage} />
+      <Route path="/sign-up/*?" component={SignUpPage} />
       <Route path="/portal" component={ClientPortal} />
       <Route path="/catalogo" component={Catalogo} />
 
@@ -214,17 +326,34 @@ function AuthenticatedRoutes() {
   );
 }
 
-function App() {
+function ClerkProviderWithRoutes() {
+  const [, setLocation] = useLocation();
   return (
+    <ClerkProvider
+      publishableKey={clerkPubKey}
+      proxyUrl={clerkProxyUrl}
+      appearance={clerkAppearance}
+      signInUrl={`${basePath}/sign-in`}
+      signUpUrl={`${basePath}/sign-up`}
+      signInFallbackRedirectUrl={`${basePath}/dashboard`}
+      signUpFallbackRedirectUrl={`${basePath}/dashboard`}
+      localization={ptBR}
+      routerPush={(to) => setLocation(stripBase(to))}
+      routerReplace={(to) => setLocation(stripBase(to), { replace: true })}
+    >
     <QueryClientProvider client={queryClient}>
+      <ClerkQueryClientCacheInvalidator />
       <TooltipProvider>
-        <WouterRouter>
           <AuthenticatedRoutes />
-        </WouterRouter>
         <Toaster />
       </TooltipProvider>
     </QueryClientProvider>
+    </ClerkProvider>
   );
+}
+
+function App() {
+  return <WouterRouter base={basePath}><ClerkProviderWithRoutes /></WouterRouter>;
 }
 
 export default App;

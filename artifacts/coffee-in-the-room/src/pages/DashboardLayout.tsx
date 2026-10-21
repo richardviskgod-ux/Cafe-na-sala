@@ -1,3 +1,4 @@
+import { customFetch } from "@workspace/api-client-react";
 import { useEffect, useState, useRef, useCallback } from "react";
 import { Link, useLocation } from "wouter";
 import {
@@ -21,7 +22,7 @@ import { CurrencyWidget } from "@/components/CurrencyWidget";
 import { FeedbackModal } from "@/components/FeedbackButton";
 import { AlertsBell } from "@/components/AlertsBell";
 import { useQuery } from "@tanstack/react-query";
-import { useAuth } from "@workspace/replit-auth-web";
+import { useUser, useClerk } from "@clerk/react";
 import { useListClients, useListCashFlow } from "@workspace/api-client-react";
 import { useToast } from "@/hooks/use-toast";
 import { formatCurrency } from "@/lib/utils";
@@ -270,9 +271,11 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
     });
   }
   const panelRef = useRef<HTMLDivElement>(null);
-  const { user, logout } = useAuth();
+  const { user } = useUser();
+  const { signOut } = useClerk();
+  const logout = () => signOut({ redirectUrl: import.meta.env.BASE_URL });
 
-  const userId = user?.id ?? null;
+  const userId = user?.externalId ?? user?.id ?? null;
   const [hiddenTabs, setHiddenTabs] = useState<string[]>([]);
   const [lockedTabs, setLockedTabs] = useState<string[]>([]);
   const [sessionUnlocked, setSessionUnlocked] = useState<string[]>([]);
@@ -337,11 +340,11 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
     setPinVerifying(true);
     setPinError("");
     try {
-      const r = await fetch(`${DASH_BASE}/api/settings/pin/verify`, {
+      const r = await customFetch(`${DASH_BASE}/api/settings/pin/verify`, { ...({
         method: "POST", credentials: "include",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ pin: pinInput }),
-      });
+      }), responseType: "response" });
       const data = await r.json();
       if (data.ok) {
         if (pinModal.onSuccess) {
@@ -370,7 +373,7 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
   const { data: cashflow = [] } = useListCashFlow();
   const { data: storeSettings } = useQuery<{ hasOwnerPin?: boolean } | null>({
     queryKey: ["settings"],
-    queryFn: async () => { const r = await fetch(`${DASH_BASE}/api/settings`, { credentials: "include" }); return r.ok ? r.json() : null; },
+    queryFn: async () => { const r = await customFetch(`${DASH_BASE}/api/settings`, { ...({ credentials: "include" }), responseType: "response" }); return r.ok ? r.json() : null; },
     staleTime: 60_000, retry: false,
   });
   const hasOwnerPin = !!storeSettings?.hasOwnerPin;
@@ -416,7 +419,7 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
   const update = (patch: Partial<CustomSettings>) => setSettings(s => ({ ...s, ...patch }));
   const resetSettings = () => setSettings(defaults);
 
-  const displayName = [user?.firstName, user?.lastName].filter(Boolean).join(" ") || user?.email || "Usuário";
+  const displayName = [user?.firstName, user?.lastName].filter(Boolean).join(" ") || user?.primaryEmailAddress?.emailAddress || "Usuário";
 
   return (
     <div
@@ -984,7 +987,7 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
         open={showProfile}
         onClose={() => setShowProfile(false)}
         userName={displayName}
-        userAvatar={user?.profileImageUrl ?? undefined}
+        userAvatar={user?.imageUrl ?? undefined}
       />
       {!onboardingDone && userId && (
         <AuroraOnboarding

@@ -6,6 +6,7 @@
  * OpenAPI spec version: 0.1.0
  */
 
-export interface LogoutSuccess {
-  success: boolean;
+export interface ExchangeRate {
+  bid: string;
+  pctChange: string;
 }

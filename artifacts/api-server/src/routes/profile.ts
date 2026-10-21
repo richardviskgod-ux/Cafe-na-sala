@@ -1,3 +1,4 @@
+import { requireAuth } from "../middlewares/requireAuth";
 import { Router, type IRouter } from "express";
 import { db } from "@workspace/db";
 import { profileTable } from "@workspace/db/schema";
@@ -23,17 +24,15 @@ export async function addPointsToUser(userId: string, points: number) {
   } catch {}
 }
 
-router.get("/profile", async (req, res) => {
-  if (!req.isAuthenticated()) { res.status(401).json({ error: "Unauthorized" }); return; }
-  const profile = await getOrCreateProfile(req.user.id);
+router.get("/profile", requireAuth, async (req, res) => {
+  const profile = await getOrCreateProfile(req.dbUser.id);
   res.json(profile);
 });
 
-router.patch("/profile", async (req, res) => {
-  if (!req.isAuthenticated()) { res.status(401).json({ error: "Unauthorized" }); return; }
+router.patch("/profile", requireAuth, async (req, res) => {
   const { displayName, avatarUrl } = req.body;
   await db.insert(profileTable)
-    .values({ userId: req.user.id, displayName: displayName || null, avatarUrl: avatarUrl || null, points: 0 })
+    .values({ userId: req.dbUser.id, displayName: displayName || null, avatarUrl: avatarUrl || null, points: 0 })
     .onConflictDoUpdate({
       target: profileTable.userId,
       set: {
@@ -42,12 +41,11 @@ router.patch("/profile", async (req, res) => {
         updatedAt: sql`now()`,
       },
     });
-  const profile = await getOrCreateProfile(req.user.id);
+  const profile = await getOrCreateProfile(req.dbUser.id);
   res.json(profile);
 });
 
-router.get("/profile/ranking", async (req, res) => {
-  if (!req.isAuthenticated()) { res.status(401).json({ error: "Unauthorized" }); return; }
+router.get("/profile/ranking", requireAuth, async (req, res) => {
   const profiles = await db.select().from(profileTable).orderBy(sql`${profileTable.points} desc`).limit(10);
   res.json(profiles);
 });

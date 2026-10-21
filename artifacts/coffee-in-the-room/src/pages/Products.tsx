@@ -1,3 +1,4 @@
+import { customFetch } from "@workspace/api-client-react";
 import { useState, useMemo, useRef } from "react";
 import { Plus, Package, Trash2, Zap, Pencil, FileText, AlertTriangle, TrendingUp, Search, Camera, X, ImageOff } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
@@ -23,15 +24,15 @@ type Product = { id: number; name: string; price: number; stock: number; minStoc
 const BASE = import.meta.env.BASE_URL.replace(/\/$/, "");
 
 async function uploadImage(file: File): Promise<string> {
-  const urlRes = await fetch(`${BASE}/api/storage/uploads/request-url`, {
+  const urlRes = await customFetch(`${BASE}/api/storage/uploads/request-url`, { ...({
     method: "POST",
     credentials: "include",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ name: file.name, size: file.size, contentType: file.type }),
-  });
+  }), responseType: "response" });
   if (!urlRes.ok) throw new Error("Falha ao obter URL de upload");
   const { uploadURL, objectPath } = await urlRes.json();
-  const putRes = await fetch(uploadURL, { method: "PUT", headers: { "Content-Type": file.type }, body: file });
+  const putRes = await customFetch(uploadURL, { ...({ method: "PUT", headers: { "Content-Type": file.type }, body: file }), responseType: "response" });
   if (!putRes.ok) throw new Error("Falha ao enviar imagem");
   return objectPath as string;
 }
@@ -145,23 +146,23 @@ export default function Products() {
 
       if (editingProduct) {
         updateProduct.mutate({ id: editingProduct.id, data: baseData });
-        await fetch(`${BASE}/api/products/${editingProduct.id}/extra`, {
+        await customFetch(`${BASE}/api/products/${editingProduct.id}/extra`, { ...({
           method: "PATCH",
           credentials: "include",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(extraData),
-        });
+        }), responseType: "response" });
         refetchProducts();
       } else {
         await new Promise<void>((resolve, reject) => {
           createProduct.mutate({ data: baseData }, {
             onSuccess: async (created: any) => {
-              await fetch(`${BASE}/api/products/${created.id}/extra`, {
+              await customFetch(`${BASE}/api/products/${created.id}/extra`, { ...({
                 method: "PATCH",
                 credentials: "include",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify(extraData),
-              });
+              }), responseType: "response" });
               refetchProducts();
               resolve();
             },

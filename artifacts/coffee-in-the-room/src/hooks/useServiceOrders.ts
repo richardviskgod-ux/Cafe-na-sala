@@ -1,3 +1,4 @@
+import { customFetch } from "@workspace/api-client-react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 
 export type OrderStatus = "pendente" | "em andamento" | "concluído" | "cancelado";
@@ -25,7 +26,7 @@ export interface CreateOrderInput {
 const QUERY_KEY = ["/api/orders"];
 
 async function apiFetch(url: string, options?: RequestInit) {
-  const res = await fetch(url, { credentials: "include", ...options });
+  const res = await customFetch(url, { ...({ credentials: "include", ...options }), responseType: "response" });
   if (!res.ok) {
     const data = await res.json().catch(() => ({}));
     throw new Error(data?.error ?? `Erro ${res.status}`);

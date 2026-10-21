@@ -1,6 +1,7 @@
 import { Router, type IRouter } from "express";
 import healthRouter from "./health";
-import authRouter from "./auth";
+import { requireAuth } from "../middlewares/requireAuth";
+import exchangeRatesRouter from "./exchange_rates";
 import portalRouter from "./portal";
 import catalogRouter from "./catalog";
 import productsRouter from "./products";
@@ -60,9 +61,10 @@ import storageRouter from "./storage";
 const router: IRouter = Router();
 
 router.use(healthRouter);
-router.use(authRouter);
 router.use(portalRouter);
 router.use(catalogRouter);
+router.use(exchangeRatesRouter);
+router.get("/account", requireAuth, (req, res) => { res.json({ id: req.dbUser.id }); });
 router.use(productsRouter);
 router.use(clientsRouter);
 router.use(salesRouter);

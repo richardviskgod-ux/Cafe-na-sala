@@ -1,3 +1,4 @@
+import { requireAuth } from "../middlewares/requireAuth";
 import { Router, type IRouter } from "express";
 import { db, promotionsTable } from "@workspace/db";
 import { eq, and, desc } from "drizzle-orm";
@@ -16,19 +17,17 @@ function fmt(p: typeof promotionsTable.$inferSelect) {
   };
 }
 
-router.get("/promotions", async (req, res) => {
-  if (!req.isAuthenticated()) { res.status(401).json({ error: "Unauthorized" }); return; }
+router.get("/promotions", requireAuth, async (req, res) => {
   const rows = await db.select().from(promotionsTable)
-    .where(eq(promotionsTable.userId, req.user.id)).orderBy(desc(promotionsTable.createdAt));
+    .where(eq(promotionsTable.userId, req.dbUser.id)).orderBy(desc(promotionsTable.createdAt));
   res.json(rows.map(fmt));
 });
 
-router.post("/promotions", async (req, res) => {
-  if (!req.isAuthenticated()) { res.status(401).json({ error: "Unauthorized" }); return; }
+router.post("/promotions", requireAuth, async (req, res) => {
   const { name, description, discountType, discountValue, minPurchase, startDate, endDate, appliesTo } = req.body;
   if (!name || discountValue === undefined) { res.status(400).json({ error: "name e discountValue são obrigatórios" }); return; }
   const [row] = await db.insert(promotionsTable).values({
-    userId: req.user.id, name, description: description || null,
+    userId: req.dbUser.id, name, description: description || null,
     discountType: discountType || "percent", discountValue: String(parseFloat(discountValue)),
     minPurchase: minPurchase ? String(parseFloat(minPurchase)) : "0",
     startDate: startDate || null, endDate: endDate || null,
@@ -37,24 +36,22 @@ router.post("/promotions", async (req, res) => {
   res.status(201).json(fmt(row));
 });
 
-router.patch("/promotions/:id", async (req, res) => {
-  if (!req.isAuthenticated()) { res.status(401).json({ error: "Unauthorized" }); return; }
-  const id = parseInt(req.params.id);
+router.patch("/promotions/:id", requireAuth, async (req, res) => {
+  const id = parseInt(Array.isArray(req.params.id) ? req.params.id[0] : req.params.id);
   const { active, name, description, discountValue, minPurchase, startDate, endDate } = req.body;
   const [row] = await db.update(promotionsTable).set({
     active, name, description,
     discountValue: discountValue !== undefined ? String(parseFloat(discountValue)) : undefined,
     minPurchase: minPurchase !== undefined ? String(parseFloat(minPurchase)) : undefined,
     startDate, endDate, updatedAt: new Date(),
-  }).where(and(eq(promotionsTable.id, id), eq(promotionsTable.userId, req.user.id))).returning();
+  }).where(and(eq(promotionsTable.id, id), eq(promotionsTable.userId, req.dbUser.id))).returning();
   if (!row) { res.status(404).json({ error: "Promoção não encontrada" }); return; }
   res.json(fmt(row));
 });
 
-router.delete("/promotions/:id", async (req, res) => {
-  if (!req.isAuthenticated()) { res.status(401).json({ error: "Unauthorized" }); return; }
-  const id = parseInt(req.params.id);
-  await db.delete(promotionsTable).where(and(eq(promotionsTable.id, id), eq(promotionsTable.userId, req.user.id)));
+router.delete("/promotions/:id", requireAuth, async (req, res) => {
+  const id = parseInt(Array.isArray(req.params.id) ? req.params.id[0] : req.params.id);
+  await db.delete(promotionsTable).where(and(eq(promotionsTable.id, id), eq(promotionsTable.userId, req.dbUser.id)));
   res.json({ success: true });
 });
 

@@ -1,3 +1,4 @@
+import { customFetch } from "@workspace/api-client-react";
 import { useState, useMemo, useRef, useEffect } from "react";
 import { DashboardLayout } from "./DashboardLayout";
 import { Card, CardContent } from "@/components/ui/card";
@@ -17,16 +18,16 @@ import QRCodeLib from "qrcode";
 
 const BASE = import.meta.env.BASE_URL.replace(/\/$/, "");
 async function apiFetch(path: string) {
-  const r = await fetch(`${BASE}${path}`, { credentials: "include" });
+  const r = await customFetch(`${BASE}${path}`, { ...({ credentials: "include" }), responseType: "response" });
   if (!r.ok) throw new Error(await r.text());
   return r.json();
 }
 async function apiPost(path: string, body: unknown) {
-  const r = await fetch(`${BASE}${path}`, {
+  const r = await customFetch(`${BASE}${path}`, { ...({
     method: "POST", credentials: "include",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),
-  });
+  }), responseType: "response" });
   if (!r.ok) throw new Error(await r.text());
   return r.json();
 }
@@ -165,11 +166,11 @@ export default function PDV() {
     if (subtotal <= 0) { toast({ title: "Adicione itens ao carrinho primeiro", variant: "destructive" }); return; }
     setCouponLoading(true);
     try {
-      const r = await fetch(`${BASE}/api/coupons/validate`, {
+      const r = await customFetch(`${BASE}/api/coupons/validate`, { ...({
         method: "POST", credentials: "include",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ code: coupon.code, orderValue: subtotal }),
-      });
+      }), responseType: "response" });
       const data = await r.json();
       if (!r.ok) { toast({ title: data.error || "Cupom inválido", variant: "destructive" }); return; }
       setDiscount(data.discount.toFixed(2));

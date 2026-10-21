@@ -1,3 +1,4 @@
+import { requireAuth } from "../middlewares/requireAuth";
 import { Router, type IRouter } from "express";
 import { db, calendarEventsTable } from "@workspace/db";
 import { and, eq } from "drizzle-orm";
@@ -16,19 +17,17 @@ function fmt(e: typeof calendarEventsTable.$inferSelect) {
   };
 }
 
-router.get("/events", async (req, res) => {
-  if (!req.isAuthenticated()) { res.status(401).json({ error: "Unauthorized" }); return; }
+router.get("/events", requireAuth, async (req, res) => {
   const rows = await db.select().from(calendarEventsTable)
-    .where(eq(calendarEventsTable.userId, req.user.id));
+    .where(eq(calendarEventsTable.userId, req.dbUser.id));
   res.json(rows.map(fmt));
 });
 
-router.post("/events", async (req, res) => {
-  if (!req.isAuthenticated()) { res.status(401).json({ error: "Unauthorized" }); return; }
+router.post("/events", requireAuth, async (req, res) => {
   const { title, amount, type, notes, date } = req.body;
   if (!title || !date) { res.status(400).json({ error: "Título e data são obrigatórios" }); return; }
   const [row] = await db.insert(calendarEventsTable).values({
-    userId: req.user.id,
+    userId: req.dbUser.id,
     title,
     amount: amount ? String(parseFloat(amount)) : null,
     type: type || "reminder",
@@ -38,10 +37,9 @@ router.post("/events", async (req, res) => {
   res.status(201).json(fmt(row));
 });
 
-router.delete("/events/:id", async (req, res) => {
-  if (!req.isAuthenticated()) { res.status(401).json({ error: "Unauthorized" }); return; }
-  const id = parseInt(req.params.id);
-  await db.delete(calendarEventsTable).where(and(eq(calendarEventsTable.id, id), eq(calendarEventsTable.userId, req.user.id)));
+router.delete("/events/:id", requireAuth, async (req, res) => {
+  const id = parseInt(Array.isArray(req.params.id) ? req.params.id[0] : req.params.id);
+  await db.delete(calendarEventsTable).where(and(eq(calendarEventsTable.id, id), eq(calendarEventsTable.userId, req.dbUser.id)));
   res.json({ success: true });
 });
 

@@ -1,3 +1,4 @@
+import { requireAuth } from "../middlewares/requireAuth";
 import { Router, type IRouter } from "express";
 import { db, documentsTable } from "@workspace/db";
 import { eq, and, desc } from "drizzle-orm";
@@ -12,39 +13,35 @@ function fmt(r: typeof documentsTable.$inferSelect) {
   };
 }
 
-router.get("/documents", async (req, res) => {
-  if (!req.isAuthenticated()) { res.status(401).json({ error: "Unauthorized" }); return; }
-  const rows = await db.select().from(documentsTable).where(eq(documentsTable.userId, req.user.id)).orderBy(desc(documentsTable.createdAt));
+router.get("/documents", requireAuth, async (req, res) => {
+  const rows = await db.select().from(documentsTable).where(eq(documentsTable.userId, req.dbUser.id)).orderBy(desc(documentsTable.createdAt));
   res.json(rows.map(fmt));
 });
 
-router.post("/documents", async (req, res) => {
-  if (!req.isAuthenticated()) { res.status(401).json({ error: "Unauthorized" }); return; }
+router.post("/documents", requireAuth, async (req, res) => {
   const { title, category, description, url, expiresAt, status, tags } = req.body;
   if (!title) { res.status(400).json({ error: "title é obrigatório" }); return; }
   const [row] = await db.insert(documentsTable).values({
-    userId: req.user.id, title, category: category || "Outro",
+    userId: req.dbUser.id, title, category: category || "Outro",
     description: description || null, url: url || null,
     expiresAt: expiresAt || null, status: status || "active", tags: tags || null,
   }).returning();
   res.status(201).json(fmt(row));
 });
 
-router.patch("/documents/:id", async (req, res) => {
-  if (!req.isAuthenticated()) { res.status(401).json({ error: "Unauthorized" }); return; }
-  const id = parseInt(req.params.id);
+router.patch("/documents/:id", requireAuth, async (req, res) => {
+  const id = parseInt(Array.isArray(req.params.id) ? req.params.id[0] : req.params.id);
   const updates: any = {};
   ["title", "category", "description", "url", "expiresAt", "status", "tags"].forEach(f => {
     if (req.body[f] !== undefined) updates[f] = req.body[f] || null;
   });
-  const [row] = await db.update(documentsTable).set(updates).where(and(eq(documentsTable.id, id), eq(documentsTable.userId, req.user.id))).returning();
+  const [row] = await db.update(documentsTable).set(updates).where(and(eq(documentsTable.id, id), eq(documentsTable.userId, req.dbUser.id))).returning();
   if (!row) { res.status(404).json({ error: "Documento não encontrado" }); return; }
   res.json(fmt(row));
 });
 
-router.delete("/documents/:id", async (req, res) => {
-  if (!req.isAuthenticated()) { res.status(401).json({ error: "Unauthorized" }); return; }
-  await db.delete(documentsTable).where(and(eq(documentsTable.id, parseInt(req.params.id)), eq(documentsTable.userId, req.user.id)));
+router.delete("/documents/:id", requireAuth, async (req, res) => {
+  await db.delete(documentsTable).where(and(eq(documentsTable.id, parseInt(Array.isArray(req.params.id) ? req.params.id[0] : req.params.id)), eq(documentsTable.userId, req.dbUser.id)));
   res.json({ success: true });
 });
 

@@ -1,3 +1,4 @@
+import { requireAuth } from "../middlewares/requireAuth";
 import { Router } from "express";
 import { openai } from "@workspace/integrations-openai-ai-server";
 import { db } from "@workspace/db";
@@ -143,35 +144,32 @@ async function streamAI(
   res.end();
 }
 
-router.post("/ai/chat", async (req, res) => {
-  if (!req.isAuthenticated()) { res.status(401).json({ error: "Unauthorized" }); return; }
+router.post("/ai/chat", requireAuth, async (req, res) => {
   try {
     const { messages } = req.body as { messages: Array<{ role: "user" | "assistant"; content: string }> };
     if (!Array.isArray(messages) || messages.length === 0) { res.status(400).json({ error: "messages array required" }); return; }
     await streamAI(res, SYSTEM_PROMPT, messages, 800);
   } catch (err) {
-    console.error("AI chat error:", err);
+    req.log.error({ err: err }, "AI chat error:");
     res.write(`data: ${JSON.stringify({ error: "Erro ao processar resposta da IA" })}\n\n`);
     res.end();
   }
 });
 
-router.post("/ai/specialist", async (req, res) => {
-  if (!req.isAuthenticated()) { res.status(401).json({ error: "Unauthorized" }); return; }
+router.post("/ai/specialist", requireAuth, async (req, res) => {
   try {
     const { specialistId, messages } = req.body as { specialistId: string; messages: Array<{ role: "user" | "assistant"; content: string }> };
     if (!Array.isArray(messages) || messages.length === 0) { res.status(400).json({ error: "messages array required" }); return; }
     const systemPrompt = SPECIALIST_PROMPTS[specialistId] || SYSTEM_PROMPT;
     await streamAI(res, systemPrompt, messages);
   } catch (err) {
-    console.error("AI specialist error:", err);
+    req.log.error({ err: err }, "AI specialist error:");
     res.write(`data: ${JSON.stringify({ error: "Erro ao processar resposta do especialista" })}\n\n`);
     res.end();
   }
 });
 
-router.post("/ai/marketing", async (req, res) => {
-  if (!req.isAuthenticated()) { res.status(401).json({ error: "Unauthorized" }); return; }
+router.post("/ai/marketing", requireAuth, async (req, res) => {
   try {
     const { type, details, tone } = req.body as { type: string; details: string; tone?: string };
     const systemPrompt = `Você é um especialista em copywriting e marketing digital para pequenas empresas brasileiras. Crie conteúdo persuasivo, autêntico e pronto para usar. Responda APENAS com o conteúdo, sem explicações. Use emojis nas redes sociais.`;
@@ -197,16 +195,15 @@ router.post("/ai/marketing", async (req, res) => {
     const maxTok = type === "todas" ? 2000 : 800;
     await streamAI(res, systemPrompt, [{ role: "user", content: userMessage }], maxTok);
   } catch (err) {
-    console.error("AI marketing error:", err);
+    req.log.error({ err: err }, "AI marketing error:");
     res.write(`data: ${JSON.stringify({ error: "Erro ao gerar conteúdo de marketing" })}\n\n`);
     res.end();
   }
 });
 
-router.post("/ai/diagnostico", async (req, res) => {
-  if (!req.isAuthenticated()) { res.status(401).json({ error: "Unauthorized" }); return; }
+router.post("/ai/diagnostico", requireAuth, async (req, res) => {
   try {
-    const uid = req.user.id;
+    const uid = req.dbUser.id;
     const thirtyDaysAgo = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
 
     const [sales, cashflow, orders, bills, products] = await Promise.all([
@@ -332,7 +329,7 @@ Seja específico com números dos dados fornecidos. Não use linguagem genérica
 
     await streamAI(res, systemPrompt, [{ role: "user", content: dataContext }], 3000, "gpt-4.1");
   } catch (err) {
-    console.error("AI diagnostico error:", err);
+    req.log.error({ err: err }, "AI diagnostico error:");
     res.write(`data: ${JSON.stringify({ error: "Erro ao gerar diagnóstico" })}\n\n`);
     res.end();
   }

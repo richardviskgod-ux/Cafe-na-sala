@@ -1,3 +1,4 @@
+import { requireAuth } from "../middlewares/requireAuth";
 import { Router, type IRouter } from "express";
 import { db, checklistsTable } from "@workspace/db";
 import { eq, and } from "drizzle-orm";
@@ -16,30 +17,27 @@ function fmt(r: typeof checklistsTable.$inferSelect) {
   };
 }
 
-router.get("/checklists", async (req, res) => {
-  if (!req.isAuthenticated()) { res.status(401).json({ error: "Unauthorized" }); return; }
-  const rows = await db.select().from(checklistsTable).where(eq(checklistsTable.userId, req.user.id));
+router.get("/checklists", requireAuth, async (req, res) => {
+  const rows = await db.select().from(checklistsTable).where(eq(checklistsTable.userId, req.dbUser.id));
   res.json(rows.map(fmt));
 });
 
-router.post("/checklists", async (req, res) => {
-  if (!req.isAuthenticated()) { res.status(401).json({ error: "Unauthorized" }); return; }
+router.post("/checklists", requireAuth, async (req, res) => {
   const { title, description, category, items, recurring, frequency } = req.body;
   if (!title || !items) { res.status(400).json({ error: "title e items são obrigatórios" }); return; }
   const [row] = await db.insert(checklistsTable).values({
-    userId: req.user.id, title, description: description || null, category: category || "Outro",
+    userId: req.dbUser.id, title, description: description || null, category: category || "Outro",
     items: items, recurring: recurring || false, frequency: frequency || "daily",
   }).returning();
   res.status(201).json(fmt(row));
 });
 
 // Toggle item
-router.patch("/checklists/:id/items/:itemId", async (req, res) => {
-  if (!req.isAuthenticated()) { res.status(401).json({ error: "Unauthorized" }); return; }
-  const id = parseInt(req.params.id);
+router.patch("/checklists/:id/items/:itemId", requireAuth, async (req, res) => {
+  const id = parseInt(Array.isArray(req.params.id) ? req.params.id[0] : req.params.id);
   const { itemId } = req.params;
   const { done } = req.body;
-  const [checklist] = await db.select().from(checklistsTable).where(and(eq(checklistsTable.id, id), eq(checklistsTable.userId, req.user.id)));
+  const [checklist] = await db.select().from(checklistsTable).where(and(eq(checklistsTable.id, id), eq(checklistsTable.userId, req.dbUser.id)));
   if (!checklist) { res.status(404).json({ error: "Checklist não encontrado" }); return; }
   const items = ((checklist.items as ChecklistItem[]) || []).map(i => i.id === itemId ? { ...i, done } : i);
   const [row] = await db.update(checklistsTable).set({ items }).where(eq(checklistsTable.id, id)).returning();
@@ -47,10 +45,9 @@ router.patch("/checklists/:id/items/:itemId", async (req, res) => {
 });
 
 // Reset checklist
-router.post("/checklists/:id/reset", async (req, res) => {
-  if (!req.isAuthenticated()) { res.status(401).json({ error: "Unauthorized" }); return; }
-  const id = parseInt(req.params.id);
-  const [checklist] = await db.select().from(checklistsTable).where(and(eq(checklistsTable.id, id), eq(checklistsTable.userId, req.user.id)));
+router.post("/checklists/:id/reset", requireAuth, async (req, res) => {
+  const id = parseInt(Array.isArray(req.params.id) ? req.params.id[0] : req.params.id);
+  const [checklist] = await db.select().from(checklistsTable).where(and(eq(checklistsTable.id, id), eq(checklistsTable.userId, req.dbUser.id)));
   if (!checklist) { res.status(404).json({ error: "Checklist não encontrado" }); return; }
   const items = ((checklist.items as ChecklistItem[]) || []).map(i => ({ ...i, done: false }));
   const today = new Date().toISOString().substring(0, 10);
@@ -58,9 +55,8 @@ router.post("/checklists/:id/reset", async (req, res) => {
   res.json(fmt(row));
 });
 
-router.delete("/checklists/:id", async (req, res) => {
-  if (!req.isAuthenticated()) { res.status(401).json({ error: "Unauthorized" }); return; }
-  await db.delete(checklistsTable).where(and(eq(checklistsTable.id, parseInt(req.params.id)), eq(checklistsTable.userId, req.user.id)));
+router.delete("/checklists/:id", requireAuth, async (req, res) => {
+  await db.delete(checklistsTable).where(and(eq(checklistsTable.id, parseInt(Array.isArray(req.params.id) ? req.params.id[0] : req.params.id)), eq(checklistsTable.userId, req.dbUser.id)));
   res.json({ success: true });
 });
 

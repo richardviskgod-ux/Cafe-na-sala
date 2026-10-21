@@ -1,3 +1,4 @@
+import { requireAuth } from "../middlewares/requireAuth";
 import { Router, type IRouter } from "express";
 import { db, cashFlowTable } from "@workspace/db";
 import { and, eq, desc } from "drizzle-orm";
@@ -18,20 +19,18 @@ function fmt(c: typeof cashFlowTable.$inferSelect) {
   };
 }
 
-router.get("/cashflow", async (req, res) => {
-  if (!req.isAuthenticated()) { res.status(401).json({ error: "Unauthorized" }); return; }
+router.get("/cashflow", requireAuth, async (req, res) => {
   const rows = await db.select().from(cashFlowTable)
-    .where(eq(cashFlowTable.userId, req.user.id))
+    .where(eq(cashFlowTable.userId, req.dbUser.id))
     .orderBy(desc(cashFlowTable.date));
   res.json(rows.map(fmt));
 });
 
-router.post("/cashflow", async (req, res) => {
-  if (!req.isAuthenticated()) { res.status(401).json({ error: "Unauthorized" }); return; }
+router.post("/cashflow", requireAuth, async (req, res) => {
   const { type, amount, description, paymentMethod, category, source } = req.body;
   if (!type || !amount || !description) { res.status(400).json({ error: "Campos obrigatórios faltando" }); return; }
   const [row] = await db.insert(cashFlowTable).values({
-    userId: req.user.id,
+    userId: req.dbUser.id,
     type,
     amount: String(parseFloat(amount)),
     description,
@@ -42,10 +41,9 @@ router.post("/cashflow", async (req, res) => {
   res.status(201).json(fmt(row));
 });
 
-router.delete("/cashflow/:id", async (req, res) => {
-  if (!req.isAuthenticated()) { res.status(401).json({ error: "Unauthorized" }); return; }
-  const id = parseInt(req.params.id);
-  await db.delete(cashFlowTable).where(and(eq(cashFlowTable.id, id), eq(cashFlowTable.userId, req.user.id)));
+router.delete("/cashflow/:id", requireAuth, async (req, res) => {
+  const id = parseInt(Array.isArray(req.params.id) ? req.params.id[0] : req.params.id);
+  await db.delete(cashFlowTable).where(and(eq(cashFlowTable.id, id), eq(cashFlowTable.userId, req.dbUser.id)));
   res.json({ success: true });
 });
 

@@ -1,3 +1,4 @@
+import { requireAuth } from "../middlewares/requireAuth";
 import { Router, type IRouter } from "express";
 import { db, loyaltyTable } from "@workspace/db";
 import { eq, and, desc } from "drizzle-orm";
@@ -20,30 +21,27 @@ function fmt(r: typeof loyaltyTable.$inferSelect) {
   };
 }
 
-router.get("/loyalty", async (req, res) => {
-  if (!req.isAuthenticated()) { res.status(401).json({ error: "Unauthorized" }); return; }
-  const rows = await db.select().from(loyaltyTable).where(eq(loyaltyTable.userId, req.user.id)).orderBy(desc(loyaltyTable.points));
+router.get("/loyalty", requireAuth, async (req, res) => {
+  const rows = await db.select().from(loyaltyTable).where(eq(loyaltyTable.userId, req.dbUser.id)).orderBy(desc(loyaltyTable.points));
   res.json(rows.map(fmt));
 });
 
-router.post("/loyalty", async (req, res) => {
-  if (!req.isAuthenticated()) { res.status(401).json({ error: "Unauthorized" }); return; }
+router.post("/loyalty", requireAuth, async (req, res) => {
   const { clientId, clientName, points, totalSpent, joinDate, notes } = req.body;
   if (!clientName) { res.status(400).json({ error: "clientName é obrigatório" }); return; }
   const pts = parseInt(points) || 0;
   const [row] = await db.insert(loyaltyTable).values({
-    userId: req.user.id, clientId: clientId || null, clientName,
+    userId: req.dbUser.id, clientId: clientId || null, clientName,
     points: pts, totalSpent: (totalSpent || 0).toString(), tier: getTier(pts),
     joinDate: joinDate || new Date().toISOString().substring(0, 10), notes: notes || null,
   }).returning();
   res.status(201).json(fmt(row));
 });
 
-router.post("/loyalty/:id/points", async (req, res) => {
-  if (!req.isAuthenticated()) { res.status(401).json({ error: "Unauthorized" }); return; }
-  const id = parseInt(req.params.id);
+router.post("/loyalty/:id/points", requireAuth, async (req, res) => {
+  const id = parseInt(Array.isArray(req.params.id) ? req.params.id[0] : req.params.id);
   const { amount } = req.body;
-  const [existing] = await db.select().from(loyaltyTable).where(and(eq(loyaltyTable.id, id), eq(loyaltyTable.userId, req.user.id)));
+  const [existing] = await db.select().from(loyaltyTable).where(and(eq(loyaltyTable.id, id), eq(loyaltyTable.userId, req.dbUser.id)));
   if (!existing) { res.status(404).json({ error: "Registro não encontrado" }); return; }
   const newPoints = existing.points + (parseInt(amount) || 0);
   const today = new Date().toISOString().substring(0, 10);
@@ -51,9 +49,8 @@ router.post("/loyalty/:id/points", async (req, res) => {
   res.json(fmt(row));
 });
 
-router.patch("/loyalty/:id", async (req, res) => {
-  if (!req.isAuthenticated()) { res.status(401).json({ error: "Unauthorized" }); return; }
-  const id = parseInt(req.params.id);
+router.patch("/loyalty/:id", requireAuth, async (req, res) => {
+  const id = parseInt(Array.isArray(req.params.id) ? req.params.id[0] : req.params.id);
   const updates: any = {};
   ["clientName", "points", "totalSpent", "joinDate", "notes"].forEach(f => {
     if (req.body[f] !== undefined) {
@@ -62,14 +59,13 @@ router.patch("/loyalty/:id", async (req, res) => {
     }
   });
   if (updates.points !== undefined) updates.tier = getTier(updates.points);
-  const [row] = await db.update(loyaltyTable).set(updates).where(and(eq(loyaltyTable.id, id), eq(loyaltyTable.userId, req.user.id))).returning();
+  const [row] = await db.update(loyaltyTable).set(updates).where(and(eq(loyaltyTable.id, id), eq(loyaltyTable.userId, req.dbUser.id))).returning();
   if (!row) { res.status(404).json({ error: "Não encontrado" }); return; }
   res.json(fmt(row));
 });
 
-router.delete("/loyalty/:id", async (req, res) => {
-  if (!req.isAuthenticated()) { res.status(401).json({ error: "Unauthorized" }); return; }
-  await db.delete(loyaltyTable).where(and(eq(loyaltyTable.id, parseInt(req.params.id)), eq(loyaltyTable.userId, req.user.id)));
+router.delete("/loyalty/:id", requireAuth, async (req, res) => {
+  await db.delete(loyaltyTable).where(and(eq(loyaltyTable.id, parseInt(Array.isArray(req.params.id) ? req.params.id[0] : req.params.id)), eq(loyaltyTable.userId, req.dbUser.id)));
   res.json({ success: true });
 });
 

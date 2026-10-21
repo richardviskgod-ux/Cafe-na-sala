@@ -1,3 +1,4 @@
+import { customFetch } from "@workspace/api-client-react";
 import { useState, useEffect } from "react";
 import { DashboardLayout } from "./DashboardLayout";
 import { useQuery } from "@tanstack/react-query";
@@ -56,7 +57,7 @@ export default function AssinarPlano() {
   const { data: settings } = useQuery<any>({
     queryKey: ["settings"],
     queryFn: async () => {
-      const r = await fetch(`${BASE}/api/settings`, { credentials: "include" });
+      const r = await customFetch(`${BASE}/api/settings`, { ...({ credentials: "include" }), responseType: "response" });
       if (!r.ok) return {};
       return r.json();
     },

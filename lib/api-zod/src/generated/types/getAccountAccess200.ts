@@ -5,8 +5,7 @@
  * Coffee in the Room API
  * OpenAPI spec version: 0.1.0
  */
-import type { AuthUser } from "./authUser";
 
-export interface AuthUserEnvelope {
-  user: AuthUser | null;
-}
+export type GetAccountAccess200 = {
+  id: string;
+};

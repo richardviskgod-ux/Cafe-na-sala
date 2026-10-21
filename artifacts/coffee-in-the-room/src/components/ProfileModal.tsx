@@ -1,3 +1,4 @@
+import { customFetch } from "@workspace/api-client-react";
 import { useState, useEffect, useRef } from "react";
 import { X, Camera, Edit2, Save, Star, Trophy, Loader2, Upload } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -82,7 +83,7 @@ export function ProfileModal({ open, onClose, userName, userAvatar }: Props) {
   useEffect(() => {
     if (!open) return;
     setLoading(true);
-    fetch(`${BASE}/api/profile`, { credentials: "include" })
+    customFetch(`${BASE}/api/profile`, { ...({ credentials: "include" }), responseType: "response" })
       .then(r => r.json())
       .then(data => {
         setProfile(data);
@@ -98,12 +99,12 @@ export function ProfileModal({ open, onClose, userName, userAvatar }: Props) {
     setSaving(true);
     try {
       const base64 = await resizeImage(file);
-      const res = await fetch(`${BASE}/api/profile`, {
+      const res = await customFetch(`${BASE}/api/profile`, { ...({
         method: "PATCH",
         credentials: "include",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ avatarUrl: base64, displayName: profile?.displayName }),
-      });
+      }), responseType: "response" });
       const updated = await res.json();
       setProfile(updated);
       toast({ title: "Foto atualizada!" });
@@ -115,12 +116,12 @@ export function ProfileModal({ open, onClose, userName, userAvatar }: Props) {
     if (!editName.trim()) return;
     setSaving(true);
     try {
-      const res = await fetch(`${BASE}/api/profile`, {
+      const res = await customFetch(`${BASE}/api/profile`, { ...({
         method: "PATCH",
         credentials: "include",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ displayName: editName.trim(), avatarUrl: profile?.avatarUrl }),
-      });
+      }), responseType: "response" });
       const updated = await res.json();
       setProfile(updated);
       setEditing(false);

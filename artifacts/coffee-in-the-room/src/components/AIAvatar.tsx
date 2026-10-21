@@ -1,3 +1,4 @@
+import { customFetch } from "@workspace/api-client-react";
 import { useState, useRef, useEffect } from "react";
 import { cn } from "@/lib/utils";
 import { X, Send, Sparkles, Loader2, RotateCcw } from "lucide-react";
@@ -20,12 +21,12 @@ async function streamSSE(
   onError: (m: string) => void
 ) {
   try {
-    const res = await fetch(`${BASE}/api/ai/chat`, {
+    const res = await customFetch(`${BASE}/api/ai/chat`, { ...({
       method: "POST",
       headers: { "Content-Type": "application/json" },
       credentials: "include",
       body: JSON.stringify(body),
-    });
+    }), responseType: "response" });
     if (!res.ok || !res.body) { onError("Erro na IA"); return; }
     const reader = res.body.getReader();
     const dec = new TextDecoder();

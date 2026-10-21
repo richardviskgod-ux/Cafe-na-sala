@@ -1,3 +1,4 @@
+import { customFetch } from "@workspace/api-client-react";
 import { useState, useRef, useEffect } from "react";
 import { DashboardLayout } from "./DashboardLayout";
 import { Card, CardContent } from "@/components/ui/card";
@@ -103,12 +104,12 @@ async function streamSSE(
   onDone: () => void,
   onError: (msg: string) => void
 ) {
-  const res = await fetch(url, {
+  const res = await customFetch(url, { ...({
     method: "POST",
     headers: { "Content-Type": "application/json" },
     credentials: "include",
     body: JSON.stringify(body),
-  });
+  }), responseType: "response" });
   if (!res.ok || !res.body) { onError("Erro na conexão com a IA"); return; }
   const reader = res.body.getReader();
   const dec = new TextDecoder();

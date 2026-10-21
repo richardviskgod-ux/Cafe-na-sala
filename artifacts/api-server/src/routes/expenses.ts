@@ -1,3 +1,4 @@
+import { requireAuth } from "../middlewares/requireAuth";
 import { Router, type IRouter } from "express";
 import { db, expensesTable, cashFlowTable } from "@workspace/db";
 import { eq, and, desc } from "drizzle-orm";
@@ -21,22 +22,20 @@ function fmt(e: typeof expensesTable.$inferSelect) {
   };
 }
 
-router.get("/expenses", async (req, res) => {
-  if (!req.isAuthenticated()) { res.status(401).json({ error: "Unauthorized" }); return; }
+router.get("/expenses", requireAuth, async (req, res) => {
   const rows = await db.select().from(expensesTable)
-    .where(eq(expensesTable.userId, req.user.id))
+    .where(eq(expensesTable.userId, req.dbUser.id))
     .orderBy(desc(expensesTable.date));
   res.json(rows.map(fmt));
 });
 
-router.post("/expenses", async (req, res) => {
-  if (!req.isAuthenticated()) { res.status(401).json({ error: "Unauthorized" }); return; }
+router.post("/expenses", requireAuth, async (req, res) => {
   const { category, description, amount, date, paymentMethod, supplierId, supplierName, notes, recurring, recurringCycle } = req.body;
   if (!category || !description || !amount || !date) {
     res.status(400).json({ error: "category, description, amount e date são obrigatórios" }); return;
   }
   const [row] = await db.insert(expensesTable).values({
-    userId: req.user.id, category, description, amount: String(parseFloat(amount)),
+    userId: req.dbUser.id, category, description, amount: String(parseFloat(amount)),
     date, paymentMethod: paymentMethod || null, supplierId: supplierId || null,
     supplierName: supplierName || null, notes: notes || null,
     recurring: !!recurring, recurringCycle: recurringCycle || null,
@@ -44,7 +43,7 @@ router.post("/expenses", async (req, res) => {
 
   // Auto-lançamento no Fluxo de Caixa
   await db.insert(cashFlowTable).values({
-    userId: req.user.id,
+    userId: req.dbUser.id,
     type: "expense",
     amount: String(parseFloat(amount)),
     description: `Despesa: ${description}${supplierName ? ` — ${supplierName}` : ""}`,
@@ -56,22 +55,20 @@ router.post("/expenses", async (req, res) => {
   res.status(201).json(fmt(row));
 });
 
-router.patch("/expenses/:id", async (req, res) => {
-  if (!req.isAuthenticated()) { res.status(401).json({ error: "Unauthorized" }); return; }
-  const id = parseInt(req.params.id);
+router.patch("/expenses/:id", requireAuth, async (req, res) => {
+  const id = parseInt(Array.isArray(req.params.id) ? req.params.id[0] : req.params.id);
   const { category, description, amount, date, paymentMethod, notes } = req.body;
   const [row] = await db.update(expensesTable).set({
     category, description, amount: amount ? String(parseFloat(amount)) : undefined,
     date, paymentMethod: paymentMethod || null, notes: notes || null,
-  }).where(and(eq(expensesTable.id, id), eq(expensesTable.userId, req.user.id))).returning();
+  }).where(and(eq(expensesTable.id, id), eq(expensesTable.userId, req.dbUser.id))).returning();
   if (!row) { res.status(404).json({ error: "Despesa não encontrada" }); return; }
   res.json(fmt(row));
 });
 
-router.delete("/expenses/:id", async (req, res) => {
-  if (!req.isAuthenticated()) { res.status(401).json({ error: "Unauthorized" }); return; }
-  const id = parseInt(req.params.id);
-  await db.delete(expensesTable).where(and(eq(expensesTable.id, id), eq(expensesTable.userId, req.user.id)));
+router.delete("/expenses/:id", requireAuth, async (req, res) => {
+  const id = parseInt(Array.isArray(req.params.id) ? req.params.id[0] : req.params.id);
+  await db.delete(expensesTable).where(and(eq(expensesTable.id, id), eq(expensesTable.userId, req.dbUser.id)));
   res.json({ success: true });
 });
 

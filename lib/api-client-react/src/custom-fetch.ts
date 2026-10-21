@@ -1,5 +1,5 @@
 export type CustomFetchOptions = RequestInit & {
-  responseType?: "json" | "text" | "blob" | "auto";
+  responseType?: "json" | "text" | "blob" | "auto" | "response";
 };
 
 export type ErrorType<T = unknown> = ApiError<T>;
@@ -271,6 +271,14 @@ async function parseSuccessBody(
   }
 }
 
+export function customFetch(
+  input: RequestInfo | URL,
+  options: CustomFetchOptions & { responseType: "response" },
+): Promise<Response>;
+export function customFetch<T = unknown>(
+  input: RequestInfo | URL,
+  options?: CustomFetchOptions,
+): Promise<T>;
 export async function customFetch<T = unknown>(
   input: RequestInfo | URL,
   options: CustomFetchOptions = {},
@@ -299,7 +307,11 @@ export async function customFetch<T = unknown>(
 
   const requestInfo = { method, url: resolveUrl(input) };
 
-  const response = await fetch(input, { ...init, method, headers });
+  const response = await fetch(input, { credentials: "same-origin", ...init, method, headers });
+
+  // Streaming AI, uploads, and callers with status-specific handling still use
+  // this canonical cookie-based request path without consuming the body twice.
+  if (responseType === "response") return response as T;
 
   if (!response.ok) {
     const errorData = await parseErrorBody(response, method);

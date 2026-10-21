@@ -1,3 +1,4 @@
+import { customFetch } from "@workspace/api-client-react";
 import { useState } from "react";
 import { DashboardLayout } from "./DashboardLayout";
 import { Card, CardContent } from "@/components/ui/card";
@@ -16,7 +17,7 @@ import { useListSales } from "@workspace/api-client-react";
 
 const BASE = import.meta.env.BASE_URL.replace(/\/$/, "");
 async function apiFetch(path: string, opts?: RequestInit) {
-  const r = await fetch(`${BASE}${path}`, { credentials: "include", ...opts });
+  const r = await customFetch(`${BASE}${path}`, { ...({ credentials: "include", ...opts }), responseType: "response" });
   if (!r.ok) throw new Error(await r.text());
   try { return await r.json(); } catch { return null; }
 }

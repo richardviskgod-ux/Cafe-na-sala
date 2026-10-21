@@ -1,3 +1,4 @@
+import { requireAuth } from "../middlewares/requireAuth";
 import { Router, type IRouter } from "express";
 import { db, tasksTable } from "@workspace/db";
 import { eq, and, desc } from "drizzle-orm";
@@ -19,28 +20,25 @@ function fmt(t: typeof tasksTable.$inferSelect) {
   };
 }
 
-router.get("/tasks", async (req, res) => {
-  if (!req.isAuthenticated()) { res.status(401).json({ error: "Unauthorized" }); return; }
+router.get("/tasks", requireAuth, async (req, res) => {
   const rows = await db.select().from(tasksTable)
-    .where(eq(tasksTable.userId, req.user.id))
+    .where(eq(tasksTable.userId, req.dbUser.id))
     .orderBy(desc(tasksTable.createdAt));
   res.json(rows.map(fmt));
 });
 
-router.post("/tasks", async (req, res) => {
-  if (!req.isAuthenticated()) { res.status(401).json({ error: "Unauthorized" }); return; }
+router.post("/tasks", requireAuth, async (req, res) => {
   const { title, description, priority, assignedTo, dueDate } = req.body;
   if (!title) { res.status(400).json({ error: "título é obrigatório" }); return; }
   const [row] = await db.insert(tasksTable).values({
-    userId: req.user.id, title, description: description || null,
+    userId: req.dbUser.id, title, description: description || null,
     priority: priority || "medium", assignedTo: assignedTo || null, dueDate: dueDate || null,
   }).returning();
   res.status(201).json(fmt(row));
 });
 
-router.patch("/tasks/:id", async (req, res) => {
-  if (!req.isAuthenticated()) { res.status(401).json({ error: "Unauthorized" }); return; }
-  const id = parseInt(req.params.id);
+router.patch("/tasks/:id", requireAuth, async (req, res) => {
+  const id = parseInt(Array.isArray(req.params.id) ? req.params.id[0] : req.params.id);
   const { title, description, status, priority, assignedTo, dueDate, completed } = req.body;
   const [row] = await db.update(tasksTable).set({
     title, description, status,
@@ -48,15 +46,14 @@ router.patch("/tasks/:id", async (req, res) => {
     completed: completed !== undefined ? Boolean(completed) : undefined,
     completedAt: completed ? new Date() : undefined,
     updatedAt: new Date(),
-  }).where(and(eq(tasksTable.id, id), eq(tasksTable.userId, req.user.id))).returning();
+  }).where(and(eq(tasksTable.id, id), eq(tasksTable.userId, req.dbUser.id))).returning();
   if (!row) { res.status(404).json({ error: "Tarefa não encontrada" }); return; }
   res.json(fmt(row));
 });
 
-router.delete("/tasks/:id", async (req, res) => {
-  if (!req.isAuthenticated()) { res.status(401).json({ error: "Unauthorized" }); return; }
-  const id = parseInt(req.params.id);
-  await db.delete(tasksTable).where(and(eq(tasksTable.id, id), eq(tasksTable.userId, req.user.id)));
+router.delete("/tasks/:id", requireAuth, async (req, res) => {
+  const id = parseInt(Array.isArray(req.params.id) ? req.params.id[0] : req.params.id);
+  await db.delete(tasksTable).where(and(eq(tasksTable.id, id), eq(tasksTable.userId, req.dbUser.id)));
   res.json({ success: true });
 });
 

@@ -1,3 +1,4 @@
+import { customFetch } from "@workspace/api-client-react";
 import { useState, useEffect, useRef, useCallback } from "react";
 import QRCodeLib from "qrcode";
 import { DashboardLayout } from "./DashboardLayout";
@@ -14,7 +15,7 @@ import {
 
 const BASE = import.meta.env.BASE_URL.replace(/\/$/, "");
 async function apiFetch(path: string, opts?: RequestInit) {
-  const r = await fetch(`${BASE}${path}`, { credentials: "include", ...opts });
+  const r = await customFetch(`${BASE}${path}`, { ...({ credentials: "include", ...opts }), responseType: "response" });
   if (!r.ok) throw new Error(await r.text());
   return r.json();
 }
@@ -130,11 +131,11 @@ export default function ConfiguracoesBancarias() {
     setTestingConn(true);
     try {
       await save.mutateAsync(form);
-      const r = await fetch(`${BASE}/api/pix/cobrar`, {
+      const r = await customFetch(`${BASE}/api/pix/cobrar`, { ...({
         method: "POST", credentials: "include",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ amount: 0.01 }),
-      });
+      }), responseType: "response" });
       if (r.ok) {
         toast({ title: "✅ Conexão com Efí Bank funcionando!", description: "Credenciais válidas." });
       } else {

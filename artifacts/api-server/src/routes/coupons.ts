@@ -1,3 +1,4 @@
+import { requireAuth } from "../middlewares/requireAuth";
 import { Router, type IRouter } from "express";
 import { db, couponsTable } from "@workspace/db";
 import { eq, and, desc } from "drizzle-orm";
@@ -22,20 +23,18 @@ function fmt(c: typeof couponsTable.$inferSelect) {
   };
 }
 
-router.get("/coupons", async (req, res) => {
-  if (!req.isAuthenticated()) { res.status(401).json({ error: "Unauthorized" }); return; }
+router.get("/coupons", requireAuth, async (req, res) => {
   const rows = await db.select().from(couponsTable)
-    .where(eq(couponsTable.userId, req.user.id))
+    .where(eq(couponsTable.userId, req.dbUser.id))
     .orderBy(desc(couponsTable.createdAt));
   res.json(rows.map(fmt));
 });
 
-router.post("/coupons", async (req, res) => {
-  if (!req.isAuthenticated()) { res.status(401).json({ error: "Unauthorized" }); return; }
+router.post("/coupons", requireAuth, async (req, res) => {
   const { code, description, type, value, minOrderValue, maxDiscount, usageLimit, validFrom, validUntil } = req.body;
   if (!code || !value) { res.status(400).json({ error: "code e value são obrigatórios" }); return; }
   const [row] = await db.insert(couponsTable).values({
-    userId: req.user.id,
+    userId: req.dbUser.id,
     code: code.toUpperCase().trim(),
     description: description || null,
     type: type || "percent",
@@ -49,33 +48,30 @@ router.post("/coupons", async (req, res) => {
   res.status(201).json(fmt(row));
 });
 
-router.patch("/coupons/:id", async (req, res) => {
-  if (!req.isAuthenticated()) { res.status(401).json({ error: "Unauthorized" }); return; }
-  const id = parseInt(req.params.id);
+router.patch("/coupons/:id", requireAuth, async (req, res) => {
+  const id = parseInt(Array.isArray(req.params.id) ? req.params.id[0] : req.params.id);
   const { active, code, description, type, value, usageLimit, validFrom, validUntil } = req.body;
   const [row] = await db.update(couponsTable).set({
     active, code: code?.toUpperCase().trim(), description, type,
     value: value ? String(parseFloat(value)) : undefined,
     usageLimit: usageLimit ? parseInt(usageLimit) : undefined,
     validFrom, validUntil,
-  }).where(and(eq(couponsTable.id, id), eq(couponsTable.userId, req.user.id))).returning();
+  }).where(and(eq(couponsTable.id, id), eq(couponsTable.userId, req.dbUser.id))).returning();
   if (!row) { res.status(404).json({ error: "Cupom não encontrado" }); return; }
   res.json(fmt(row));
 });
 
-router.delete("/coupons/:id", async (req, res) => {
-  if (!req.isAuthenticated()) { res.status(401).json({ error: "Unauthorized" }); return; }
-  const id = parseInt(req.params.id);
-  await db.delete(couponsTable).where(and(eq(couponsTable.id, id), eq(couponsTable.userId, req.user.id)));
+router.delete("/coupons/:id", requireAuth, async (req, res) => {
+  const id = parseInt(Array.isArray(req.params.id) ? req.params.id[0] : req.params.id);
+  await db.delete(couponsTable).where(and(eq(couponsTable.id, id), eq(couponsTable.userId, req.dbUser.id)));
   res.json({ success: true });
 });
 
 // Validate coupon (for PDV)
-router.post("/coupons/validate", async (req, res) => {
-  if (!req.isAuthenticated()) { res.status(401).json({ error: "Unauthorized" }); return; }
+router.post("/coupons/validate", requireAuth, async (req, res) => {
   const { code, orderValue } = req.body;
   const [coupon] = await db.select().from(couponsTable)
-    .where(and(eq(couponsTable.userId, req.user.id), eq(couponsTable.code, code.toUpperCase().trim())));
+    .where(and(eq(couponsTable.userId, req.dbUser.id), eq(couponsTable.code, code.toUpperCase().trim())));
   if (!coupon) { res.status(404).json({ error: "Cupom não encontrado" }); return; }
   if (!coupon.active) { res.status(400).json({ error: "Cupom inativo" }); return; }
   const today = new Date().toISOString().split("T")[0];

@@ -1,3 +1,4 @@
+import { requireAuth } from "../middlewares/requireAuth";
 import { Router, type IRouter } from "express";
 import { addPointsToUser } from "./profile";
 import { db, salesTable, productsTable, clientsTable, cashFlowTable } from "@workspace/db";
@@ -14,12 +15,11 @@ function formatDate(d: Date) {
   });
 }
 
-router.get("/sales", async (req, res) => {
-  if (!req.isAuthenticated()) { res.status(401).json({ error: "Unauthorized" }); return; }
+router.get("/sales", requireAuth, async (req, res) => {
   const sales = await db
     .select()
     .from(salesTable)
-    .where(eq(salesTable.userId, req.user.id))
+    .where(eq(salesTable.userId, req.dbUser.id))
     .orderBy(salesTable.id);
   res.json(sales.map((s) => ({
     id: s.id,
@@ -37,13 +37,12 @@ router.get("/sales", async (req, res) => {
   })));
 });
 
-router.post("/sales", async (req, res) => {
-  if (!req.isAuthenticated()) { res.status(401).json({ error: "Unauthorized" }); return; }
+router.post("/sales", requireAuth, async (req, res) => {
   let body: ReturnType<typeof CreateSaleBody.parse>;
   try { body = CreateSaleBody.parse(req.body); }
   catch (e: any) { res.status(400).json({ error: "Dados inválidos", details: e.errors ?? e.message }); return; }
   const installments = Math.max(1, body.installments);
-  const uid = req.user.id;
+  const uid = req.dbUser.id;
 
   const [product] = await db
     .select()
@@ -124,11 +123,10 @@ router.post("/sales", async (req, res) => {
   });
 });
 
-router.delete("/sales/:id", async (req, res) => {
-  if (!req.isAuthenticated()) { res.status(401).json({ error: "Unauthorized" }); return; }
-  const { id } = DeleteProductParams.parse({ id: parseInt(req.params.id) });
-  await db.delete(salesTable).where(and(eq(salesTable.id, id), eq(salesTable.userId, req.user.id)));
-  await logAudit({ userId: req.user.id, action: "DELETE", entity: "sale", entityId: id, description: `Venda #${id} cancelada/removida` });
+router.delete("/sales/:id", requireAuth, async (req, res) => {
+  const { id } = DeleteProductParams.parse({ id: parseInt(Array.isArray(req.params.id) ? req.params.id[0] : req.params.id) });
+  await db.delete(salesTable).where(and(eq(salesTable.id, id), eq(salesTable.userId, req.dbUser.id)));
+  await logAudit({ userId: req.dbUser.id, action: "DELETE", entity: "sale", entityId: id, description: `Venda #${id} cancelada/removida` });
   res.json({ success: true });
 });
 

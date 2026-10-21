@@ -15,8 +15,6 @@ tags:
     description: Client operations
   - name: sales
     description: Sales operations
-  - name: Auth
-    description: Browser and mobile authentication endpoints.
 paths:
   /healthz:
     get:
@@ -268,196 +266,58 @@ paths:
         "404":
           description: Code not found
 
-  /auth/user:
+  /account:
     get:
-      tags: [Auth]
-      operationId: getCurrentAuthUser
-      summary: Get the currently authenticated user
-      parameters:
-        - $ref: '#/components/parameters/AuthorizationSessionHeader'
-        - $ref: '#/components/parameters/SessionCookie'
+      operationId: getAccountAccess
+      summary: Resolve the authenticated local account
       responses:
-        '200':
-          description: Auth status resolved successfully.
+        "200":
+          description: Local account resolved
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/AuthUserEnvelope'
-  /login:
+                type: object
+                required: [id]
+                properties:
+                  id:
+                    type: string
+        "401":
+          description: Not signed in
+        "403":
+          description: Account access denied
+  /exchange-rates:
     get:
-      tags: [Auth]
-      operationId: beginBrowserLogin
-      summary: Start the browser OIDC login flow
-      parameters:
-        - name: returnTo
-          in: query
-          required: false
-          schema:
-            type: string
+      operationId: getExchangeRates
+      summary: Report exchange-rate availability and current quotes
       responses:
-        '302':
-          description: Redirect to the OIDC authorization endpoint.
-  /callback:
-    get:
-      tags: [Auth]
-      operationId: handleBrowserLoginCallback
-      summary: Complete the browser OIDC login flow
-      parameters:
-        - name: code
-          in: query
-          required: false
-          schema:
-            type: string
-        - name: state
-          in: query
-          required: false
-          schema:
-            type: string
-        - name: iss
-          in: query
-          required: false
-          schema:
-            type: string
-            format: uri
-      responses:
-        '302':
-          description: Redirect to the returnTo path on success.
-  /logout:
-    get:
-      tags: [Auth]
-      operationId: logoutBrowserSession
-      summary: Clear the session and begin OIDC logout
-      parameters:
-        - $ref: '#/components/parameters/AuthorizationSessionHeader'
-        - $ref: '#/components/parameters/SessionCookie'
-      responses:
-        '302':
-          description: Redirect to the OIDC provider logout URL.
-  /mobile-auth/token-exchange:
-    post:
-      tags: [Auth]
-      operationId: exchangeMobileAuthorizationCode
-      summary: Exchange a mobile OIDC code for a session token
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/MobileTokenExchangeRequest'
-      responses:
-        '200':
-          description: Session created successfully.
+        "200":
+          description: Provider availability with real quotes when available
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/MobileTokenExchangeSuccess'
-        '400':
-          description: Missing or invalid required fields.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorEnvelope'
-        '401':
-          description: Token did not contain usable claims.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorEnvelope'
-        '500':
-          description: Token exchange failed.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorEnvelope'
-  /mobile-auth/logout:
-    post:
-      tags: [Auth]
-      operationId: logoutMobileSession
-      summary: Delete a mobile session token
-      parameters:
-        - $ref: '#/components/parameters/AuthorizationSessionHeader'
-      responses:
-        '200':
-          description: Logout processed.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/LogoutSuccess'
+                type: object
+                required: [available]
+                properties:
+                  available:
+                    type: boolean
+                  reason:
+                    type: string
+                  USDBRL:
+                    $ref: "#/components/schemas/ExchangeRate"
+                  EURBRL:
+                    $ref: "#/components/schemas/ExchangeRate"
+        "401":
+          description: Not signed in
 components:
-  parameters:
-    AuthorizationSessionHeader:
-      name: Authorization
-      in: header
-      required: false
-      description: Opaque session token — Bearer <sid>.
-      schema:
-        type: string
-    SessionCookie:
-      name: sid
-      in: cookie
-      required: false
-      description: Browser session cookie.
-      schema:
-        type: string
   schemas:
-    AuthUser:
+    ExchangeRate:
       type: object
-      required: [id, email, firstName, lastName, profileImageUrl]
+      required: [bid, pctChange]
       properties:
-        id:
+        bid:
           type: string
-        email:
+        pctChange:
           type: string
-          nullable: true
-        firstName:
-          type: string
-          nullable: true
-        lastName:
-          type: string
-          nullable: true
-        profileImageUrl:
-          type: string
-          nullable: true
-    AuthUserEnvelope:
-      type: object
-      required: [user]
-      properties:
-        user:
-          allOf:
-            - $ref: '#/components/schemas/AuthUser'
-          nullable: true
-    MobileTokenExchangeRequest:
-      type: object
-      required: [code, code_verifier, redirect_uri, state]
-      properties:
-        code:
-          type: string
-          minLength: 1
-        code_verifier:
-          type: string
-          minLength: 1
-        redirect_uri:
-          type: string
-          minLength: 1
-          format: uri
-        state:
-          type: string
-          minLength: 1
-        nonce:
-          type: string
-          minLength: 1
-    MobileTokenExchangeSuccess:
-      type: object
-      required: [token]
-      properties:
-        token:
-          type: string
-    LogoutSuccess:
-      type: object
-      required: [success]
-      properties:
-        success:
-          type: boolean
     ErrorEnvelope:
       type: object
       required: [error]

@@ -1,9 +1,9 @@
 import { motion } from "framer-motion";
 import { Button } from "@/components/ui/button";
-import { useAuth } from "@workspace/replit-auth-web";
+import { useLocation } from "wouter";
 
 export default function Login() {
-  const { login } = useAuth();
+  const [, navigate] = useLocation();
 
   return (
     <div className="min-h-screen flex items-center justify-center p-4 relative overflow-hidden bg-[#0c0518]">
@@ -22,7 +22,7 @@ export default function Login() {
         >
           <div className="relative rounded-3xl overflow-hidden shadow-2xl shadow-primary/20 border border-white/10">
             <img
-              src="/images/login-hero.png"
+              src={`${import.meta.env.BASE_URL}images/login-hero.png`}
               alt="Empreendedor com café e notebook"
               className="w-full object-cover"
               style={{ aspectRatio: "3/4" }}
@@ -81,7 +81,7 @@ export default function Login() {
               ))}
             </div>
 
-            <Button onClick={login} className="w-full h-14 text-lg rounded-xl font-semibold">
+            <Button onClick={() => navigate("/sign-in")} className="w-full h-14 text-lg rounded-xl font-semibold">
               Entrar no Sistema
             </Button>
 

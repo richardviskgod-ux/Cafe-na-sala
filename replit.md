@@ -16,11 +16,14 @@ pnpm workspace monorepo using TypeScript. Each package manages its own dependenc
 - **API codegen**: Orval (from OpenAPI spec)
 - **Build**: esbuild (CJS bundle)
 - **Frontend**: React + Vite, TailwindCSS, shadcn/ui, Framer Motion
+- **Authentication**: Replit-managed Clerk, branded Portuguese sign-in/sign-up pages, same-origin session cookies. Existing local users and ownership remain intact; Clerk identity IDs are distinct from local account IDs.
+- Legacy identity aliases are linked to canonical local accounts at API startup using verified Clerk email data; request handlers use local mappings and never call Clerk's user API.
+- Clerk's production proxy environment is platform-managed: `VITE_CLERK_PROXY_URL` is empty in development and supplied automatically for production builds. Pass it unconditionally to `ClerkProvider`; do not manually set proxy variables, add a production-only branch, or hardcode a frontend fallback. The server mounts the canonical `/api/__clerk` proxy before body parsers. This follows `.local/skills/clerk-auth/references/setup-and-customization.md`.
 
 ## Project: Coffee in the Room
 
 A business management system for a coffee shop with:
-- **Login screen** with 2D SVG illustration and code `1234`
+- **Public welcome screen** with Clerk login and account creation; authenticated users land on the dashboard
 - **Products tab**: CRUD, stock management, quick-sell
 - **Clients tab**: CPF, phone, birthday, purchase/payment tracking, balance
 - **Sales tab**: Record sales with payment method, history

@@ -1,3 +1,4 @@
+import { requireAuth } from "../middlewares/requireAuth";
 import { Router } from "express";
 import axios from "axios";
 import https from "https";
@@ -35,13 +36,12 @@ async function getToken(clientId: string, clientSecret: string, agent: https.Age
   return resp.data.access_token as string;
 }
 
-router.post("/pix/cobrar", async (req, res) => {
-  if (!req.isAuthenticated()) { res.status(401).json({ error: "Unauthorized" }); return; }
+router.post("/pix/cobrar", requireAuth, async (req, res) => {
 
   const { amount } = req.body;
   if (!amount || isNaN(amount)) { res.status(400).json({ error: "Valor inválido" }); return; }
 
-  const [s] = await db.select().from(settingsTable).where(eq(settingsTable.userId, req.user.id));
+  const [s] = await db.select().from(settingsTable).where(eq(settingsTable.userId, req.dbUser.id));
 
   if (!s?.efiClientId || !s?.efiClientSecret) {
     res.status(400).json({ error: "Credenciais do Efí Bank não configuradas. Acesse Configurações da Loja → Integração PIX." });
@@ -100,10 +100,9 @@ router.post("/pix/cobrar", async (req, res) => {
   }
 });
 
-router.get("/pix/status/:txid", async (req, res) => {
-  if (!req.isAuthenticated()) { res.status(401).json({ error: "Unauthorized" }); return; }
+router.get("/pix/status/:txid", requireAuth, async (req, res) => {
 
-  const [s] = await db.select().from(settingsTable).where(eq(settingsTable.userId, req.user.id));
+  const [s] = await db.select().from(settingsTable).where(eq(settingsTable.userId, req.dbUser.id));
 
   if (!s?.efiClientId || !s?.efiClientSecret || !s?.efiCertificateBase64) {
     res.status(400).json({ error: "Credenciais não configuradas" });

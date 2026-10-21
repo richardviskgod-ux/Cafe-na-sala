@@ -1,3 +1,4 @@
+import { requireAuth } from "../middlewares/requireAuth";
 import { Router, type IRouter } from "express";
 import { db, stockMovementsTable, productsTable } from "@workspace/db";
 import { eq, and, desc } from "drizzle-orm";
@@ -5,15 +6,14 @@ import { logAudit } from "../lib/audit";
 
 const router: IRouter = Router();
 
-router.get("/stock-movements", async (req, res) => {
-  if (!req.isAuthenticated()) { res.status(401).json({ error: "Unauthorized" }); return; }
+router.get("/stock-movements", requireAuth, async (req, res) => {
   const limit = parseInt(req.query.limit as string) || 50;
   const productId = req.query.productId ? parseInt(req.query.productId as string) : undefined;
 
   let query = db.select().from(stockMovementsTable)
     .where(productId
-      ? and(eq(stockMovementsTable.userId, req.user.id), eq(stockMovementsTable.productId, productId))
-      : eq(stockMovementsTable.userId, req.user.id))
+      ? and(eq(stockMovementsTable.userId, req.dbUser.id), eq(stockMovementsTable.productId, productId))
+      : eq(stockMovementsTable.userId, req.dbUser.id))
     .orderBy(desc(stockMovementsTable.createdAt))
     .limit(limit);
 
@@ -32,8 +32,7 @@ router.get("/stock-movements", async (req, res) => {
   })));
 });
 
-router.post("/stock-movements", async (req, res) => {
-  if (!req.isAuthenticated()) { res.status(401).json({ error: "Unauthorized" }); return; }
+router.post("/stock-movements", requireAuth, async (req, res) => {
   const { productId, type, quantity, costPrice, note } = req.body;
   if (!productId || !type || !quantity) {
     res.status(400).json({ error: "productId, type, quantity são obrigatórios" });
@@ -41,7 +40,7 @@ router.post("/stock-movements", async (req, res) => {
   }
 
   const [product] = await db.select().from(productsTable)
-    .where(and(eq(productsTable.id, productId), eq(productsTable.userId, req.user.id)));
+    .where(and(eq(productsTable.id, productId), eq(productsTable.userId, req.dbUser.id)));
   if (!product) { res.status(404).json({ error: "Produto não encontrado" }); return; }
 
   const prevStock = product.stock;
@@ -55,7 +54,7 @@ router.post("/stock-movements", async (req, res) => {
 
   // Record movement
   const [movement] = await db.insert(stockMovementsTable).values({
-    userId: req.user.id,
+    userId: req.dbUser.id,
     productId: product.id,
     productName: product.name,
     type,
@@ -67,7 +66,7 @@ router.post("/stock-movements", async (req, res) => {
   }).returning();
 
   await logAudit({
-    userId: req.user.id, action: "STOCK_MOVEMENT", entity: "products", entityId: productId,
+    userId: req.dbUser.id, action: "STOCK_MOVEMENT", entity: "products", entityId: productId,
     description: `Movimentação de estoque: ${product.name}`,
     details: { type, quantity, prevStock, newStock, product: product.name },
   });

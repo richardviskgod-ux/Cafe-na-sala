@@ -1,3 +1,4 @@
+import { customFetch } from "@workspace/api-client-react";
 import { useEffect, useState, useRef } from "react";
 import { TrendingUp, TrendingDown } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -20,12 +21,13 @@ export function CurrencyWidget() {
 
   const fetchRates = async () => {
     try {
-      const res = await fetch(
-        "https://economia.awesomeapi.com.br/json/last/USD-BRL,EUR-BRL",
-        { signal: AbortSignal.timeout(6000) }
+      const res = await customFetch(
+        `${import.meta.env.BASE_URL.replace(/\/$/, "")}/api/exchange-rates`,
+        { ...({ signal: AbortSignal.timeout(6000) }), responseType: "response" }
       );
       if (!res.ok) throw new Error("Exchange rate provider unavailable");
       const data = await res.json();
+      if (!data.available) throw new Error(data.reason || "Exchange rate provider unavailable");
       if (!Number.isFinite(Number(data.USDBRL?.bid)) || !Number.isFinite(Number(data.EURBRL?.bid))) {
         throw new Error("Invalid exchange rate response");
       }

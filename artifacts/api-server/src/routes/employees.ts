@@ -1,3 +1,4 @@
+import { requireAuth } from "../middlewares/requireAuth";
 import { Router, type IRouter } from "express";
 import { db, employeesTable } from "@workspace/db";
 import { and, eq } from "drizzle-orm";
@@ -17,19 +18,17 @@ function fmt(e: typeof employeesTable.$inferSelect) {
   };
 }
 
-router.get("/employees", async (req, res) => {
-  if (!req.isAuthenticated()) { res.status(401).json({ error: "Unauthorized" }); return; }
-  const rows = await db.select().from(employeesTable).where(eq(employeesTable.userId, req.user.id));
+router.get("/employees", requireAuth, async (req, res) => {
+  const rows = await db.select().from(employeesTable).where(eq(employeesTable.userId, req.dbUser.id));
   res.json(rows.map(fmt));
 });
 
-router.post("/employees", async (req, res) => {
-  if (!req.isAuthenticated()) { res.status(401).json({ error: "Unauthorized" }); return; }
+router.post("/employees", requireAuth, async (req, res) => {
   const { name, email, phone, role, pin } = req.body;
   if (!name) { res.status(400).json({ error: "Nome é obrigatório" }); return; }
   if (!role) { res.status(400).json({ error: "Cargo é obrigatório" }); return; }
   const [row] = await db.insert(employeesTable).values({
-    userId: req.user.id,
+    userId: req.dbUser.id,
     name,
     email: email || null,
     phone: phone || null,
@@ -40,9 +39,8 @@ router.post("/employees", async (req, res) => {
   res.status(201).json(fmt(row));
 });
 
-router.patch("/employees/:id", async (req, res) => {
-  if (!req.isAuthenticated()) { res.status(401).json({ error: "Unauthorized" }); return; }
-  const id = parseInt(req.params.id);
+router.patch("/employees/:id", requireAuth, async (req, res) => {
+  const id = parseInt(Array.isArray(req.params.id) ? req.params.id[0] : req.params.id);
   const { name, email, phone, role, pin, active } = req.body;
   const [row] = await db.update(employeesTable).set({
     name,
@@ -51,15 +49,14 @@ router.patch("/employees/:id", async (req, res) => {
     role,
     pin: pin || null,
     active: active !== undefined ? active : undefined,
-  }).where(and(eq(employeesTable.id, id), eq(employeesTable.userId, req.user.id))).returning();
+  }).where(and(eq(employeesTable.id, id), eq(employeesTable.userId, req.dbUser.id))).returning();
   if (!row) { res.status(404).json({ error: "Não encontrado" }); return; }
   res.json(fmt(row));
 });
 
-router.delete("/employees/:id", async (req, res) => {
-  if (!req.isAuthenticated()) { res.status(401).json({ error: "Unauthorized" }); return; }
-  const id = parseInt(req.params.id);
-  await db.delete(employeesTable).where(and(eq(employeesTable.id, id), eq(employeesTable.userId, req.user.id)));
+router.delete("/employees/:id", requireAuth, async (req, res) => {
+  const id = parseInt(Array.isArray(req.params.id) ? req.params.id[0] : req.params.id);
+  await db.delete(employeesTable).where(and(eq(employeesTable.id, id), eq(employeesTable.userId, req.dbUser.id)));
   res.json({ success: true });
 });
 

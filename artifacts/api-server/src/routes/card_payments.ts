@@ -1,3 +1,4 @@
+import { requireAuth } from "../middlewares/requireAuth";
 import { Router } from "express";
 import axios from "axios";
 import { db, settingsTable } from "@workspace/db";
@@ -8,13 +9,12 @@ const router = Router();
 const MP_BASE = "https://api.mercadopago.com";
 
 // POST /api/card/cobrar — create MP Point payment intent
-router.post("/card/cobrar", async (req, res) => {
-  if (!req.isAuthenticated()) { res.status(401).json({ error: "Unauthorized" }); return; }
+router.post("/card/cobrar", requireAuth, async (req, res) => {
 
   const { amount, type } = req.body; // type: "credit_card" | "debit_card"
   if (!amount || isNaN(amount)) { res.status(400).json({ error: "Valor inválido" }); return; }
 
-  const [s] = await db.select().from(settingsTable).where(eq(settingsTable.userId, req.user.id));
+  const [s] = await db.select().from(settingsTable).where(eq(settingsTable.userId, req.dbUser.id));
 
   if (s?.cardProvider !== "mercadopago") {
     res.status(400).json({ error: "Integração Mercado Pago não configurada" });
@@ -53,10 +53,9 @@ router.post("/card/cobrar", async (req, res) => {
 });
 
 // GET /api/card/status/:id — poll MP Point payment intent status
-router.get("/card/status/:id", async (req, res) => {
-  if (!req.isAuthenticated()) { res.status(401).json({ error: "Unauthorized" }); return; }
+router.get("/card/status/:id", requireAuth, async (req, res) => {
 
-  const [s] = await db.select().from(settingsTable).where(eq(settingsTable.userId, req.user.id));
+  const [s] = await db.select().from(settingsTable).where(eq(settingsTable.userId, req.dbUser.id));
   if (!s?.mercadopagoAccessToken) { res.status(400).json({ error: "Token não configurado" }); return; }
 
   try {
@@ -72,10 +71,9 @@ router.get("/card/status/:id", async (req, res) => {
 });
 
 // GET /api/card/devices — list paired MP Point devices
-router.get("/card/devices", async (req, res) => {
-  if (!req.isAuthenticated()) { res.status(401).json({ error: "Unauthorized" }); return; }
+router.get("/card/devices", requireAuth, async (req, res) => {
 
-  const [s] = await db.select().from(settingsTable).where(eq(settingsTable.userId, req.user.id));
+  const [s] = await db.select().from(settingsTable).where(eq(settingsTable.userId, req.dbUser.id));
   if (!s?.mercadopagoAccessToken) { res.status(400).json({ error: "Token não configurado" }); return; }
 
   try {

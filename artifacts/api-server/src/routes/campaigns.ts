@@ -1,3 +1,4 @@
+import { requireAuth } from "../middlewares/requireAuth";
 import { Router, type IRouter } from "express";
 import { db, campaignsTable } from "@workspace/db";
 import { eq, and } from "drizzle-orm";
@@ -18,37 +19,34 @@ function fmt(c: typeof campaignsTable.$inferSelect) {
   };
 }
 
-router.get("/campaigns", async (req, res) => {
-  if (!req.isAuthenticated()) { res.status(401).json({ error: "Unauthorized" }); return; }
+router.get("/campaigns", requireAuth, async (req, res) => {
   const rows = await db.select().from(campaignsTable)
-    .where(eq(campaignsTable.userId, req.user.id))
+    .where(eq(campaignsTable.userId, req.dbUser.id))
     .orderBy(campaignsTable.createdAt);
   res.json(rows.map(fmt).reverse());
 });
 
-router.post("/campaigns", async (req, res) => {
-  if (!req.isAuthenticated()) { res.status(401).json({ error: "Unauthorized" }); return; }
+router.post("/campaigns", requireAuth, async (req, res) => {
   const { title, type, message, targetSegment } = req.body;
   if (!title || !message) { res.status(400).json({ error: "title e message são obrigatórios" }); return; }
   const [row] = await db.insert(campaignsTable).values({
-    userId: req.user.id, title, type: type || "promo",
+    userId: req.dbUser.id, title, type: type || "promo",
     message, targetSegment: targetSegment || "all", status: "draft", sentCount: 0,
   }).returning();
-  await logAudit({ userId: req.user.id, action: "CAMPAIGN_CREATED", entity: "campaigns", entityId: row.id, description: `Campanha criada: ${title}`, details: { title, type, targetSegment } });
+  await logAudit({ userId: req.dbUser.id, action: "CAMPAIGN_CREATED", entity: "campaigns", entityId: row.id, description: `Campanha criada: ${title}`, details: { title, type, targetSegment } });
   res.status(201).json(fmt(row));
 });
 
-router.post("/campaigns/:id/send", async (req, res) => {
-  if (!req.isAuthenticated()) { res.status(401).json({ error: "Unauthorized" }); return; }
-  const id = parseInt(req.params.id);
+router.post("/campaigns/:id/send", requireAuth, async (req, res) => {
+  const id = parseInt(Array.isArray(req.params.id) ? req.params.id[0] : req.params.id);
   const [campaign] = await db.select().from(campaignsTable)
-    .where(and(eq(campaignsTable.id, id), eq(campaignsTable.userId, req.user.id)));
+    .where(and(eq(campaignsTable.id, id), eq(campaignsTable.userId, req.dbUser.id)));
   if (!campaign) { res.status(404).json({ error: "Campanha não encontrada" }); return; }
 
   // In real implementation this would send WhatsApp messages via WA API
   // For now we simulate the count and mark as sent
   const { clientsTable } = await import("@workspace/db");
-  const clients = await db.select().from(clientsTable).where(eq(clientsTable.userId, req.user.id));
+  const clients = await db.select().from(clientsTable).where(eq(clientsTable.userId, req.dbUser.id));
 
   let targetClients = clients;
   const segment = campaign.targetSegment;
@@ -69,14 +67,13 @@ router.post("/campaigns/:id/send", async (req, res) => {
     .where(eq(campaignsTable.id, id))
     .returning();
 
-  await logAudit({ userId: req.user.id, action: "CAMPAIGN_SENT", entity: "campaigns", entityId: id, description: `Campanha processada: ${campaign.title}`, details: { title: campaign.title, sentCount } });
+  await logAudit({ userId: req.dbUser.id, action: "CAMPAIGN_SENT", entity: "campaigns", entityId: id, description: `Campanha processada: ${campaign.title}`, details: { title: campaign.title, sentCount } });
   res.json({ ...fmt(updated), sentCount });
 });
 
-router.delete("/campaigns/:id", async (req, res) => {
-  if (!req.isAuthenticated()) { res.status(401).json({ error: "Unauthorized" }); return; }
-  const id = parseInt(req.params.id);
-  await db.delete(campaignsTable).where(and(eq(campaignsTable.id, id), eq(campaignsTable.userId, req.user.id)));
+router.delete("/campaigns/:id", requireAuth, async (req, res) => {
+  const id = parseInt(Array.isArray(req.params.id) ? req.params.id[0] : req.params.id);
+  await db.delete(campaignsTable).where(and(eq(campaignsTable.id, id), eq(campaignsTable.userId, req.dbUser.id)));
   res.json({ success: true });
 });
 

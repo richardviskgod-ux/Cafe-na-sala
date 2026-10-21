@@ -1,3 +1,4 @@
+import { requireAuth } from "../middlewares/requireAuth";
 import { Router, type IRouter } from "express";
 import { db, returnsTable } from "@workspace/db";
 import { eq, and, desc } from "drizzle-orm";
@@ -13,39 +14,35 @@ function fmt(r: typeof returnsTable.$inferSelect) {
   };
 }
 
-router.get("/returns", async (req, res) => {
-  if (!req.isAuthenticated()) { res.status(401).json({ error: "Unauthorized" }); return; }
-  const rows = await db.select().from(returnsTable).where(eq(returnsTable.userId, req.user.id)).orderBy(desc(returnsTable.createdAt));
+router.get("/returns", requireAuth, async (req, res) => {
+  const rows = await db.select().from(returnsTable).where(eq(returnsTable.userId, req.dbUser.id)).orderBy(desc(returnsTable.createdAt));
   res.json(rows.map(fmt));
 });
 
-router.post("/returns", async (req, res) => {
-  if (!req.isAuthenticated()) { res.status(401).json({ error: "Unauthorized" }); return; }
+router.post("/returns", requireAuth, async (req, res) => {
   const { saleId, clientName, productName, quantity, amount, reason, resolution, status, notes } = req.body;
   if (!clientName || !productName || !reason || !resolution) { res.status(400).json({ error: "Campos obrigatórios faltando" }); return; }
   const [row] = await db.insert(returnsTable).values({
-    userId: req.user.id, saleId: saleId || null, clientName, productName,
+    userId: req.dbUser.id, saleId: saleId || null, clientName, productName,
     quantity: quantity || 1, amount: (amount || 0).toString(),
     reason, resolution, status: status || "pending", notes: notes || null,
   }).returning();
   res.status(201).json(fmt(row));
 });
 
-router.patch("/returns/:id", async (req, res) => {
-  if (!req.isAuthenticated()) { res.status(401).json({ error: "Unauthorized" }); return; }
-  const id = parseInt(req.params.id);
+router.patch("/returns/:id", requireAuth, async (req, res) => {
+  const id = parseInt(Array.isArray(req.params.id) ? req.params.id[0] : req.params.id);
   const updates: any = {};
   ["saleId", "clientName", "productName", "quantity", "amount", "reason", "resolution", "status", "notes"].forEach(f => {
     if (req.body[f] !== undefined) updates[f] = f === "amount" ? req.body[f].toString() : req.body[f];
   });
-  const [row] = await db.update(returnsTable).set(updates).where(and(eq(returnsTable.id, id), eq(returnsTable.userId, req.user.id))).returning();
+  const [row] = await db.update(returnsTable).set(updates).where(and(eq(returnsTable.id, id), eq(returnsTable.userId, req.dbUser.id))).returning();
   if (!row) { res.status(404).json({ error: "Devolução não encontrada" }); return; }
   res.json(fmt(row));
 });
 
-router.delete("/returns/:id", async (req, res) => {
-  if (!req.isAuthenticated()) { res.status(401).json({ error: "Unauthorized" }); return; }
-  await db.delete(returnsTable).where(and(eq(returnsTable.id, parseInt(req.params.id)), eq(returnsTable.userId, req.user.id)));
+router.delete("/returns/:id", requireAuth, async (req, res) => {
+  await db.delete(returnsTable).where(and(eq(returnsTable.id, parseInt(Array.isArray(req.params.id) ? req.params.id[0] : req.params.id)), eq(returnsTable.userId, req.dbUser.id)));
   res.json({ success: true });
 });
 

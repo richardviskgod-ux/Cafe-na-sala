@@ -1,3 +1,4 @@
+import { requireAuth } from "../middlewares/requireAuth";
 import { Router, type IRouter } from "express";
 import { db, serviceOrdersTable, cashFlowTable } from "@workspace/db";
 import { eq, and, desc } from "drizzle-orm";
@@ -17,19 +18,17 @@ function fmt(s: typeof serviceOrdersTable.$inferSelect) {
   };
 }
 
-router.get("/service-orders", async (req, res) => {
-  if (!req.isAuthenticated()) { res.status(401).json({ error: "Unauthorized" }); return; }
+router.get("/service-orders", requireAuth, async (req, res) => {
   const rows = await db.select().from(serviceOrdersTable)
-    .where(eq(serviceOrdersTable.userId, req.user.id)).orderBy(desc(serviceOrdersTable.createdAt));
+    .where(eq(serviceOrdersTable.userId, req.dbUser.id)).orderBy(desc(serviceOrdersTable.createdAt));
   res.json(rows.map(fmt));
 });
 
-router.post("/service-orders", async (req, res) => {
-  if (!req.isAuthenticated()) { res.status(401).json({ error: "Unauthorized" }); return; }
+router.post("/service-orders", requireAuth, async (req, res) => {
   const { clientName, clientPhone, serviceType, description, price, estimatedDelivery, technicianName, priority, notes } = req.body;
   const orderNumber = `OS-${Date.now().toString().slice(-6)}`;
   const [row] = await db.insert(serviceOrdersTable).values({
-    userId: req.user.id, orderNumber, clientName: clientName || null,
+    userId: req.dbUser.id, orderNumber, clientName: clientName || null,
     clientPhone: clientPhone || null, serviceType: serviceType || null,
     description: description || null, price: price ? String(parseFloat(price)) : "0",
     estimatedDelivery: estimatedDelivery || null, technicianName: technicianName || null,
@@ -38,20 +37,19 @@ router.post("/service-orders", async (req, res) => {
   res.status(201).json(fmt(row));
 });
 
-router.patch("/service-orders/:id", async (req, res) => {
-  if (!req.isAuthenticated()) { res.status(401).json({ error: "Unauthorized" }); return; }
-  const id = parseInt(req.params.id);
+router.patch("/service-orders/:id", requireAuth, async (req, res) => {
+  const id = parseInt(Array.isArray(req.params.id) ? req.params.id[0] : req.params.id);
   const { status, diagnosis, resolution, price, deliveredAt, technicianName, notes, estimatedDelivery } = req.body;
 
   const [before] = await db.select().from(serviceOrdersTable)
-    .where(and(eq(serviceOrdersTable.id, id), eq(serviceOrdersTable.userId, req.user.id)));
+    .where(and(eq(serviceOrdersTable.id, id), eq(serviceOrdersTable.userId, req.dbUser.id)));
   if (!before) { res.status(404).json({ error: "Ordem não encontrada" }); return; }
 
   const [row] = await db.update(serviceOrdersTable).set({
     status, diagnosis, resolution,
     price: price !== undefined ? String(parseFloat(price)) : undefined,
     deliveredAt, technicianName, notes, estimatedDelivery, updatedAt: new Date(),
-  }).where(and(eq(serviceOrdersTable.id, id), eq(serviceOrdersTable.userId, req.user.id))).returning();
+  }).where(and(eq(serviceOrdersTable.id, id), eq(serviceOrdersTable.userId, req.dbUser.id))).returning();
   if (!row) { res.status(404).json({ error: "Ordem não encontrada" }); return; }
 
   const finalStatus = status ?? row.status;
@@ -61,7 +59,7 @@ router.patch("/service-orders/:id", async (req, res) => {
 
   if (wasNotDone && isNowDone && finalPrice > 0) {
     await db.insert(cashFlowTable).values({
-      userId: req.user.id,
+      userId: req.dbUser.id,
       type: "income",
       amount: String(finalPrice),
       description: `OS ${row.orderNumber}${row.clientName ? ` — ${row.clientName}` : ""}${row.serviceType ? ` (${row.serviceType})` : ""}`,
@@ -73,10 +71,9 @@ router.patch("/service-orders/:id", async (req, res) => {
   res.json(fmt(row));
 });
 
-router.delete("/service-orders/:id", async (req, res) => {
-  if (!req.isAuthenticated()) { res.status(401).json({ error: "Unauthorized" }); return; }
-  const id = parseInt(req.params.id);
-  await db.delete(serviceOrdersTable).where(and(eq(serviceOrdersTable.id, id), eq(serviceOrdersTable.userId, req.user.id)));
+router.delete("/service-orders/:id", requireAuth, async (req, res) => {
+  const id = parseInt(Array.isArray(req.params.id) ? req.params.id[0] : req.params.id);
+  await db.delete(serviceOrdersTable).where(and(eq(serviceOrdersTable.id, id), eq(serviceOrdersTable.userId, req.dbUser.id)));
   res.json({ success: true });
 });
 

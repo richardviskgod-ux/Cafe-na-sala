@@ -1,3 +1,4 @@
+import { customFetch } from "@workspace/api-client-react";
 import { useMemo } from "react";
 import { DashboardLayout } from "./DashboardLayout";
 import { Card, CardContent } from "@/components/ui/card";
@@ -7,7 +8,7 @@ import { cn } from "@/lib/utils";
 
 const BASE = import.meta.env.BASE_URL.replace(/\/$/, "");
 async function apiFetch(path: string) {
-  const r = await fetch(`${BASE}${path}`, { credentials: "include" });
+  const r = await customFetch(`${BASE}${path}`, { ...({ credentials: "include" }), responseType: "response" });
   if (!r.ok) throw new Error(await r.text());
   return r.json();
 }

@@ -1,3 +1,4 @@
+import { customFetch } from "@workspace/api-client-react";
 import { useState, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { ShoppingCart, Plus, Minus, X, ChevronRight, CheckCircle2, Package, ArrowLeft } from "lucide-react";
@@ -23,17 +24,17 @@ type Step = "catalog" | "form" | "success";
 const BASE = import.meta.env.BASE_URL.replace(/\/$/, "");
 
 async function fetchProducts(): Promise<Product[]> {
-  const res = await fetch(`${BASE}/api/catalog/products`);
+  const res = await customFetch(`${BASE}/api/catalog/products`, { responseType: "response" });
   if (!res.ok) return [];
   return res.json();
 }
 
 async function submitOrder(payload: object): Promise<boolean> {
-  const res = await fetch(`${BASE}/api/catalog/order`, {
+  const res = await customFetch(`${BASE}/api/catalog/order`, { ...({
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(payload),
-  });
+  }), responseType: "response" });
   return res.ok;
 }
 
@@ -54,7 +55,7 @@ export default function Catalogo() {
   const [storeSettings, setStoreSettings] = useState<StoreSettings>({});
 
   useEffect(() => {
-    fetch(`${BASE}/api/settings`)
+    customFetch(`${BASE}/api/settings`, { responseType: "response" })
       .then(r => r.ok ? r.json() : {})
       .then(d => setStoreSettings(d))
       .catch(() => {});

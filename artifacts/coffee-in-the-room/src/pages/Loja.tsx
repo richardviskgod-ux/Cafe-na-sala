@@ -1,3 +1,4 @@
+import { customFetch } from "@workspace/api-client-react";
 import { useState } from "react";
 import { DashboardLayout } from "./DashboardLayout";
 import { Button } from "@/components/ui/button";
@@ -50,7 +51,7 @@ export default function Loja() {
     setFinishing(true);
     try {
       for (const item of cart) {
-        await fetch(`${BASE}/api/sales`, {
+        await customFetch(`${BASE}/api/sales`, { ...({
           method: "POST",
           credentials: "include",
           headers: { "Content-Type": "application/json" },
@@ -60,7 +61,7 @@ export default function Loja() {
             totalPrice: (item.price * item.qty).toFixed(2),
             source: "loja_interna",
           }),
-        });
+        }), responseType: "response" });
       }
       setDone(true);
       setCart([]);

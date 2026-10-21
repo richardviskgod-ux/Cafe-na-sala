@@ -1,3 +1,4 @@
+import { customFetch } from "@workspace/api-client-react";
 import { useState } from "react";
 import { X, Star, Send, Loader2, CheckCircle } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
@@ -48,12 +49,12 @@ export function FeedbackModal({ open, onClose }: FeedbackModalProps) {
     }
     setLoading(true);
     try {
-      await fetch(`${BASE}/api/feedback`, {
+      await customFetch(`${BASE}/api/feedback`, { ...({
         method: "POST",
         credentials: "include",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ rating, message, category }),
-      });
+      }), responseType: "response" });
       setDone(true);
       const stars = "⭐".repeat(rating);
       const cat = CATEGORIES.find(c => c.id === category);

@@ -5,7 +5,7 @@ import { eq } from "drizzle-orm";
 const router: IRouter = Router();
 
 router.get("/portal/client/:code", async (req, res) => {
-  const code = parseInt(req.params.code);
+  const code = parseInt(Array.isArray(req.params.code) ? req.params.code[0] : req.params.code);
   if (isNaN(code)) {
     res.status(400).json({ error: "Código inválido" });
     return;

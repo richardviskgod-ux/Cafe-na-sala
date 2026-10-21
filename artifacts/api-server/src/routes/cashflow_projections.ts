@@ -1,3 +1,4 @@
+import { requireAuth } from "../middlewares/requireAuth";
 import { Router, type IRouter } from "express";
 import { db, cashflowProjectionsTable } from "@workspace/db";
 import { eq, and, desc } from "drizzle-orm";
@@ -13,29 +14,26 @@ function fmt(r: typeof cashflowProjectionsTable.$inferSelect) {
   };
 }
 
-router.get("/cashflow-projections", async (req, res) => {
-  if (!req.isAuthenticated()) { res.status(401).json({ error: "Unauthorized" }); return; }
+router.get("/cashflow-projections", requireAuth, async (req, res) => {
   const rows = await db.select().from(cashflowProjectionsTable)
-    .where(eq(cashflowProjectionsTable.userId, req.user.id))
+    .where(eq(cashflowProjectionsTable.userId, req.dbUser.id))
     .orderBy(cashflowProjectionsTable.dueDate);
   res.json(rows.map(fmt));
 });
 
-router.post("/cashflow-projections", async (req, res) => {
-  if (!req.isAuthenticated()) { res.status(401).json({ error: "Unauthorized" }); return; }
+router.post("/cashflow-projections", requireAuth, async (req, res) => {
   const { description, type, amount, dueDate, category, recurring, status, notes } = req.body;
   if (!description || !amount || !dueDate) { res.status(400).json({ error: "description, amount e dueDate são obrigatórios" }); return; }
   const [row] = await db.insert(cashflowProjectionsTable).values({
-    userId: req.user.id, description, type: type || "income",
+    userId: req.dbUser.id, description, type: type || "income",
     amount: amount.toString(), dueDate, category: category || "Outros",
     recurring: recurring || false, status: status || "pending", notes: notes || null,
   }).returning();
   res.status(201).json(fmt(row));
 });
 
-router.patch("/cashflow-projections/:id", async (req, res) => {
-  if (!req.isAuthenticated()) { res.status(401).json({ error: "Unauthorized" }); return; }
-  const id = parseInt(req.params.id);
+router.patch("/cashflow-projections/:id", requireAuth, async (req, res) => {
+  const id = parseInt(Array.isArray(req.params.id) ? req.params.id[0] : req.params.id);
   const { description, type, amount, dueDate, category, recurring, status, notes } = req.body;
   const [row] = await db.update(cashflowProjectionsTable).set({
     ...(description !== undefined && { description }),
@@ -46,15 +44,14 @@ router.patch("/cashflow-projections/:id", async (req, res) => {
     ...(recurring !== undefined && { recurring }),
     ...(status !== undefined && { status }),
     ...(notes !== undefined && { notes }),
-  }).where(and(eq(cashflowProjectionsTable.id, id), eq(cashflowProjectionsTable.userId, req.user.id))).returning();
+  }).where(and(eq(cashflowProjectionsTable.id, id), eq(cashflowProjectionsTable.userId, req.dbUser.id))).returning();
   if (!row) { res.status(404).json({ error: "Projeção não encontrada" }); return; }
   res.json(fmt(row));
 });
 
-router.delete("/cashflow-projections/:id", async (req, res) => {
-  if (!req.isAuthenticated()) { res.status(401).json({ error: "Unauthorized" }); return; }
+router.delete("/cashflow-projections/:id", requireAuth, async (req, res) => {
   await db.delete(cashflowProjectionsTable)
-    .where(and(eq(cashflowProjectionsTable.id, parseInt(req.params.id)), eq(cashflowProjectionsTable.userId, req.user.id)));
+    .where(and(eq(cashflowProjectionsTable.id, parseInt(Array.isArray(req.params.id) ? req.params.id[0] : req.params.id)), eq(cashflowProjectionsTable.userId, req.dbUser.id)));
   res.json({ success: true });
 });
 

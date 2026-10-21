@@ -1,3 +1,4 @@
+import { customFetch } from "@workspace/api-client-react";
 import { useState, useRef, useEffect, useCallback } from "react";
 import { Send, Loader2, Sparkles, ArrowRight, X } from "lucide-react";
 import auroraImg from "/aurora.png";
@@ -28,7 +29,7 @@ async function streamSSE(
   signal: AbortSignal,
 ) {
   try {
-    const res = await fetch(`${BASE}/api/ai/chat`, {
+    const res = await customFetch(`${BASE}/api/ai/chat`, { ...({
       method: "POST",
       headers: { "Content-Type": "application/json" },
       credentials: "include",
@@ -37,7 +38,7 @@ async function streamSSE(
         messages,
         systemOverride: ONBOARDING_SYSTEM,
       }),
-    });
+    }), responseType: "response" });
     if (!res.ok || !res.body) { onError("Erro na IA"); return; }
     const reader = res.body.getReader();
     const dec = new TextDecoder();
