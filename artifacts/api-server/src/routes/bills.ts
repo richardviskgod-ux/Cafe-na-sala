@@ -4,6 +4,7 @@ import { db, billsTable } from "@workspace/db";
 import { and, eq, desc } from "drizzle-orm";
 import { setBillPaid, deleteBill } from "../lib/financial-operations";
 import { financialHandler, financialId } from "../lib/financial-http";
+import { billIsOverdue, BILL_TIME_ZONE } from "../lib/bill-dates";
 
 const router: IRouter = Router();
 
@@ -14,12 +15,12 @@ function fmt(b: typeof billsTable.$inferSelect) {
     description: b.description,
     amount: parseFloat(b.amount),
     dueDate: b.dueDate.toISOString(),
-    dueDateFormatted: b.dueDate.toLocaleDateString("pt-BR"),
+    dueDateFormatted: b.dueDate.toLocaleDateString("pt-BR", { timeZone: BILL_TIME_ZONE }),
     paidAt: b.paidAt ? b.paidAt.toISOString() : null,
     category: b.category,
     clientName: b.clientName,
     notes: b.notes,
-    overdue: !b.paidAt && b.dueDate < new Date(),
+    overdue: billIsOverdue(b.dueDate, b.paidAt),
   };
 }
 

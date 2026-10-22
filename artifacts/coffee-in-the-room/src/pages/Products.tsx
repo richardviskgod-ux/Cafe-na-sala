@@ -1,7 +1,7 @@
 import { customFetch } from "@workspace/api-client-react";
 import { useState, useMemo, useRef, useEffect } from "react";
 import { useSearch } from "wouter";
-import { Plus, Package, Trash2, Zap, Pencil, FileText, AlertTriangle, TrendingUp, Search, Printer } from "lucide-react";
+import { Plus, Package, Trash2, Zap, Pencil, FileText, AlertTriangle, TrendingUp, Search, Printer, Share2 } from "lucide-react";
 import { useQueryClient, useMutation } from "@tanstack/react-query";
 import { DashboardLayout } from "./DashboardLayout";
 import { Button } from "@/components/ui/button";
@@ -15,6 +15,7 @@ import { BASE, type ProductRow } from "@/features/products/api";
 import { ProductFormDialog } from "@/features/products/ProductFormDialog";
 import { CardGallery } from "@/features/products/CardGallery";
 import { printProduct } from "@/features/products/printProduct";
+import { ShareProductDialog } from "@/features/products/ShareProductDialog";
 
 export default function Products() {
   const scanQuery = new URLSearchParams(useSearch()).get("serial")?.trim().toUpperCase() ?? "";
@@ -22,6 +23,7 @@ export default function Products() {
   const quickRequests = useRef(new Map<number, string>());
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [editingProduct, setEditingProduct] = useState<ProductRow | null>(null);
+  const [sharingProduct, setSharingProduct] = useState<number | null>(null);
   const [search, setSearch] = useState(scannedSerial);
   const [filterStatus, setFilterStatus] = useState<"all" | "low" | "out">("all");
   const [printingId, setPrintingId] = useState<number | null>(null);
@@ -116,7 +118,7 @@ tr:last-child td{border-bottom:2px solid #6d28d9;}
 
   return (
     <DashboardLayout>
-      <div className="space-y-6">
+      <div className="space-y-6 pb-32">
         {scannedSerial && search === scannedSerial && (
           <div role="status" className="rounded-xl border border-violet-500/30 bg-violet-500/10 px-4 py-3 text-sm text-violet-200">
             Produto identificado pelo código: <span className="font-mono">{scannedSerial}</span>.
@@ -193,7 +195,7 @@ tr:last-child td{border-bottom:2px solid #6d28d9;}
                 <Card key={product.id} className={cn("group hover:border-primary/50 transition-all relative overflow-hidden",
                   isOut ? "border-red-500/30" : isLow ? "border-orange-500/30" : "")}>
                   {(isOut || isLow) && (
-                    <div className={cn("absolute top-3 right-3 z-10 text-xs font-bold px-2 py-0.5 rounded-full",
+                    <div className={cn("relative inline-flex mx-4 mt-3 z-10 text-xs font-bold px-2 py-0.5 rounded-full",
                       isOut ? "bg-red-500/20 text-red-400" : "bg-orange-500/20 text-orange-400"
                     )}>
                       {isOut ? "SEM ESTOQUE" : "ESTOQUE BAIXO"}
@@ -202,14 +204,13 @@ tr:last-child td{border-bottom:2px solid #6d28d9;}
 
                   {p.imageUrl || p.photoCount > 0 ? (
                     <CardGallery product={p as ProductRow} />
-                  ) : (
-                    <div className="absolute top-0 right-0 p-4 opacity-10 group-hover:opacity-20 transition-opacity">
-                      <Package className="w-20 h-20 text-primary" />
-                    </div>
-                  )}
+                  ) : null}
 
                   <CardHeader className="p-4 pb-2">
-                    <CardTitle className="truncate pr-8 text-base">{product.name}</CardTitle>
+                    <div className="flex items-start gap-2">
+                      <CardTitle className="min-w-0 flex-1 whitespace-normal break-words text-base leading-snug">{product.name}</CardTitle>
+                      {!p.imageUrl && !(p.photoCount > 0) && <Package aria-hidden="true" className="h-5 w-5 shrink-0 text-primary/40 pointer-events-none" />}
+                    </div>
                     {p.category && <p className="text-xs text-muted-foreground">{p.category}</p>}
                     {p.serialNumber && <p className="text-[11px] font-mono text-violet-300/80" data-testid={`text-serial-${product.id}`}>N. {p.serialNumber}</p>}
                     <div className="text-[1.65rem] font-display font-bold text-primary mt-1">
@@ -236,14 +237,18 @@ tr:last-child td{border-bottom:2px solid #6d28d9;}
                         )}
                       </div>
                     </div>
-                    <div className="flex gap-2">
+                    <div className="flex flex-wrap gap-2">
                       <Button
                         variant="secondary"
-                        className="flex-1 bg-white/5 hover:bg-primary/20 hover:text-primary border border-white/10"
+                        className="w-full bg-white/5 hover:bg-primary/20 hover:text-primary border border-white/10"
                         onClick={() => quickSell.mutate({ id: product.id })}
                         disabled={product.stock <= 0 || quickSell.isPending}
                       >
                         <Zap className="w-4 h-4 mr-2" /> Venda Rápida
+                      </Button>
+                      <Button variant="ghost" size="icon" className="text-muted-foreground hover:text-primary hover:bg-primary/10"
+                        onClick={() => setSharingProduct(product.id)} aria-label={`Compartilhar ${product.name}`} title="Compartilhar" data-testid={`button-share-${product.id}`}>
+                        <Share2 className="w-4 h-4" />
                       </Button>
                       <Button variant="ghost" size="icon" className="text-muted-foreground hover:text-primary hover:bg-primary/10"
                         onClick={() => openEdit(product as ProductRow)} aria-label={`Editar ${product.name}`} title="Editar" data-testid={`button-edit-${product.id}`}>
@@ -272,6 +277,7 @@ tr:last-child td{border-bottom:2px solid #6d28d9;}
       </div>
 
       {isFormOpen && <ProductFormDialog product={editingProduct} onClose={closeForm} />}
+      {sharingProduct !== null && <ShareProductDialog id={sharingProduct} onClose={() => setSharingProduct(null)} />}
     </DashboardLayout>
   );
 }

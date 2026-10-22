@@ -33,3 +33,17 @@ mtime_ms = 1792592718680
 storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:907da284-fd3b-470a-b669-6cc93e70f153/02aca804-e531-4094-abc6-2ad1464e7f0e/6e57a5a4-9301-46ac-86d5-0e5cc32be0a0"
 storage_version_token = "1792592750090373"
 content_type = "text/html"
+
+[[outputs]]
+id = "hlUdspWlFhMUOxIOTW82p"
+uri = "file://docs/relatorio-atualizacao-intermediario.md"
+type = "text"
+title = "Relatório — atualização e auditoria do Café na Sala"
+description = "Primeira entrega, alterações em Produtos e Contas, evidências dos testes, limitações e proteção do Avançado. Não declara o Plano Intermediário concluído."
+logical_id = "15a21daf-9bca-45b3-a4c3-a61319e5759d"
+content_hash = "sha256:615ed2d4117ac4aa5eb9aa5d9fcdf1c7149f7a78d6b0bf94a29d07c6c5a8efe7"
+size = 13665
+mtime_ms = 1792679661606
+storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:907da284-fd3b-470a-b669-6cc93e70f153/15a21daf-9bca-45b3-a4c3-a61319e5759d/89ff8583-bb31-4eb8-a7ec-be107dfec6a2"
+storage_version_token = "1792679699123404"
+content_type = "text/markdown"
