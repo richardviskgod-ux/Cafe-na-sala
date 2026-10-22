@@ -75,13 +75,13 @@ Esta é uma entrega parcial e verificável, **não a conclusão do Plano Interme
 
 - **Campanhas:** `artifacts/api-server/src/routes/campaigns.ts`, operação `/campaigns/:id/send`, calcula uma contagem e marca campanha como enviada sem chamar serviço WhatsApp. Isso é simulação, **não envio real**. Não foi marcado como funcional nem alterado nesta entrega; exige correção controlada e revisão dos registros históricos.
 - Templates WhatsApp abrem `wa.me`: envio manual, não robô de atendimento.
-- **Contratação:** `AssinarPlano.tsx` oferece “Plano Pro” por R$ 110 com QR Pix. A geração de um QR não comprova pagamento bancário nem provisionamento de acesso.
+- **Contratação:** a auditoria encontrou “Plano Pro” por R$ 110 em `AssinarPlano.tsx`. Após autorização expressa do usuário, o preço comercial dessa tela foi atualizado para R$ 200,00, inclusive no valor embutido no QR Pix. O nome legado e as assinaturas ativas não foram modificados. A geração de um QR não comprova pagamento bancário nem provisionamento de acesso.
 - **Assinaturas:** o CRUD atual registra planos recorrentes dos clientes da empresa. Não deve ser convertido automaticamente em assinatura SaaS do proprietário.
 
 ## D — pendente para o Plano Intermediário comercializável
 
 1. Esclarecer a correspondência entre o “Plano Pro” legado e o Avançado informado pelo usuário.
-2. Estabelecer o catálogo comercial de Básico/Intermediário/Avançado e centralizar R$ 200 somente para o Intermediário.
+2. Estabelecer o catálogo comercial de Básico/Intermediário/Avançado. A tela atual já usa a constante única de R$ 200,00 após autorização; isso não identifica nem migra contratos legados.
 3. Separar contrato comercial, confirmação de pagamento e autorização de recursos. Não reprecificar contratos ativos.
 4. Implementar autorização por recurso nas APIs e rotas, mantendo o acesso dos clientes atuais.
 5. Configurar integração autorizada de WhatsApp, recebimento e envio reais, validação de webhook, proteção de credenciais, ativação/desativação e transferência ao humano.
@@ -127,6 +127,7 @@ Observação de ambiente: o provedor de cotações retornou HTTP 429 nos logs. N
 ## Arquivos de aplicação modificados ou criados
 
 - `artifacts/coffee-in-the-room/src/pages/Products.tsx`
+- `artifacts/coffee-in-the-room/src/pages/AssinarPlano.tsx` (atualização comercial posterior autorizada para R$ 200,00)
 - `artifacts/coffee-in-the-room/src/features/products/ShareProductDialog.tsx`
 - `artifacts/coffee-in-the-room/src/features/products/product-sharing.ts`
 - `artifacts/coffee-in-the-room/src/features/products/product-sharing.test.ts`

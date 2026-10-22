@@ -9,7 +9,7 @@ import QRCodeLib from "qrcode";
 const BASE = import.meta.env.BASE_URL.replace(/\/$/, "");
 
 const PIX_KEY = "richard_ezequiel@jim.com";
-const PLAN_PRICE = 110;
+const PLAN_PRICE = 200;
 const PLAN_NAME = "Coffee in the Room — Plano Pro";
 
 function crc16(str: string): number {
@@ -128,7 +128,7 @@ export default function AssinarPlano() {
           <div className="relative z-10">
             <div className="flex items-baseline justify-center gap-2 mb-1">
               <span className="text-muted-foreground text-xl">R$</span>
-              <span className="text-7xl font-black text-white">{PLAN_PRICE}</span>
+              <span className="text-5xl sm:text-7xl font-black text-white">{PLAN_PRICE.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
               <span className="text-muted-foreground">/mês</span>
             </div>
             <p className="text-white/60 text-sm">Pagamento via PIX • Renovação mensal</p>
