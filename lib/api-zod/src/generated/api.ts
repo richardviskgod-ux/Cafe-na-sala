@@ -625,6 +625,188 @@ export const ResetSystemResponse = zod.object({
 });
 
 /**
+ * @summary Atomically post a return or exchange using original sale links
+ */
+
+export const executeSaleReturnBodyReasonMax = 500;
+
+export const ExecuteSaleReturnBody = zod.object({
+  requestId: zod.string().uuid(),
+  saleId: zod.number().min(1),
+  quantity: zod.number().min(1),
+  reason: zod.string().min(1).max(executeSaleReturnBodyReasonMax),
+  replacementProductId: zod.number().min(1).optional(),
+  replacementQuantity: zod.number().min(1).optional(),
+});
+
+/**
+ * @summary Snapshot of owned catalog stock and all recorded movement deltas
+ */
+export const GetReliableStockReportResponseItem = zod.object({
+  id: zod.number().optional(),
+  name: zod.string().optional(),
+  code: zod.string().nullish(),
+  stock: zod.number().optional(),
+  minStock: zod.number().optional(),
+  price: zod.number().optional(),
+  cost: zod.number().optional(),
+  stockValue: zod.number().optional(),
+  inMoves: zod.number().optional(),
+  outMoves: zod.number().optional(),
+  totalMoves: zod.number().optional(),
+  status: zod.enum(["out", "critical", "low", "ok"]).optional(),
+});
+export const GetReliableStockReportResponse = zod.array(
+  GetReliableStockReportResponseItem,
+);
+
+/**
+ * @summary Read-only financial events derived from bills and cash, no duplicated event records
+ */
+export const GetFinancialCalendarResponseItem = zod.object({
+  id: zod.string().optional(),
+  date: zod.date().optional(),
+  label: zod.string().optional(),
+  detail: zod.string().optional(),
+  href: zod.string().optional(),
+  type: zod.enum(["payable", "receivable", "income", "expense"]).optional(),
+  done: zod.boolean().optional(),
+});
+export const GetFinancialCalendarResponse = zod.array(
+  GetFinancialCalendarResponseItem,
+);
+
+/**
+ * @summary Fetch company fields from BrasilAPI for manual review before saving
+ */
+export const lookupSupplierCnpjPathCnpjMin = 14;
+export const lookupSupplierCnpjPathCnpjMax = 18;
+
+export const LookupSupplierCnpjParams = zod.object({
+  cnpj: zod.coerce
+    .string()
+    .min(lookupSupplierCnpjPathCnpjMin)
+    .max(lookupSupplierCnpjPathCnpjMax),
+});
+
+export const LookupSupplierCnpjResponse = zod.object({
+  cnpj: zod.string().optional(),
+  name: zod.string().optional(),
+  tradeName: zod.string().optional(),
+  address: zod.string().optional(),
+  city: zod.string().optional(),
+  state: zod.string().optional(),
+  registrationStatus: zod.string().optional(),
+  source: zod.string().optional(),
+  fetchedAt: zod.date().optional(),
+});
+
+/**
+ * @summary Atomically update purchase or sale price and preserve history
+ */
+
+export const UpdateCatalogPriceParams = zod.object({
+  id: zod.coerce.number().min(1),
+});
+
+export const updateCatalogPriceBodyPriceMin = 0;
+
+export const updateCatalogPriceBodyCostMin = 0;
+
+export const updateCatalogPriceBodyExpectedPriceMin = 0;
+
+export const updateCatalogPriceBodyExpectedCostMin = 0;
+
+export const updateCatalogPriceBodyReasonMax = 500;
+
+export const UpdateCatalogPriceBody = zod.object({
+  price: zod.number().min(updateCatalogPriceBodyPriceMin).optional(),
+  cost: zod.number().min(updateCatalogPriceBodyCostMin).optional(),
+  expectedPrice: zod
+    .number()
+    .min(updateCatalogPriceBodyExpectedPriceMin)
+    .optional(),
+  expectedCost: zod
+    .number()
+    .min(updateCatalogPriceBodyExpectedCostMin)
+    .optional(),
+  reason: zod.string().max(updateCatalogPriceBodyReasonMax).optional(),
+});
+
+/**
+ * @summary Save owner-scoped AI communication preferences
+ */
+export const configureMarketingAssistantBodyToneMax = 1000;
+
+export const configureMarketingAssistantBodyFaqMax = 8000;
+
+export const configureMarketingAssistantBodyHoursMax = 1000;
+
+export const configureMarketingAssistantBodyCommercialQuestionsMax = 3000;
+
+export const configureMarketingAssistantBodyHandoffMax = 3000;
+
+export const ConfigureMarketingAssistantBody = zod.object({
+  tone: zod.string().max(configureMarketingAssistantBodyToneMax).optional(),
+  faq: zod.string().max(configureMarketingAssistantBodyFaqMax).optional(),
+  hours: zod.string().max(configureMarketingAssistantBodyHoursMax).optional(),
+  commercialQuestions: zod
+    .string()
+    .max(configureMarketingAssistantBodyCommercialQuestionsMax)
+    .optional(),
+  handoff: zod
+    .string()
+    .max(configureMarketingAssistantBodyHandoffMax)
+    .optional(),
+  allowProducts: zod.boolean().optional(),
+  allowStock: zod.boolean().optional(),
+  allowServices: zod.boolean().optional(),
+});
+
+/**
+ * @summary Generate a grounded suggestion for operator review, no sending or financial operations
+ */
+export const previewMarketingAssistantBodyMessageMax = 4000;
+
+export const PreviewMarketingAssistantBody = zod.object({
+  message: zod.string().min(1).max(previewMarketingAssistantBodyMessageMax),
+});
+
+export const PreviewMarketingAssistantResponse = zod.object({
+  reply: zod.string(),
+  generatedAt: zod.date(),
+});
+
+/**
+ * Prices are read from the owned catalog; discount is allocated in cents. Reuse the requestId on retries. Cash, sales, stock movements and customer totals commit together.
+ * @summary Finalize a complete PDV cart atomically
+ */
+
+export const checkoutSalesBodyDiscountMin = 0;
+
+export const checkoutSalesBodyExpectedTotalMin = 0;
+
+export const checkoutSalesBodyItemsMax = 100;
+
+export const CheckoutSalesBody = zod.object({
+  requestId: zod.string().uuid(),
+  clientId: zod.number().min(1).optional(),
+  clientName: zod.string().optional(),
+  paymentMethod: zod.enum(["dinheiro", "pix", "credito", "debito"]),
+  discount: zod.number().min(checkoutSalesBodyDiscountMin),
+  expectedTotal: zod.number().min(checkoutSalesBodyExpectedTotalMin),
+  items: zod
+    .array(
+      zod.object({
+        productId: zod.number().min(1),
+        quantity: zod.number().min(1),
+      }),
+    )
+    .min(1)
+    .max(checkoutSalesBodyItemsMax),
+});
+
+/**
  * @summary List active sales (cancelled sales are excluded)
  */
 export const ListSalesResponseItem = zod.object({

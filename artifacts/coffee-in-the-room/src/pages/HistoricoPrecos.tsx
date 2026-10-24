@@ -19,13 +19,14 @@ async function apiFetch(path: string, opts?: RequestInit) {
   return r.json();
 }
 
-interface PriceHistory { id: number; productId: number; productName: string; oldPrice: number; newPrice: number; reason?: string; createdAt: string; }
+interface PriceHistory { id: number; productId: number; productName: string; oldPrice: number; newPrice: number; oldCost?: number | null; newCost?: number | null; reason?: string; createdAt: string; }
 
 export default function HistoricoPrecos() {
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState("");
   const [selectedProductId, setSelectedProductId] = useState("");
   const [newPrice, setNewPrice] = useState("");
+  const [newCost, setNewCost] = useState("");
   const [reason, setReason] = useState("");
   const { toast } = useToast();
   const queryClient = useQueryClient();
@@ -40,15 +41,15 @@ export default function HistoricoPrecos() {
   const update = useMutation({
     mutationFn: (data: any) => apiFetch(`/api/products/${data.productId}/price`, {
       method: "PATCH", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ price: data.price, reason: data.reason }),
+      body: JSON.stringify({ price: data.price, cost: data.cost, reason: data.reason,
+        expectedPrice: Number(selectedProduct?.price), expectedCost: Number(selectedProduct?.costPrice) }),
     }),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["price-history"] });
-      queryClient.invalidateQueries({ queryKey: ["products"] });
+      queryClient.invalidateQueries();
       toast({ title: "Preço atualizado!" });
-      setOpen(false); setSelectedProductId(""); setNewPrice(""); setReason("");
+      setOpen(false); setSelectedProductId(""); setNewPrice(""); setNewCost(""); setReason("");
     },
-    onError: () => toast({ title: "Erro ao atualizar preço", variant: "destructive" }),
+    onError: (error: Error) => toast({ title: "Erro ao atualizar preço", description: error.message, variant: "destructive" }),
   });
 
   const filteredHistory = useMemo(() => (history as PriceHistory[]).filter(h =>
@@ -76,7 +77,7 @@ export default function HistoricoPrecos() {
 
   return (
     <DashboardLayout>
-      <div className="space-y-6">
+      <div className="space-y-6 pb-32">
         <div className="flex items-start justify-between gap-3 flex-wrap">
           <div>
             <h1 className="text-3xl font-display font-bold text-white flex items-center gap-3">
@@ -105,6 +106,16 @@ export default function HistoricoPrecos() {
           ))}
         </div>
 
+        <div className="space-y-2">
+          <h2 className="font-semibold">Produtos cadastrados</h2>
+          {(products as any[]).filter(p => !search || p.name.toLowerCase().includes(search.toLowerCase())).map(p => (
+            <div key={p.id} className="flex flex-wrap justify-between items-center gap-3 rounded-xl border border-white/10 p-3">
+              <div className="min-w-0"><p className="break-words font-medium">{p.name}</p>
+                <p className="text-sm text-muted-foreground">Compra: {formatCurrency(Number(p.costPrice))} · Venda: {formatCurrency(Number(p.price))}</p></div>
+              <Button variant="outline" onClick={() => { setSelectedProductId(String(p.id)); setNewPrice(""); setNewCost(""); setReason(""); setOpen(true); }}>Atualizar Preço</Button>
+            </div>
+          ))}
+        </div>
         <div className="grid lg:grid-cols-2 gap-4">
           {/* By product summary */}
           <Card className="bg-black/20 border-white/5">
@@ -167,6 +178,7 @@ export default function HistoricoPrecos() {
                         <div className="flex-1 min-w-0">
                           <p className="text-white text-xs font-medium truncate">{h.productName}</p>
                           {h.reason && <p className="text-xs text-muted-foreground italic">{h.reason}</p>}
+                          {h.oldCost != null && <p className="text-xs text-muted-foreground">Compra: {formatCurrency(h.oldCost)} → {formatCurrency(h.newCost ?? h.oldCost)}</p>}
                           <p className="text-xs text-muted-foreground">{new Date(h.createdAt).toLocaleDateString("pt-BR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}</p>
                         </div>
                         <div className="text-right shrink-0 text-xs">
@@ -212,7 +224,11 @@ export default function HistoricoPrecos() {
               </div>
             )}
             <div>
-              <label className="text-xs text-muted-foreground mb-1 block">Novo Preço (R$) *</label>
+              <label className="text-xs text-muted-foreground mb-1 block">Novo preço de compra (R$) — deixe vazio para manter</label>
+              <Input type="number" min="0" step="0.01" value={newCost} onChange={e => setNewCost(e.target.value)} placeholder="Manter custo atual" />
+            </div>
+            <div>
+              <label className="text-xs text-muted-foreground mb-1 block">Novo preço de venda (R$) — opcional</label>
               <Input type="number" value={newPrice} onChange={e => setNewPrice(e.target.value)}
                 placeholder="0,00" className="bg-black/30 border-white/10 text-white" />
             </div>
@@ -232,8 +248,8 @@ export default function HistoricoPrecos() {
             <div className="flex gap-2 pt-2">
               <Button variant="outline" className="flex-1 border-white/10 text-muted-foreground" onClick={() => { setOpen(false); }}>Cancelar</Button>
               <Button className="flex-1 bg-pink-600 hover:bg-pink-700"
-                disabled={!selectedProductId || !newPrice || update.isPending}
-                onClick={() => update.mutate({ productId: parseInt(selectedProductId), price: parseFloat(newPrice), reason })}>
+                disabled={!selectedProductId || (newPrice === "" && newCost === "") || update.isPending}
+                onClick={() => update.mutate({ productId: parseInt(selectedProductId), price: newPrice === "" ? undefined : Number(newPrice), cost: newCost === "" ? undefined : Number(newCost), reason })}>
                 Atualizar Preço
               </Button>
             </div>

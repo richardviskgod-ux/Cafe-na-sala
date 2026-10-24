@@ -18,16 +18,24 @@ import type {
 
 import type {
   AmountBody,
+  CheckoutSalesBody,
   Client,
   CreateClientBody,
   ErrorEnvelope,
+  ExecuteSaleReturnBody,
   ExportTraceReportParams,
   GetAccountAccess200,
   GetExchangeRates200,
+  GetFinancialCalendar200Item,
+  GetReliableStockReport200Item,
   GetTraceUnit200,
   GetTraceWorkspaceParams,
   HealthStatus,
+  LookupSupplierCnpj200,
+  MarketingAssistantConfig,
   PortalClient,
+  PreviewMarketingAssistant200,
+  PreviewMarketingAssistantBody,
   Product,
   ProductGallery,
   ProductInput,
@@ -39,6 +47,7 @@ import type {
   TraceActionBody,
   TraceWorkspace,
   TraceWorkspaceData,
+  UpdateCatalogPriceBody,
 } from "./api.schemas";
 
 import { customFetch } from "../custom-fetch";
@@ -1668,6 +1677,763 @@ export const useResetSystem = <
   TContext
 > => {
   return useMutation(getResetSystemMutationOptions(options));
+};
+
+/**
+ * @summary Atomically post a return or exchange using original sale links
+ */
+export const getExecuteSaleReturnUrl = () => {
+  return `/api/returns/execute`;
+};
+
+export const executeSaleReturn = async (
+  executeSaleReturnBody: ExecuteSaleReturnBody,
+  options?: RequestInit,
+): Promise<void> => {
+  return customFetch<void>(getExecuteSaleReturnUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(executeSaleReturnBody),
+  });
+};
+
+export const getExecuteSaleReturnMutationOptions = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof executeSaleReturn>>,
+    TError,
+    { data: BodyType<ExecuteSaleReturnBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof executeSaleReturn>>,
+  TError,
+  { data: BodyType<ExecuteSaleReturnBody> },
+  TContext
+> => {
+  const mutationKey = ["executeSaleReturn"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof executeSaleReturn>>,
+    { data: BodyType<ExecuteSaleReturnBody> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return executeSaleReturn(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type ExecuteSaleReturnMutationResult = NonNullable<
+  Awaited<ReturnType<typeof executeSaleReturn>>
+>;
+export type ExecuteSaleReturnMutationBody = BodyType<ExecuteSaleReturnBody>;
+export type ExecuteSaleReturnMutationError = ErrorType<void>;
+
+/**
+ * @summary Atomically post a return or exchange using original sale links
+ */
+export const useExecuteSaleReturn = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof executeSaleReturn>>,
+    TError,
+    { data: BodyType<ExecuteSaleReturnBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof executeSaleReturn>>,
+  TError,
+  { data: BodyType<ExecuteSaleReturnBody> },
+  TContext
+> => {
+  return useMutation(getExecuteSaleReturnMutationOptions(options));
+};
+
+/**
+ * @summary Snapshot of owned catalog stock and all recorded movement deltas
+ */
+export const getGetReliableStockReportUrl = () => {
+  return `/api/stock-report`;
+};
+
+export const getReliableStockReport = async (
+  options?: RequestInit,
+): Promise<GetReliableStockReport200Item[]> => {
+  return customFetch<GetReliableStockReport200Item[]>(
+    getGetReliableStockReportUrl(),
+    {
+      ...options,
+      method: "GET",
+    },
+  );
+};
+
+export const getGetReliableStockReportQueryKey = () => {
+  return [`/api/stock-report`] as const;
+};
+
+export const getGetReliableStockReportQueryOptions = <
+  TData = Awaited<ReturnType<typeof getReliableStockReport>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getReliableStockReport>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey =
+    queryOptions?.queryKey ?? getGetReliableStockReportQueryKey();
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof getReliableStockReport>>
+  > = ({ signal }) => getReliableStockReport({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getReliableStockReport>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetReliableStockReportQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getReliableStockReport>>
+>;
+export type GetReliableStockReportQueryError = ErrorType<unknown>;
+
+/**
+ * @summary Snapshot of owned catalog stock and all recorded movement deltas
+ */
+
+export function useGetReliableStockReport<
+  TData = Awaited<ReturnType<typeof getReliableStockReport>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getReliableStockReport>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetReliableStockReportQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Read-only financial events derived from bills and cash, no duplicated event records
+ */
+export const getGetFinancialCalendarUrl = () => {
+  return `/api/financial-calendar`;
+};
+
+export const getFinancialCalendar = async (
+  options?: RequestInit,
+): Promise<GetFinancialCalendar200Item[]> => {
+  return customFetch<GetFinancialCalendar200Item[]>(
+    getGetFinancialCalendarUrl(),
+    {
+      ...options,
+      method: "GET",
+    },
+  );
+};
+
+export const getGetFinancialCalendarQueryKey = () => {
+  return [`/api/financial-calendar`] as const;
+};
+
+export const getGetFinancialCalendarQueryOptions = <
+  TData = Awaited<ReturnType<typeof getFinancialCalendar>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getFinancialCalendar>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetFinancialCalendarQueryKey();
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof getFinancialCalendar>>
+  > = ({ signal }) => getFinancialCalendar({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getFinancialCalendar>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetFinancialCalendarQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getFinancialCalendar>>
+>;
+export type GetFinancialCalendarQueryError = ErrorType<unknown>;
+
+/**
+ * @summary Read-only financial events derived from bills and cash, no duplicated event records
+ */
+
+export function useGetFinancialCalendar<
+  TData = Awaited<ReturnType<typeof getFinancialCalendar>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getFinancialCalendar>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetFinancialCalendarQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Fetch company fields from BrasilAPI for manual review before saving
+ */
+export const getLookupSupplierCnpjUrl = (cnpj: string) => {
+  return `/api/suppliers/cnpj/${cnpj}`;
+};
+
+export const lookupSupplierCnpj = async (
+  cnpj: string,
+  options?: RequestInit,
+): Promise<LookupSupplierCnpj200> => {
+  return customFetch<LookupSupplierCnpj200>(getLookupSupplierCnpjUrl(cnpj), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getLookupSupplierCnpjQueryKey = (cnpj: string) => {
+  return [`/api/suppliers/cnpj/${cnpj}`] as const;
+};
+
+export const getLookupSupplierCnpjQueryOptions = <
+  TData = Awaited<ReturnType<typeof lookupSupplierCnpj>>,
+  TError = ErrorType<void>,
+>(
+  cnpj: string,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof lookupSupplierCnpj>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey =
+    queryOptions?.queryKey ?? getLookupSupplierCnpjQueryKey(cnpj);
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof lookupSupplierCnpj>>
+  > = ({ signal }) => lookupSupplierCnpj(cnpj, { signal, ...requestOptions });
+
+  return {
+    queryKey,
+    queryFn,
+    enabled: !!cnpj,
+    ...queryOptions,
+  } as UseQueryOptions<
+    Awaited<ReturnType<typeof lookupSupplierCnpj>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type LookupSupplierCnpjQueryResult = NonNullable<
+  Awaited<ReturnType<typeof lookupSupplierCnpj>>
+>;
+export type LookupSupplierCnpjQueryError = ErrorType<void>;
+
+/**
+ * @summary Fetch company fields from BrasilAPI for manual review before saving
+ */
+
+export function useLookupSupplierCnpj<
+  TData = Awaited<ReturnType<typeof lookupSupplierCnpj>>,
+  TError = ErrorType<void>,
+>(
+  cnpj: string,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof lookupSupplierCnpj>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getLookupSupplierCnpjQueryOptions(cnpj, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Atomically update purchase or sale price and preserve history
+ */
+export const getUpdateCatalogPriceUrl = (id: number) => {
+  return `/api/products/${id}/price`;
+};
+
+export const updateCatalogPrice = async (
+  id: number,
+  updateCatalogPriceBody: UpdateCatalogPriceBody,
+  options?: RequestInit,
+): Promise<void> => {
+  return customFetch<void>(getUpdateCatalogPriceUrl(id), {
+    ...options,
+    method: "PATCH",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(updateCatalogPriceBody),
+  });
+};
+
+export const getUpdateCatalogPriceMutationOptions = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof updateCatalogPrice>>,
+    TError,
+    { id: number; data: BodyType<UpdateCatalogPriceBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof updateCatalogPrice>>,
+  TError,
+  { id: number; data: BodyType<UpdateCatalogPriceBody> },
+  TContext
+> => {
+  const mutationKey = ["updateCatalogPrice"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof updateCatalogPrice>>,
+    { id: number; data: BodyType<UpdateCatalogPriceBody> }
+  > = (props) => {
+    const { id, data } = props ?? {};
+
+    return updateCatalogPrice(id, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type UpdateCatalogPriceMutationResult = NonNullable<
+  Awaited<ReturnType<typeof updateCatalogPrice>>
+>;
+export type UpdateCatalogPriceMutationBody = BodyType<UpdateCatalogPriceBody>;
+export type UpdateCatalogPriceMutationError = ErrorType<void>;
+
+/**
+ * @summary Atomically update purchase or sale price and preserve history
+ */
+export const useUpdateCatalogPrice = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof updateCatalogPrice>>,
+    TError,
+    { id: number; data: BodyType<UpdateCatalogPriceBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof updateCatalogPrice>>,
+  TError,
+  { id: number; data: BodyType<UpdateCatalogPriceBody> },
+  TContext
+> => {
+  return useMutation(getUpdateCatalogPriceMutationOptions(options));
+};
+
+/**
+ * @summary Read saved communication preferences and actual WhatsApp state
+ */
+export const getGetMarketingAssistantUrl = () => {
+  return `/api/marketing-assistant`;
+};
+
+export const getMarketingAssistant = async (
+  options?: RequestInit,
+): Promise<void> => {
+  return customFetch<void>(getGetMarketingAssistantUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetMarketingAssistantQueryKey = () => {
+  return [`/api/marketing-assistant`] as const;
+};
+
+export const getGetMarketingAssistantQueryOptions = <
+  TData = Awaited<ReturnType<typeof getMarketingAssistant>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getMarketingAssistant>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetMarketingAssistantQueryKey();
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof getMarketingAssistant>>
+  > = ({ signal }) => getMarketingAssistant({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getMarketingAssistant>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetMarketingAssistantQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getMarketingAssistant>>
+>;
+export type GetMarketingAssistantQueryError = ErrorType<unknown>;
+
+/**
+ * @summary Read saved communication preferences and actual WhatsApp state
+ */
+
+export function useGetMarketingAssistant<
+  TData = Awaited<ReturnType<typeof getMarketingAssistant>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getMarketingAssistant>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetMarketingAssistantQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Save owner-scoped AI communication preferences
+ */
+export const getConfigureMarketingAssistantUrl = () => {
+  return `/api/marketing-assistant`;
+};
+
+export const configureMarketingAssistant = async (
+  marketingAssistantConfig: MarketingAssistantConfig,
+  options?: RequestInit,
+): Promise<void> => {
+  return customFetch<void>(getConfigureMarketingAssistantUrl(), {
+    ...options,
+    method: "PUT",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(marketingAssistantConfig),
+  });
+};
+
+export const getConfigureMarketingAssistantMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof configureMarketingAssistant>>,
+    TError,
+    { data: BodyType<MarketingAssistantConfig> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof configureMarketingAssistant>>,
+  TError,
+  { data: BodyType<MarketingAssistantConfig> },
+  TContext
+> => {
+  const mutationKey = ["configureMarketingAssistant"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof configureMarketingAssistant>>,
+    { data: BodyType<MarketingAssistantConfig> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return configureMarketingAssistant(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type ConfigureMarketingAssistantMutationResult = NonNullable<
+  Awaited<ReturnType<typeof configureMarketingAssistant>>
+>;
+export type ConfigureMarketingAssistantMutationBody =
+  BodyType<MarketingAssistantConfig>;
+export type ConfigureMarketingAssistantMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Save owner-scoped AI communication preferences
+ */
+export const useConfigureMarketingAssistant = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof configureMarketingAssistant>>,
+    TError,
+    { data: BodyType<MarketingAssistantConfig> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof configureMarketingAssistant>>,
+  TError,
+  { data: BodyType<MarketingAssistantConfig> },
+  TContext
+> => {
+  return useMutation(getConfigureMarketingAssistantMutationOptions(options));
+};
+
+/**
+ * @summary Generate a grounded suggestion for operator review, no sending or financial operations
+ */
+export const getPreviewMarketingAssistantUrl = () => {
+  return `/api/marketing-assistant/preview`;
+};
+
+export const previewMarketingAssistant = async (
+  previewMarketingAssistantBody: PreviewMarketingAssistantBody,
+  options?: RequestInit,
+): Promise<PreviewMarketingAssistant200> => {
+  return customFetch<PreviewMarketingAssistant200>(
+    getPreviewMarketingAssistantUrl(),
+    {
+      ...options,
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...options?.headers },
+      body: JSON.stringify(previewMarketingAssistantBody),
+    },
+  );
+};
+
+export const getPreviewMarketingAssistantMutationOptions = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof previewMarketingAssistant>>,
+    TError,
+    { data: BodyType<PreviewMarketingAssistantBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof previewMarketingAssistant>>,
+  TError,
+  { data: BodyType<PreviewMarketingAssistantBody> },
+  TContext
+> => {
+  const mutationKey = ["previewMarketingAssistant"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof previewMarketingAssistant>>,
+    { data: BodyType<PreviewMarketingAssistantBody> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return previewMarketingAssistant(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type PreviewMarketingAssistantMutationResult = NonNullable<
+  Awaited<ReturnType<typeof previewMarketingAssistant>>
+>;
+export type PreviewMarketingAssistantMutationBody =
+  BodyType<PreviewMarketingAssistantBody>;
+export type PreviewMarketingAssistantMutationError = ErrorType<void>;
+
+/**
+ * @summary Generate a grounded suggestion for operator review, no sending or financial operations
+ */
+export const usePreviewMarketingAssistant = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof previewMarketingAssistant>>,
+    TError,
+    { data: BodyType<PreviewMarketingAssistantBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof previewMarketingAssistant>>,
+  TError,
+  { data: BodyType<PreviewMarketingAssistantBody> },
+  TContext
+> => {
+  return useMutation(getPreviewMarketingAssistantMutationOptions(options));
+};
+
+/**
+ * Prices are read from the owned catalog; discount is allocated in cents. Reuse the requestId on retries. Cash, sales, stock movements and customer totals commit together.
+ * @summary Finalize a complete PDV cart atomically
+ */
+export const getCheckoutSalesUrl = () => {
+  return `/api/sales/checkout`;
+};
+
+export const checkoutSales = async (
+  checkoutSalesBody: CheckoutSalesBody,
+  options?: RequestInit,
+): Promise<void> => {
+  return customFetch<void>(getCheckoutSalesUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(checkoutSalesBody),
+  });
+};
+
+export const getCheckoutSalesMutationOptions = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof checkoutSales>>,
+    TError,
+    { data: BodyType<CheckoutSalesBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof checkoutSales>>,
+  TError,
+  { data: BodyType<CheckoutSalesBody> },
+  TContext
+> => {
+  const mutationKey = ["checkoutSales"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof checkoutSales>>,
+    { data: BodyType<CheckoutSalesBody> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return checkoutSales(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type CheckoutSalesMutationResult = NonNullable<
+  Awaited<ReturnType<typeof checkoutSales>>
+>;
+export type CheckoutSalesMutationBody = BodyType<CheckoutSalesBody>;
+export type CheckoutSalesMutationError = ErrorType<void>;
+
+/**
+ * @summary Finalize a complete PDV cart atomically
+ */
+export const useCheckoutSales = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof checkoutSales>>,
+    TError,
+    { data: BodyType<CheckoutSalesBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof checkoutSales>>,
+  TError,
+  { data: BodyType<CheckoutSalesBody> },
+  TContext
+> => {
+  return useMutation(getCheckoutSalesMutationOptions(options));
 };
 
 /**

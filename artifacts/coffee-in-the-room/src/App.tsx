@@ -65,6 +65,7 @@ import Avaliacoes from "./pages/Avaliacoes";
 
 // Marketing & Fidelidade
 import Marketing from "./pages/Marketing";
+import MarketingInteligente from "./pages/MarketingInteligente";
 import Promocoes from "./pages/Promocoes";
 import Cupons from "./pages/Cupons";
 import ProgramaFidelidade from "./pages/ProgramaFidelidade";
@@ -240,12 +241,12 @@ function AuthenticatedRoutes() {
 
       {/* Vendas & Clientes */}
       <Route path="/pdv" component={PDV} />
-      <Route path="/sales" component={Sales} />
+      <Route path="/sales"><Redirect to="/pdv" /></Route>
       <Route path="/clients" component={Clients} />
-      <Route path="/propostas" component={Propostas} />
+      <Route path="/propostas"><Redirect to="/pdv" /></Route>
       <Route path="/vitrine" component={Vitrine} />
       <Route path="/loja" component={Loja} />
-      <Route path="/delivery" component={Delivery} />
+      <Route path="/delivery"><Redirect to="/dashboard" /></Route>
 
       {/* Estoque & Produtos */}
       <Route path="/products" component={Products} />
@@ -273,19 +274,20 @@ function AuthenticatedRoutes() {
       <Route path="/mapa-entregas" component={MapaEntregas} />
       <Route path="/controle-frota" component={ControleFrota} />
       <Route path="/fornecedores" component={GestaoFornecedores} />
-      <Route path="/pedidos-compra" component={PedidosCompra} />
+      <Route path="/pedidos-compra"><Redirect to="/estoque" /></Route>
 
       {/* Equipe */}
       <Route path="/funcionarios" component={Funcionarios} />
       <Route path="/ponto" component={PontoEletronico} />
-      <Route path="/vendedores" component={Vendedores} />
-      <Route path="/relatorio-vendedores" component={RelatorioVendedores} />
-      <Route path="/comissoes" component={Comissoes} />
+      <Route path="/vendedores"><Redirect to="/pdv" /></Route>
+      <Route path="/relatorio-vendedores"><Redirect to="/relatorios" /></Route>
+      <Route path="/comissoes"><Redirect to="/pdv" /></Route>
       <Route path="/treinamentos" component={Treinamentos} />
       <Route path="/avaliacoes" component={Avaliacoes} />
 
       {/* Marketing & Fidelidade */}
       <Route path="/marketing" component={Marketing} />
+      <Route path="/marketing-ia" component={MarketingInteligente} />
       <Route path="/promocoes" component={Promocoes} />
       <Route path="/cupons" component={Cupons} />
       <Route path="/fidelidade" component={ProgramaFidelidade} />
@@ -295,7 +297,7 @@ function AuthenticatedRoutes() {
       <Route path="/whatsapp-templates" component={WhatsAppTemplates} />
 
       {/* Gestão */}
-      <Route path="/tarefas" component={Tarefas} />
+      <Route path="/tarefas"><Redirect to="/checklists" /></Route>
       <Route path="/calendar" component={Calendario} />
       <Route path="/contratos" component={Contratos} />
       <Route path="/documentos" component={GestaoDocumentos} />

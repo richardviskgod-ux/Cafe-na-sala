@@ -223,9 +223,8 @@ export default function Marketing() {
                       </button>
                       {c.status === "draft" && (
                         <Button size="sm" className="bg-emerald-600 hover:bg-emerald-700 h-7 px-2 text-xs"
-                          disabled={sendCampaign.isPending}
-                          onClick={() => sendCampaign.mutate(c.id)}>
-                          <MessageCircle className="w-3 h-3 mr-1" /> Enviar
+                          disabled title="Depende da conexão oficial e do consentimento dos contatos">
+                          <MessageCircle className="w-3 h-3 mr-1" /> Envio indisponível
                         </Button>
                       )}
                       <Button size="icon" variant="ghost" className="h-7 w-7 text-muted-foreground hover:text-red-400"

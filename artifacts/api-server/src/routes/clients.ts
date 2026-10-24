@@ -2,6 +2,7 @@ import { requireAuth } from "../middlewares/requireAuth";
 import { Router, type IRouter } from "express";
 import { db, clientsTable, cashFlowTable } from "@workspace/db";
 import { and, eq } from "drizzle-orm";
+import { validDocument } from "../lib/brazilian-document";
 import {
   CreateClientBody,
   DeleteClientParams,
@@ -38,7 +39,10 @@ router.get("/clients", requireAuth, async (req, res) => {
 });
 
 router.post("/clients", requireAuth, async (req, res) => {
-  const body = CreateClientBody.parse(req.body);
+  const parsed = CreateClientBody.safeParse(req.body);
+  if (!parsed.success) { res.status(400).json({ error: "Dados de cliente inválidos" }); return; }
+  const body = { ...parsed.data, cpf: parsed.data.cpf.toUpperCase().replace(/[^0-9A-Z]/g, "") };
+  if (!validDocument(body.cpf)) { res.status(400).json({ error: "CPF ou CNPJ inválido. Confira os dígitos verificadores." }); return; }
 
   const [existing] = await db
     .select()

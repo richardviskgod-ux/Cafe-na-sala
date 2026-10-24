@@ -19,7 +19,7 @@ router.post("/feedback", requireAuth, async (req, res) => {
 });
 
 router.get("/feedback", requireAuth, async (req, res) => {
-  const list = await db.select().from(feedbackTable).orderBy(desc(feedbackTable.createdAt)).limit(50);
+  const list = await db.select().from(feedbackTable).where(eq(feedbackTable.userId, req.dbUser.id)).orderBy(desc(feedbackTable.createdAt)).limit(50);
   res.json(list);
 });
 

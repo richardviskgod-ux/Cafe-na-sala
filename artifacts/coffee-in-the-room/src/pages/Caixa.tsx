@@ -100,8 +100,13 @@ export default function Caixa() {
   }) : [];
 
   const shiftRevenue = shiftSales.reduce((a, s) => a + parseFloat(s.totalValue || "0"), 0);
+  const { data: cashEntries = [] } = useQuery<any[]>({
+    queryKey: ["shift-cash-flow"], queryFn: () => apiFetch("/api/cashflow"), refetchInterval: 15000,
+  });
+  const shiftCash = currentShift ? cashEntries.filter(c => new Date(c.date) >= new Date(currentShift.openedAt)) : [];
+  const shiftNet = shiftCash.reduce((s, c) => s + (c.type === "income" ? 1 : -1) * Math.round(Number(c.amount) * 100), 0) / 100;
   const expectedBalance = currentShift
-    ? currentShift.openingBalance + shiftRevenue - currentShift.totalExpenses
+    ? (Math.round(currentShift.openingBalance * 100) + Math.round(shiftNet * 100)) / 100
     : 0;
 
   const closedShifts = (shifts as Shift[]).filter(s => s.status === "closed").slice(0, 10);
@@ -153,7 +158,7 @@ export default function Caixa() {
                   { label: "Saldo Inicial", value: formatCurrency(currentShift.openingBalance), icon: Wallet, color: "text-blue-400" },
                   { label: "Vendas no Turno", value: formatCurrency(shiftRevenue), icon: TrendingUp, color: "text-emerald-400" },
                   { label: "Nº de Vendas", value: String(shiftSales.length), icon: ShoppingBag, color: "text-violet-400" },
-                  { label: "Saldo Esperado", value: formatCurrency(expectedBalance), icon: CheckCircle, color: "text-yellow-400" },
+                  { label: "Saldo geral esperado (todos os meios)", value: formatCurrency(expectedBalance), icon: CheckCircle, color: "text-yellow-400" },
                 ].map(s => (
                   <div key={s.label} className="text-center">
                     <s.icon className={`w-5 h-5 ${s.color} mx-auto mb-1`} />

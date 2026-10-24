@@ -45,11 +45,7 @@ const navGroups = [
     icon: ShoppingCart,
     items: [
       { name: "PDV — Caixa", href: "/pdv", icon: ShoppingCart },
-      { name: "Histórico de Vendas", href: "/sales", icon: ShoppingBag },
       { name: "Clientes", href: "/clients", icon: Users },
-      { name: "Propostas", href: "/propostas", icon: ClipboardList },
-      { name: "Vendedores", href: "/vendedores", icon: UserCheck },
-      { name: "Comissões", href: "/comissoes", icon: BadgePercent },
     ],
   },
   {
@@ -62,7 +58,6 @@ const navGroups = [
       { name: "Controle de Estoque", href: "/estoque", icon: Boxes },
       { name: "Rastreabilidade de Peças", href: "/rastreabilidade", icon: ScanLine },
       { name: "Fornecedores", href: "/fornecedores", icon: Truck },
-      { name: "Pedidos de Compra", href: "/pedidos-compra", icon: ShoppingBag },
       { name: "Planejamento de Reposição", href: "/planejamento-estoque", icon: PackageSearch },
       { name: "Inventário", href: "/inventario", icon: ClipboardCheck },
       { name: "Histórico de Preços", href: "/historico-precos", icon: Tag },
@@ -81,6 +76,7 @@ const navGroups = [
       { name: "Receitas", href: "/financeiro", icon: TrendingUp },
       { name: "Despesas", href: "/despesas", icon: TrendingDown },
       { name: "Contas a Pagar/Receber", href: "/contas", icon: HandCoins },
+      { name: "Calendário Financeiro", href: "/calendar", icon: Calendar },
       { name: "Centros de Custo", href: "/centros-custo", icon: FolderKanban },
       { name: "Metas Financeiras", href: "/metas", icon: Target },
       { name: "Orçamento", href: "/orcamento", icon: PieChart },
@@ -88,11 +84,14 @@ const navGroups = [
     ],
   },
   {
-    label: "Marketing",
+    label: "Marketing e IA",
     emoji: "📲",
     color: "text-pink-400",
     icon: Megaphone,
     items: [
+      { name: "Central Inteligente", href: "/marketing-ia", icon: BrainCircuit },
+      { name: "IA & Consultores", href: "/ia", icon: BrainCircuit },
+      { name: "Análise de Desempenho", href: "/analise", icon: BarChart3 },
       { name: "WhatsApp", href: "/whatsapp-templates", icon: MessageSquare },
       { name: "Campanhas", href: "/marketing", icon: Megaphone },
       { name: "Promoções", href: "/promocoes", icon: Tag },
@@ -104,29 +103,6 @@ const navGroups = [
     ],
   },
   {
-    label: "Inteligência Artificial",
-    emoji: "🤖",
-    color: "text-violet-400",
-    icon: BrainCircuit,
-    items: [
-      { name: "IA & Consultores", href: "/ia", icon: BrainCircuit },
-      { name: "Análise de Desempenho", href: "/analise", icon: BarChart3 },
-    ],
-  },
-  {
-    label: "Delivery",
-    emoji: "🛵",
-    color: "text-sky-400",
-    icon: Bike,
-    items: [
-      { name: "Pedidos Delivery", href: "/delivery", icon: Bike },
-      { name: "Mapa de Entregas", href: "/mapa-entregas", icon: Route },
-      { name: "Agenda de Visitas", href: "/agenda-visitas", icon: MapPin },
-      { name: "Vitrine & Catálogo", href: "/vitrine", icon: Store },
-      { name: "Controle de Frota", href: "/controle-frota", icon: Car },
-    ],
-  },
-  {
     label: "Equipe",
     emoji: "👥",
     color: "text-blue-400",
@@ -134,7 +110,6 @@ const navGroups = [
     items: [
       { name: "Funcionários", href: "/funcionarios", icon: Users },
       { name: "Ponto Eletrônico", href: "/ponto", icon: Clock },
-      { name: "Relatório de Vendedores", href: "/relatorio-vendedores", icon: BarChart3 },
       { name: "Treinamentos", href: "/treinamentos", icon: BookOpen },
       { name: "Avaliações", href: "/avaliacoes", icon: Star },
     ],
@@ -145,8 +120,6 @@ const navGroups = [
     color: "text-slate-400",
     icon: Settings2,
     items: [
-      { name: "Tarefas", href: "/tarefas", icon: CheckSquare },
-      { name: "Calendário", href: "/calendar", icon: Calendar },
       { name: "Ordens de Serviço", href: "/orders", icon: Wrench },
       { name: "Checklists", href: "/checklists", icon: ClipboardCheck },
       { name: "Contratos", href: "/contratos", icon: FileSignature },

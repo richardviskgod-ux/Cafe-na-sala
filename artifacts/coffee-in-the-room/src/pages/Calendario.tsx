@@ -18,7 +18,7 @@ interface Task { id: number; title: string; priority: string; dueDate: string | 
 interface PurchaseOrder { id: number; orderNumber: string; supplierName: string | null; expectedDate: string | null; status: string; }
 interface ServiceOrder { id: number; orderNumber: string; clientName: string | null; estimatedDelivery: string | null; status: string; }
 
-type CalEvent = { date: string; label: string; type: "task" | "purchase" | "service"; priority?: string; done?: boolean; };
+type CalEvent = { id: string; date: string; label: string; detail: string; href: string; type: "payable" | "receivable" | "income" | "expense"; priority?: string; done?: boolean; };
 
 export default function Calendario() {
   const today = new Date();
@@ -26,25 +26,10 @@ export default function Calendario() {
   const [viewMonth, setViewMonth] = useState(today.getMonth());
   const [selectedDay, setSelectedDay] = useState<string | null>(null);
 
-  const { data: tasks = [] } = useQuery<Task[]>({ queryKey: ["tasks"], queryFn: () => apiFetch("/api/tasks") });
-  const { data: purchaseOrders = [] } = useQuery<PurchaseOrder[]>({ queryKey: ["purchase-orders"], queryFn: () => apiFetch("/api/purchase-orders") });
-  const { data: serviceOrders = [] } = useQuery<ServiceOrder[]>({ queryKey: ["service-orders"], queryFn: () => apiFetch("/api/service-orders") });
-
-  const events = useMemo((): CalEvent[] => {
-    const evts: CalEvent[] = [];
-    (tasks as Task[]).forEach(t => {
-      if (t.dueDate) evts.push({ date: t.dueDate, label: t.title, type: "task", priority: t.priority, done: t.completed });
-    });
-    (purchaseOrders as PurchaseOrder[]).forEach(o => {
-      if (o.expectedDate && o.status !== "received" && o.status !== "cancelled")
-        evts.push({ date: o.expectedDate, label: `Entrega: ${o.supplierName || o.orderNumber}`, type: "purchase" });
-    });
-    (serviceOrders as ServiceOrder[]).forEach(o => {
-      if (o.estimatedDelivery && o.status !== "delivered" && o.status !== "cancelled")
-        evts.push({ date: o.estimatedDelivery, label: `OS: ${o.clientName || o.orderNumber}`, type: "service" });
-    });
-    return evts;
-  }, [tasks, purchaseOrders, serviceOrders]);
+  const { data: events = [], isPending, isError, refetch } = useQuery<CalEvent[]>({
+    queryKey: ["financial-calendar"], queryFn: () => apiFetch("/api/financial-calendar"),
+    refetchInterval: 30000, refetchOnWindowFocus: true,
+  });
 
   const eventsByDate = useMemo(() => {
     const map: Record<string, CalEvent[]> = {};
@@ -65,7 +50,7 @@ export default function Calendario() {
   const selectedEvents = selectedDay ? (eventsByDate[selectedDay] || []) : [];
 
   const EVENT_COLORS: Record<string, string> = {
-    task: "bg-indigo-500", purchase: "bg-cyan-500", service: "bg-blue-500",
+    payable: "bg-amber-500", receivable: "bg-purple-500", income: "bg-emerald-500", expense: "bg-red-500",
   };
 
   const upcomingEvents = useMemo(() => {
@@ -77,14 +62,16 @@ export default function Calendario() {
 
   return (
     <DashboardLayout>
-      <div className="space-y-6">
+      <div className="space-y-6 pb-32">
         {/* Header */}
         <div>
           <h1 className="text-3xl font-display font-bold text-white flex items-center gap-3">
-            <Calendar className="w-8 h-8 text-purple-400" /> Calendário
+            <Calendar className="w-8 h-8 text-purple-400" /> Calendário Financeiro
           </h1>
-          <p className="text-muted-foreground text-sm mt-1">Visão unificada de tarefas, entregas e ordens de serviço</p>
+          <p className="text-muted-foreground text-sm mt-1">Vencimentos e movimentações reais do caixa. Vencimento e pagamento são etapas distintas; nenhum evento é criado ou copiado no banco.</p>
         </div>
+        {isPending && <p role="status">Consultando lançamentos financeiros...</p>}
+        {isError && <p role="alert">Não foi possível carregar os lançamentos. <button className="underline" onClick={() => refetch()}>Tentar novamente</button></p>}
 
         <div className="grid lg:grid-cols-3 gap-4">
           {/* Calendar */}
@@ -146,8 +133,8 @@ export default function Calendario() {
               </div>
 
               {/* Legend */}
-              <div className="flex gap-4 mt-4 pt-3 border-t border-white/5">
-                {[["task", "Tarefa", "bg-indigo-500"], ["purchase", "Pedido Compra", "bg-cyan-500"], ["service", "OS", "bg-blue-500"]].map(([type, label, color]) => (
+              <div className="flex flex-wrap gap-4 mt-4 pt-3 border-t border-white/5">
+                {[["payable", "A pagar", "bg-amber-500"], ["receivable", "A receber", "bg-purple-500"], ["income", "Recebido", "bg-emerald-500"], ["expense", "Pago", "bg-red-500"]].map(([type, label, color]) => (
                   <div key={type} className="flex items-center gap-1.5 text-xs text-muted-foreground">
                     <div className={cn("w-2 h-2 rounded-full", color)} />
                     {label}
@@ -177,9 +164,10 @@ export default function Calendario() {
                           <div>
                             <p className={cn("text-xs text-white", e.done ? "line-through" : "")}>{e.label}</p>
                             <p className="text-xs text-muted-foreground capitalize">
-                              {e.type === "task" ? "Tarefa" : e.type === "purchase" ? "Pedido" : "OS"}
+                              {e.detail}
                               {e.priority === "high" && !e.done && <span className="text-red-400 ml-1">• Alta prioridade</span>}
                             </p>
+                            <a href={`${BASE}${e.href}`} className="text-xs text-purple-300 underline">Abrir lançamento</a>
                           </div>
                         </div>
                       ))}

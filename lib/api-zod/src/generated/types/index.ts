@@ -7,18 +7,30 @@
  */
 
 export * from "./amountBody";
+export * from "./checkoutSalesBody";
+export * from "./checkoutSalesBodyItemsItem";
+export * from "./checkoutSalesBodyPaymentMethod";
 export * from "./client";
 export * from "./createClientBody";
 export * from "./errorEnvelope";
 export * from "./exchangeRate";
+export * from "./executeSaleReturnBody";
 export * from "./exportTraceReportKind";
 export * from "./exportTraceReportParams";
 export * from "./getAccountAccess200";
 export * from "./getExchangeRates200";
+export * from "./getFinancialCalendar200Item";
+export * from "./getFinancialCalendar200ItemType";
+export * from "./getReliableStockReport200Item";
+export * from "./getReliableStockReport200ItemStatus";
 export * from "./getTraceUnit200";
 export * from "./getTraceWorkspaceParams";
 export * from "./healthStatus";
+export * from "./lookupSupplierCnpj200";
+export * from "./marketingAssistantConfig";
 export * from "./portalClient";
+export * from "./previewMarketingAssistant200";
+export * from "./previewMarketingAssistantBody";
 export * from "./product";
 export * from "./productGallery";
 export * from "./productInput";
@@ -50,3 +62,4 @@ export * from "./traceWorkspaceDataPermissions";
 export * from "./traceWorkspaceDataRecall";
 export * from "./traceWorkspaceDataStats";
 export * from "./traceWorkspaceRole";
+export * from "./updateCatalogPriceBody";

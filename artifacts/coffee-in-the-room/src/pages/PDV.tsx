@@ -98,14 +98,16 @@ interface CardModalState {
 const INITIAL_PIX: PixModalState = { open: false, txid: "", qrDataUrl: "", useEfi: false, status: "idle", errorMsg: "" };
 const INITIAL_CARD: CardModalState = { open: false, intentId: "", type: "credito", status: "idle", useMP: false, errorMsg: "" };
 
+import { PDVReturnDialog } from "@/features/products/PDVReturnDialog";
+
 export default function PDV() {
+  const [returnOpen, setReturnOpen] = useState(false);
   const [search, setSearch] = useState("");
   const [cart, setCart] = useState<CartItem[]>([]);
   const [payMethod, setPayMethod] = useState("dinheiro");
   const [cashReceived, setCashReceived] = useState("");
   const [clientId, setClientId] = useState<number | null>(null);
   const [clientName, setClientName] = useState("");
-  const [sellerId, setSellerId] = useState<number | null>(null);
   const [success, setSuccess] = useState(false);
   const [discount, setDiscount] = useState("");
   const [appliedCoupon, setAppliedCoupon] = useState<{ code: string; description?: string; type: string; value: number } | null>(null);
@@ -128,7 +130,6 @@ export default function PDV() {
 
   const { data: products = [] } = useListProducts();
   const { data: clients = [] } = useQuery<any[]>({ queryKey: ["clients"], queryFn: () => apiFetch("/api/clients") });
-  const { data: sellers = [] } = useQuery<any[]>({ queryKey: ["sellers"], queryFn: () => apiFetch("/api/sellers") });
   const { data: settings } = useQuery<any>({ queryKey: ["settings"], queryFn: () => apiFetch("/api/settings"), retry: false });
   const { data: allCoupons = [] } = useQuery<any[]>({ queryKey: ["coupons"], queryFn: () => apiFetch("/api/coupons"), retry: false });
   const activeCoupons = (allCoupons as any[]).filter(c => c.active);
@@ -162,7 +163,7 @@ export default function PDV() {
     setCart(prev => prev.map(i => i.productId === id ? { ...i, quantity: Math.max(1, i.quantity + delta) } : i).filter(i => i.quantity > 0));
   }
   function removeItem(id: number) { setCart(prev => prev.filter(i => i.productId !== id)); }
-  function clearCart() { setCart([]); setClientId(null); setClientName(""); setSellerId(null); setDiscount(""); setCashReceived(""); setAppliedCoupon(null); setCouponPickerOpen(false); }
+  function clearCart() { setCart([]); setClientId(null); setClientName(""); setDiscount(""); setCashReceived(""); setAppliedCoupon(null); setCouponPickerOpen(false); }
 
   async function applyCoupon(coupon: any) {
     if (subtotal <= 0) { toast({ title: "Adicione itens ao carrinho primeiro", variant: "destructive" }); return; }
@@ -194,19 +195,15 @@ export default function PDV() {
     let completed = false;
     setIsSaving(true);
     try {
-      for (const item of cart) {
-        const body = {
-          productName: item.name, quantity: item.quantity,
-          clientName: clientName || "Avulso",
-          paymentMethod: payMethod, installments: 1,
-          unitPrice: item.price,
-          totalValue: item.price * item.quantity,
-        };
-        const fingerprint = JSON.stringify({ ...body, productId: item.productId });
-        const requestId = saleRequests.current.get(fingerprint) ?? crypto.randomUUID();
-        saleRequests.current.set(fingerprint, requestId);
-        await apiPost("/api/sales", { ...body, requestId });
-      }
+      const body = {
+        items: cart.map(item => ({ productId: item.productId, quantity: item.quantity })),
+        clientId: clientId || undefined, clientName: clientName || "Avulso",
+        paymentMethod: payMethod, discount: discountAmt, expectedTotal: total,
+      };
+      const fingerprint = JSON.stringify(body);
+      const requestId = saleRequests.current.get(fingerprint) ?? crypto.randomUUID();
+      saleRequests.current.set(fingerprint, requestId);
+      await apiPost("/api/sales/checkout", { ...body, requestId });
       completed = true;
       queryClient.invalidateQueries();
       setSuccess(true);
@@ -264,6 +261,13 @@ export default function PDV() {
 
   async function finalizeSale() {
     if (cart.length === 0) { toast({ title: "Carrinho vazio!", variant: "destructive" }); return; }
+    if (!Number.isFinite(discountAmt) || discountAmt < 0 || discountAmt > subtotal ||
+        cart.some(i => i.quantity > (i.stock ?? 0))) {
+      toast({ title: "Confira o desconto e o estoque dos itens", variant: "destructive" }); return;
+    }
+    if (payMethod === "dinheiro" && cashReceived && Number(cashReceived) < total) {
+      toast({ title: "Valor recebido insuficiente", variant: "destructive" }); return;
+    }
     setNotApproved(false);
 
     if (payMethod === "pix") {
@@ -383,6 +387,8 @@ ${change > 0 ? `<div style="display:flex;justify-content:space-between;"><span>T
 
   return (
     <DashboardLayout>
+      <PDVReturnDialog key={returnOpen ? "open" : "closed"} open={returnOpen} onOpenChange={setReturnOpen} />
+      <Button variant="outline" className="mb-3 border-purple-500/30" onClick={() => setReturnOpen(true)}>Devolução e Troca</Button>
       <div className="flex flex-col md:flex-row gap-3 md:gap-4 md:h-[calc(100vh-5rem)] md:overflow-hidden">
 
         {/* PIX Modal */}
@@ -691,11 +697,6 @@ ${change > 0 ? `<div style="display:flex;justify-content:space-between;"><span>T
                 className="w-full bg-black/30 border border-white/10 rounded-lg px-2 py-1.5 text-xs text-white">
                 <option value="">Cliente (opcional)</option>
                 {(clients as any[]).map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
-              </select>
-              <select value={sellerId || ""} onChange={e => setSellerId(parseInt(e.target.value) || null)}
-                className="w-full bg-black/30 border border-white/10 rounded-lg px-2 py-1.5 text-xs text-white">
-                <option value="">Vendedor (opcional)</option>
-                {(sellers as any[]).map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
               </select>
             </CardContent>
           </Card>

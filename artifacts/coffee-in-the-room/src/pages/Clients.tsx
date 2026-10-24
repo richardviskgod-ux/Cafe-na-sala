@@ -29,6 +29,9 @@ import {
 } from "@workspace/api-client-react";
 
 export default function Clients() {
+  const [personType, setPersonType] = useState<"cpf" | "cnpj">("cpf");
+  const maskDocument = (value: string) => value.replace(/[^0-9A-Z]/gi, "").length > 11
+    ? value.replace(/[^0-9A-Z]/gi, "").replace(/^(.{2})(.{3})(.{3})(.{4})(.{2})$/, "$1.$2.$3/$4-$5") : maskCPF(value);
   const [isAddOpen, setIsAddOpen] = useState(false);
   const [search, setSearch] = useState("");
   const [formData, setFormData] = useState({
@@ -104,6 +107,9 @@ export default function Clients() {
 
   const handleCreate = (e: React.FormEvent) => {
     e.preventDefault();
+    if (formData.cpf.length !== (personType === "cpf" ? 11 : 14)) {
+      toast({ title: `${personType.toUpperCase()} incompleto`, variant: "destructive" }); return;
+    }
     createClient.mutate({
       data: {
         name: formData.name,
@@ -237,7 +243,7 @@ export default function Clients() {
                 <div className="flex justify-between items-start">
                   <div>
                     <CardTitle className="text-xl mb-1">{client.name}</CardTitle>
-                    <p className="text-sm text-muted-foreground font-mono">{maskCPF(client.cpf)}</p>
+                    <p className="text-sm text-muted-foreground font-mono">{maskDocument(client.cpf)}</p>
                     {client.phone && (
                       <p className="text-xs text-muted-foreground mt-0.5">{maskPhone(client.phone)}</p>
                     )}
@@ -324,6 +330,7 @@ export default function Clients() {
                     className="text-muted-foreground hover:text-primary hover:bg-primary/10"
                     title="Editar cliente"
                     onClick={() => {
+                      setPersonType(client.cpf.replace(/[^0-9A-Z]/gi, "").length === 14 ? "cnpj" : "cpf");
                       setFormData({
                         name: client.name,
                         cpf: client.cpf,
@@ -371,11 +378,14 @@ export default function Clients() {
             </DialogTitle>
           </DialogHeader>
           <p className="text-xs text-muted-foreground -mt-2">
-            Se o CPF já existir, o cadastro será atualizado.
+            Se o CPF ou CNPJ já existir, o cadastro será atualizado. Confira o tipo de pessoa antes de salvar.
           </p>
           <form onSubmit={handleCreate} className="space-y-4 mt-2">
+            <label className="block text-sm">Tipo de cliente<select className="mt-2 w-full bg-zinc-900 rounded border border-white/10 p-2" value={personType} onChange={e => { setPersonType(e.target.value as "cpf" | "cnpj"); setFormData(f => ({ ...f, cpf: "", birthday: "" })); }}>
+              <option value="cpf">Pessoa física — CPF</option><option value="cnpj">Pessoa jurídica — CNPJ</option>
+            </select></label>
             <div className="space-y-2">
-              <label className="text-sm font-medium text-white/80">Nome Completo</label>
+              <label className="text-sm font-medium text-white/80">{personType === "cpf" ? "Nome Completo" : "Razão social"}</label>
               <Input
                 required
                 value={formData.name}
@@ -383,13 +393,13 @@ export default function Clients() {
               />
             </div>
             <div className="space-y-2">
-              <label className="text-sm font-medium text-white/80">CPF</label>
+              <label className="text-sm font-medium text-white/80">{personType.toUpperCase()}</label>
               <Input
                 required
-                value={maskCPF(formData.cpf)}
-                onChange={(e) => setFormData({ ...formData, cpf: e.target.value.replace(/\D/g, "") })}
-                maxLength={14}
-                placeholder="000.000.000-00"
+                value={personType === "cpf" ? maskCPF(formData.cpf) : formData.cpf.replace(/^(.{2})(.{3})(.{3})(.{4})(.{2})$/, "$1.$2.$3/$4-$5")}
+                onChange={(e) => setFormData({ ...formData, cpf: e.target.value.toUpperCase().replace(personType === "cpf" ? /\D/g : /[^0-9A-Z]/g, "") })}
+                maxLength={personType === "cpf" ? 14 : 18}
+                placeholder={personType === "cpf" ? "000.000.000-00" : "00.000.000/0000-00"}
               />
             </div>
             <div className="space-y-2">

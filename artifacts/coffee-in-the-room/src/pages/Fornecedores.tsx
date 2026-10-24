@@ -23,6 +23,8 @@ async function apiFetch(path: string, opts?: RequestInit) {
 interface Supplier {
   id: number;
   name: string;
+  tradeName?: string | null;
+  registrationStatus?: string | null;
   cnpj: string | null;
   email: string | null;
   phone: string | null;
@@ -42,11 +44,15 @@ interface Supplier {
 const CATEGORIES = ["Café & Bebidas", "Alimentos", "Embalagens", "Equipamentos", "Limpeza", "Papelaria", "Serviços", "Outros"];
 
 const emptyForm = {
+  tradeName: "", registrationStatus: "",
   name: "", cnpj: "", email: "", phone: "", contact: "", address: "",
   city: "", state: "", category: "", paymentTerms: "", website: "", notes: "",
 };
 
 export default function Fornecedores() {
+  const [lookupBusy, setLookupBusy] = useState(false);
+  const [lookupMessage, setLookupMessage] = useState("");
+  const [reviewed, setReviewed] = useState(false);
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState<Supplier | null>(null);
   const [form, setForm] = useState(emptyForm);
@@ -69,6 +75,7 @@ export default function Fornecedores() {
       toast({ title: "Fornecedor adicionado!" });
       handleClose();
     },
+    onError: (error: Error) => toast({ title: "Não foi possível salvar", description: error.message, variant: "destructive" }),
   });
 
   const update = useMutation({
@@ -80,6 +87,7 @@ export default function Fornecedores() {
       toast({ title: "Fornecedor atualizado!" });
       handleClose();
     },
+    onError: (error: Error) => toast({ title: "Não foi possível salvar", description: error.message, variant: "destructive" }),
   });
 
   const remove = useMutation({
@@ -87,18 +95,33 @@ export default function Fornecedores() {
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["suppliers"] }),
   });
 
-  const handleClose = () => { setOpen(false); setEditing(null); setForm(emptyForm); };
+  const handleClose = () => { setOpen(false); setEditing(null); setForm(emptyForm); setLookupMessage(""); setReviewed(false); };
   const handleEdit = (s: Supplier) => {
     setEditing(s);
-    setForm({ name: s.name, cnpj: s.cnpj || "", email: s.email || "", phone: s.phone || "",
+    setLookupMessage(""); setReviewed(false);
+    setForm({ name: s.name, tradeName: s.tradeName || "", registrationStatus: s.registrationStatus || "", cnpj: s.cnpj || "", email: s.email || "", phone: s.phone || "",
       contact: s.contact || "", address: s.address || "", city: s.city || "", state: s.state || "",
       category: s.category || "", paymentTerms: s.paymentTerms || "", website: s.website || "", notes: s.notes || "" });
     setOpen(true);
   };
   const handleSubmit = () => {
+    if (!form.name.trim() || (lookupMessage.startsWith("Dados consultados") && !reviewed)) {
+      toast({ title: "Revise e confirme os dados antes de salvar", variant: "destructive" }); return;
+    }
     if (editing) update.mutate({ id: editing.id, data: form });
     else create.mutate(form);
   };
+  async function lookupCnpj() {
+    const cnpj = form.cnpj.toUpperCase().replace(/[^0-9A-Z]/g, "");
+    setLookupBusy(true); setLookupMessage(""); setReviewed(false);
+    try {
+      const data = await apiFetch(`/api/suppliers/cnpj/${encodeURIComponent(cnpj)}`);
+      setForm(previous => ({ ...previous, name: data.name, tradeName: data.tradeName,
+        cnpj: data.cnpj, address: data.address, city: data.city, state: data.state, registrationStatus: data.registrationStatus }));
+      setLookupMessage(`Dados consultados em ${data.source}. Revise os campos antes de salvar.`);
+    } catch (error) { setLookupMessage(error instanceof Error ? error.message : "Consulta indisponível; preencha manualmente."); }
+    finally { setLookupBusy(false); }
+  }
 
   const categories = useMemo(() => ["Todos", ...new Set((suppliers as Supplier[]).map(s => s.category || "Outros").filter(Boolean))], [suppliers]);
 
@@ -235,13 +258,18 @@ export default function Fornecedores() {
           </DialogHeader>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2">
             <div className="sm:col-span-2">
-              <label className="text-xs text-muted-foreground mb-1 block">Nome *</label>
+              <label className="text-xs text-muted-foreground mb-1 block">Razão social / Nome *</label>
               <Input value={form.name} onChange={f("name")} placeholder="Nome do fornecedor" className="bg-black/30 border-white/10 text-white" />
             </div>
             <div>
               <label className="text-xs text-muted-foreground mb-1 block">CNPJ</label>
               <Input value={form.cnpj} onChange={f("cnpj")} placeholder="00.000.000/0000-00" className="bg-black/30 border-white/10 text-white" />
+              <Button type="button" variant="outline" className="mt-2" disabled={lookupBusy || form.cnpj.replace(/[^0-9A-Z]/gi, "").length !== 14} onClick={lookupCnpj}>{lookupBusy ? "Consultando..." : "Consultar CNPJ"}</Button>
             </div>
+            <div><label className="text-xs text-muted-foreground mb-1 block">Nome fantasia</label><Input value={form.tradeName} onChange={f("tradeName")} /></div>
+            <div><label className="text-xs text-muted-foreground mb-1 block">Situação cadastral</label><Input value={form.registrationStatus} onChange={f("registrationStatus")} /></div>
+            {lookupMessage && <div className="sm:col-span-2 space-y-2"><p role="status" className="text-sm">{lookupMessage}</p>
+              {lookupMessage.startsWith("Dados consultados") && <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={reviewed} onChange={e => setReviewed(e.target.checked)} />Revisei e confirmo os dados preenchidos.</label>}</div>}
             <div>
               <label className="text-xs text-muted-foreground mb-1 block">Contato principal</label>
               <Input value={form.contact} onChange={f("contact")} placeholder="Nome do responsável" className="bg-black/30 border-white/10 text-white" />

@@ -2,15 +2,17 @@ import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
 import { randomUUID } from "node:crypto";
 import {
-  db, pool, productsTable, clientsTable, salesTable, billsTable, cashFlowTable, profileTable,
+  db, pool, productsTable, clientsTable, salesTable, billsTable, cashFlowTable, profileTable, stockMovementsTable, returnsTable,
 } from "@workspace/db";
 import { eq, sql } from "drizzle-orm";
 import { cancelSale, deleteBill, FinancialError, quickSale, recordSale, setBillPaid } from "./financial-operations";
+import { checkout } from "./checkout";
+import { returnSale } from "./sale-returns";
 
 // Empty table structures only, never copies of customer records. All sessions in
 // this test process use a random private schema, including concurrent sessions.
 const schema = `financial_test_${randomUUID().replaceAll("-", "")}`;
-const tables = ["products", "clients", "sales", "bills", "cash_flow", "profiles", "audit_logs", "trace_parts"];
+const tables = ["products", "clients", "sales", "bills", "cash_flow", "profiles", "audit_logs", "trace_parts", "stock_movements", "returns"];
 const owner = "isolated-owner";
 const otherOwner = "isolated-other-owner";
 const input = {
@@ -70,6 +72,8 @@ async function snapshot() {
     bills: await db.select().from(billsTable),
     cash: await db.select().from(cashFlowTable),
     profiles: await db.select().from(profileTable),
+    movements: await db.select().from(stockMovementsTable),
+    returns: await db.select().from(returnsTable),
   };
 }
 
@@ -280,5 +284,80 @@ test("isolated financial consistency against PostgreSQL", async (t) => {
     const original = await snapshot();
     await expectFinancialError(() => cancelSale(owner, sale.id), 409);
     assert.deepEqual(await snapshot(), original);
+  });
+
+  await t.test("PDV cart, discount, cash and stock commit atomically and settled client has no new debt", async () => {
+    await reset(); const { product, client } = await fixture();
+    const [second] = await db.insert(productsTable).values({ userId: owner, name: "Segundo produto", price: "5.05", stock: 3 }).returning();
+    const body = { requestId: randomUUID(), clientId: client.id, paymentMethod: "dinheiro", discount: 1.01, expectedTotal: 14.09,
+      items: [{ productId: product.id, quantity: 1 }, { productId: second.id, quantity: 1 }] };
+    const result = await checkout(owner, body);
+    assert.equal(result.sales.length, 2); assert.equal(await netCash(), 14.09);
+    const state = await snapshot();
+    assert.equal(state.movements.length, 2);
+    assert.equal(Number(state.clients[0].balance), 15);
+    assert.equal(Number(state.clients[0].totalPaid), 19.09);
+    const retries = await Promise.all([checkout(owner, body), checkout(owner, body)]);
+    assert(retries.every(r => r.replayed));
+    assert.deepEqual(await snapshot(), state);
+    await expectFinancialError(() => checkout(owner, { ...body, discount: 0 }), 409);
+    assert.deepEqual(await snapshot(), state);
+    await cancelSale(owner, result.sales[0].id); await cancelSale(owner, result.sales[1].id);
+    assert.equal(await netCash(), 0);
+    const reversed = await snapshot();
+    assert.equal(Number(reversed.clients[0].totalPaid), 5);
+    assert.equal(Number(reversed.clients[0].balance), 15);
+    assert.equal(reversed.movements.length, 4);
+  });
+
+  await t.test("PDV failing second line or cash insert rolls back every line", async () => {
+    await reset(); const { product } = await fixture();
+    const [second] = await db.insert(productsTable).values({ userId: owner, name: "Sem estoque", price: "5.00", stock: 0 }).returning();
+    const original = await snapshot();
+    const body = { requestId: randomUUID(), paymentMethod: "pix", discount: 0, expectedTotal: 15.05,
+      items: [{ productId: product.id, quantity: 1 }, { productId: second.id, quantity: 1 }] };
+    await expectFinancialError(() => checkout(owner, body), 400);
+    assert.deepEqual(await snapshot(), original);
+    await failingCash(() => assert.rejects(checkout(owner, { ...body, requestId: randomUUID(), expectedTotal: 10.05, items: [body.items[0]] })));
+    assert.deepEqual(await snapshot(), original);
+  });
+
+  await t.test("partial returns allocate cents, repeat once, preserve method and prevent excess/cancellation", async () => {
+    await reset(); const { product } = await fixture();
+    const result = await checkout(owner, { requestId: randomUUID(), paymentMethod: "pix", discount: 0.01, expectedTotal: 30.14, items: [{ productId: product.id, quantity: 3 }] });
+    const body = { requestId: randomUUID(), saleId: result.sales[0].id, quantity: 1, reason: "Teste parcial" };
+    const first = await returnSale(owner, body);
+    assert.equal(Number(first.operation.amount), 10.04);
+    const state = await snapshot();
+    assert.equal(state.cash.at(-1)?.paymentMethod, "pix");
+    const retries = await Promise.all([returnSale(owner, body), returnSale(owner, body)]);
+    assert(retries.every(r => r.replayed));
+    assert.deepEqual(await snapshot(), state);
+    await expectFinancialError(() => returnSale(owner, { ...body, quantity: 2 }), 409);
+    await expectFinancialError(() => cancelSale(owner, result.sales[0].id), 409);
+    await expectFinancialError(() => returnSale(otherOwner, { ...body, requestId: randomUUID() }), 404);
+    const last = await returnSale(owner, { ...body, requestId: randomUUID(), quantity: 2 });
+    assert.equal(Number(last.operation.amount), 20.10);
+    assert.equal(await netCash(), 0);
+    assert.equal((await snapshot()).products[0].stock, 5);
+    await expectFinancialError(() => returnSale(owner, { ...body, requestId: randomUUID() }), 409);
+  });
+
+  await t.test("exchange posts returned stock, replacement sale and only net difference; failure rolls back", async () => {
+    await reset(); const { product } = await fixture();
+    const [second] = await db.insert(productsTable).values({ userId: owner, name: "Troca", price: "12.05", stock: 3 }).returning();
+    const result = await checkout(owner, { requestId: randomUUID(), paymentMethod: "debito", discount: 0, expectedTotal: 10.05, items: [{ productId: product.id, quantity: 1 }] });
+    const body = { requestId: randomUUID(), saleId: result.sales[0].id, quantity: 1, reason: "Troca", replacementProductId: second.id, replacementQuantity: 1 };
+    const original = await snapshot();
+    await expectFinancialError(() => returnSale(owner, { ...body, replacementQuantity: 4 }), 400);
+    assert.deepEqual(await snapshot(), original);
+    const exchanged = await returnSale(owner, body);
+    assert(exchanged.operation.replacementSaleId);
+    assert.equal(await netCash(), 12.05);
+    const state = await snapshot();
+    assert.equal(state.products.find(p => p.id === product.id)?.stock, 5);
+    assert.equal(state.products.find(p => p.id === second.id)?.stock, 2);
+    assert.equal(state.returns.length, 1); assert.equal(state.movements.length, 3);
+    assert(state.cash.every(c => c.paymentMethod === "debito"));
   });
 });

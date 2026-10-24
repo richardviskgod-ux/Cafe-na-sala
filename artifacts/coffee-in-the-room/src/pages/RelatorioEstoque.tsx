@@ -24,23 +24,10 @@ export default function RelatorioEstoque() {
   const [filterStatus, setFilterStatus] = useState<"all" | "ok" | "low" | "critical" | "out">("all");
   const [sortBy, setSortBy] = useState<"name" | "stock" | "value" | "movement">("stock");
 
-  const { data: products = [] } = useListProducts();
-  const { data: movements = [] } = useQuery<StockMovement[]>({
-    queryKey: ["stock-movements"], queryFn: () => apiFetch("/api/stock-movements"), retry: false, initialData: [],
+  const { data: productStats = [], isPending, isError, refetch } = useQuery<any[]>({
+    queryKey: ["stock-report"], queryFn: () => apiFetch("/api/stock-report"),
+    refetchInterval: 30000, refetchOnWindowFocus: true,
   });
-
-  const productStats = useMemo(() => (products as any[]).map(p => {
-    const pMoves = (movements as StockMovement[]).filter(m => m.productId === p.id);
-    const inMoves = pMoves.filter(m => m.type === "in" || m.type === "purchase").reduce((a, m) => a + m.quantity, 0);
-    const outMoves = pMoves.filter(m => m.type === "out" || m.type === "sale").reduce((a, m) => a + m.quantity, 0);
-    const stock = parseFloat(p.stock) || 0;
-    const minStock = parseFloat(p.minStock) || 5;
-    const price = parseFloat(p.price) || 0;
-    const cost = parseFloat(p.cost) || 0;
-    const stockValue = stock * cost;
-    const status = stock <= 0 ? "out" : stock <= minStock * 0.5 ? "critical" : stock <= minStock ? "low" : "ok";
-    return { ...p, stock, minStock, price, cost, stockValue, inMoves, outMoves, status, totalMoves: pMoves.length };
-  }), [products, movements]);
 
   const filtered = useMemo(() => productStats.filter(p => {
     const matchSearch = !search || p.name.toLowerCase().includes(search.toLowerCase()) || (p.code || "").toLowerCase().includes(search.toLowerCase());
@@ -55,13 +42,13 @@ export default function RelatorioEstoque() {
   }), [productStats, search, filterStatus, sortBy]);
 
   const totals = useMemo(() => ({
-    totalProducts: productStats.length,
-    totalValue: productStats.reduce((a, p) => a + p.stockValue, 0),
-    outOfStock: productStats.filter(p => p.status === "out").length,
-    critical: productStats.filter(p => p.status === "critical").length,
-    low: productStats.filter(p => p.status === "low").length,
-    ok: productStats.filter(p => p.status === "ok").length,
-  }), [productStats]);
+    totalProducts: filtered.length,
+    totalValue: filtered.reduce((a, p) => a + Math.round(p.stockValue * 100), 0) / 100,
+    outOfStock: filtered.filter(p => p.status === "out").length,
+    critical: filtered.filter(p => p.status === "critical").length,
+    low: filtered.filter(p => p.status === "low").length,
+    ok: filtered.filter(p => p.status === "ok").length,
+  }), [filtered]);
 
   function exportCSV() {
     const rows = [
@@ -81,21 +68,23 @@ export default function RelatorioEstoque() {
 
   return (
     <DashboardLayout>
-      <div className="space-y-6">
+      <div className="space-y-6 pb-32">
         <div className="flex items-start justify-between gap-3 flex-wrap">
           <div>
             <h1 className="text-3xl font-display font-bold text-white flex items-center gap-3">
               <Archive className="w-8 h-8 text-orange-400" /> Relatório de Estoque
             </h1>
-            <p className="text-muted-foreground text-sm mt-1">Situação atual, alertas e valor do inventário</p>
+            <p className="text-muted-foreground text-sm mt-1">Estoque atual e totais conforme os filtros. Movimentações de todo o histórico registrado, sem inventar registros antigos ausentes.</p>
           </div>
-          <Button variant="outline" className="border-white/10 text-muted-foreground hover:text-white" onClick={exportCSV}>
+          <Button disabled={isPending || isError} variant="outline" className="border-white/10 text-muted-foreground hover:text-white" onClick={exportCSV}>
             <Download className="w-4 h-4 mr-2" /> Exportar CSV
           </Button>
         </div>
 
+        {isPending && <p role="status">Carregando estoque e movimentações...</p>}
+        {isError && <p role="alert">Não foi possível consultar o relatório. <button onClick={() => refetch()} className="underline">Tentar novamente</button></p>}
         {/* KPI cards */}
-        <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">
+        <div className={cn("grid grid-cols-2 lg:grid-cols-5 gap-3", (isPending || isError) && "hidden")}>
           <Card className="bg-black/20 border-white/5 lg:col-span-1">
             <CardContent className="p-4">
               <p className="text-xs text-muted-foreground">Total de Produtos</p>

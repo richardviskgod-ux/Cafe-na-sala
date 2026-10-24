@@ -2,8 +2,22 @@ import { requireAuth } from "../middlewares/requireAuth";
 import { Router, type IRouter } from "express";
 import { db, returnsTable } from "@workspace/db";
 import { eq, and, desc } from "drizzle-orm";
+import { z } from "zod/v4";
+import { financialHandler } from "../lib/financial-http";
+import { returnSale } from "../lib/sale-returns";
 
 const router: IRouter = Router();
+const operationSchema = z.object({
+  requestId: z.string().uuid(), saleId: z.number().int().positive(), quantity: z.number().int().positive(),
+  reason: z.string().trim().min(1).max(500),
+  replacementProductId: z.number().int().positive().optional(), replacementQuantity: z.number().int().positive().optional(),
+});
+router.post("/returns/execute", requireAuth, financialHandler(async (req, res) => {
+  const parsed = operationSchema.safeParse(req.body);
+  if (!parsed.success) { res.status(400).json({ error: "Dados inválidos", details: parsed.error.message }); return; }
+  const result = await returnSale(req.dbUser.id, parsed.data);
+  res.status(result.replayed ? 200 : 201).json({ ...result, operation: fmt(result.operation) });
+}));
 
 function fmt(r: typeof returnsTable.$inferSelect) {
   return {
@@ -11,6 +25,7 @@ function fmt(r: typeof returnsTable.$inferSelect) {
     quantity: r.quantity, amount: parseFloat(r.amount as string),
     reason: r.reason, resolution: r.resolution, status: r.status,
     notes: r.notes, createdAt: r.createdAt.toISOString(),
+    cashEntryId: r.cashEntryId, replacementSaleId: r.replacementSaleId,
   };
 }
 
@@ -32,6 +47,8 @@ router.post("/returns", requireAuth, async (req, res) => {
 
 router.patch("/returns/:id", requireAuth, async (req, res) => {
   const id = parseInt(Array.isArray(req.params.id) ? req.params.id[0] : req.params.id);
+  const [existing] = await db.select().from(returnsTable).where(and(eq(returnsTable.id, id), eq(returnsTable.userId, req.dbUser.id)));
+  if (existing?.requestId) { res.status(409).json({ error: "Devolução efetivada não pode ser alterada" }); return; }
   const updates: any = {};
   ["saleId", "clientName", "productName", "quantity", "amount", "reason", "resolution", "status", "notes"].forEach(f => {
     if (req.body[f] !== undefined) updates[f] = f === "amount" ? req.body[f].toString() : req.body[f];
@@ -42,6 +59,8 @@ router.patch("/returns/:id", requireAuth, async (req, res) => {
 });
 
 router.delete("/returns/:id", requireAuth, async (req, res) => {
+  const [existing] = await db.select().from(returnsTable).where(and(eq(returnsTable.id, Number(req.params.id)), eq(returnsTable.userId, req.dbUser.id)));
+  if (existing?.requestId) { res.status(409).json({ error: "Devolução efetivada deve permanecer para auditoria" }); return; }
   await db.delete(returnsTable).where(and(eq(returnsTable.id, parseInt(Array.isArray(req.params.id) ? req.params.id[0] : req.params.id)), eq(returnsTable.userId, req.dbUser.id)));
   res.json({ success: true });
 });

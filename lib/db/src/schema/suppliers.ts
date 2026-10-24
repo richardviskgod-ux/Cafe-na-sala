@@ -4,6 +4,8 @@ export const suppliersTable = pgTable("suppliers", {
   id: serial("id").primaryKey(),
   userId: varchar("user_id", { length: 255 }).notNull(),
   name: varchar("name", { length: 255 }).notNull(),
+  tradeName: varchar("trade_name", { length: 255 }),
+  registrationStatus: varchar("registration_status", { length: 100 }),
   cnpj: varchar("cnpj", { length: 20 }),
   email: varchar("email", { length: 255 }),
   phone: varchar("phone", { length: 30 }),

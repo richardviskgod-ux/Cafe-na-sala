@@ -43,32 +43,8 @@ router.post("/campaigns/:id/send", requireAuth, async (req, res) => {
     .where(and(eq(campaignsTable.id, id), eq(campaignsTable.userId, req.dbUser.id)));
   if (!campaign) { res.status(404).json({ error: "Campanha não encontrada" }); return; }
 
-  // In real implementation this would send WhatsApp messages via WA API
-  // For now we simulate the count and mark as sent
-  const { clientsTable } = await import("@workspace/db");
-  const clients = await db.select().from(clientsTable).where(eq(clientsTable.userId, req.dbUser.id));
-
-  let targetClients = clients;
-  const segment = campaign.targetSegment;
-
-  if (segment === "birthday") {
-    const now = new Date();
-    const mm = String(now.getMonth() + 1).padStart(2, "0");
-    targetClients = clients.filter(c => c.birthday && c.birthday.toString().substring(5, 7) === mm);
-  } else if (segment === "vip") {
-    // VIP = clients with purchaseCount >= 5 (simulated via cashback points as proxy)
-    targetClients = clients.filter(c => parseFloat(c.cashbackBalance ?? "0") >= 50);
-  }
-
-  const sentCount = targetClients.length || 1;
-
-  const [updated] = await db.update(campaignsTable)
-    .set({ status: "sent", sentCount, updatedAt: new Date() })
-    .where(eq(campaignsTable.id, id))
-    .returning();
-
-  await logAudit({ userId: req.dbUser.id, action: "CAMPAIGN_SENT", entity: "campaigns", entityId: id, description: `Campanha processada: ${campaign.title}`, details: { title: campaign.title, sentCount } });
-  res.json({ ...fmt(updated), sentCount });
+  // No provider configured. Never mark an unsent campaign as delivered.
+  res.status(503).json({ error: "Envio indisponível: conecte o WhatsApp Business oficial e valide o consentimento dos contatos. Nenhuma mensagem foi enviada." });
 });
 
 router.delete("/campaigns/:id", requireAuth, async (req, res) => {

@@ -1,15 +1,15 @@
 import { createHash, randomUUID } from "node:crypto";
 import {
   db, salesTable, productsTable, clientsTable, cashFlowTable,
-  billsTable, auditLogsTable, profileTable, tracePartsTable,
+  billsTable, auditLogsTable, profileTable, tracePartsTable, stockMovementsTable, returnsTable,
 } from "@workspace/db";
 import { and, eq, gte, sql } from "drizzle-orm";
 
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
-type SaleInput = {
+export type SaleInput = {
   clientName: string; productName: string; paymentMethod: string;
   quantity: number; installments: number; unitPrice?: number; totalValue?: number;
-  notes?: string | null; source?: string | null; requestId?: string;
+  notes?: string | null; source?: string | null; requestId?: string; clientId?: number;
 };
 
 export class FinancialError extends Error {
@@ -18,7 +18,7 @@ export class FinancialError extends Error {
 
 // Serialize financial transitions for an owner, including retries arriving at
 // different server processes. Row updates below also protect shared resources.
-async function lockOwner(tx: Tx, userId: string) {
+export async function lockOwner(tx: Tx, userId: string) {
   await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${userId}, 14821))`);
 }
 
@@ -29,12 +29,12 @@ function money(value: number) {
   return value.toFixed(2);
 }
 
-async function insertSale(tx: Tx, userId: string, body: SaleInput, productId?: number) {
+export async function insertSale(tx: Tx, userId: string, body: SaleInput, productId?: number) {
   const requestHash = createHash("sha256").update(JSON.stringify({
     clientName: body.clientName, productName: body.productName, paymentMethod: body.paymentMethod,
     quantity: body.quantity, installments: body.installments,
     unitPrice: body.unitPrice ?? null, totalValue: body.totalValue ?? null,
-    notes: body.notes || null, source: body.source || null, productId: productId ?? null,
+     notes: body.notes || null, source: body.source || null, productId: productId ?? null, clientId: body.clientId ?? null,
   })).digest("hex");
   if (body.requestId) {
     const [existing] = await tx.select().from(salesTable).where(and(
@@ -77,14 +77,15 @@ async function insertSale(tx: Tx, userId: string, body: SaleInput, productId?: n
   let clientId: number | null = null;
   if (body.clientName !== "Avulso" && body.clientName.trim() !== "") {
     const clients = await tx.select().from(clientsTable).where(and(
-      eq(clientsTable.name, body.clientName), eq(clientsTable.userId, userId),
+      body.clientId ? eq(clientsTable.id, body.clientId) : eq(clientsTable.name, body.clientName), eq(clientsTable.userId, userId),
     )).for("update");
     if (clients.length > 1) throw new FinancialError(409, "Há clientes com o mesmo nome; diferencie os nomes antes de vender");
     if (clients[0]) {
       clientId = clients[0].id;
       await tx.update(clientsTable).set({
         totalPurchases: sql`${clientsTable.totalPurchases} + ${totalValue}::numeric`,
-        balance: sql`${clientsTable.totalPurchases} + ${totalValue}::numeric - ${clientsTable.totalPaid}`,
+        totalPaid: body.source === "PDV" ? sql`${clientsTable.totalPaid} + ${totalValue}::numeric` : clientsTable.totalPaid,
+        balance: body.source === "PDV" ? clientsTable.balance : sql`${clientsTable.totalPurchases} + ${totalValue}::numeric - ${clientsTable.totalPaid}`,
       }).where(and(eq(clientsTable.id, clientId), eq(clientsTable.userId, userId)));
     }
   }
@@ -96,6 +97,11 @@ async function insertSale(tx: Tx, userId: string, body: SaleInput, productId?: n
     productId: product?.id ?? null, clientId,
     requestId: body.requestId ?? null, requestHash,
   }).returning();
+  if (product) await tx.insert(stockMovementsTable).values({
+    userId, productId: product.id, productName: product.name, type: "sale",
+    quantity: body.quantity, previousStock: product.stock, newStock: product.stock - body.quantity,
+    note: `Venda #${sale.id}`,
+  });
   const [cash] = await tx.insert(cashFlowTable).values({
     userId, type: "income", amount: totalValue,
     description: `Venda: ${sale.productName}${body.quantity > 1 ? ` (${body.quantity}x)` : ""} — ${body.clientName}${body.notes ? ` | ${body.notes}` : ""}`,
@@ -162,16 +168,26 @@ export async function cancelSale(userId: string, id: number) {
     if (sale.cancelledAt) return;
     // Do not infer historical links from editable/non-unique names or descriptions.
     if (!sale.cashEntryId) throw new FinancialError(409, "Venda antiga sem vínculo de caixa; concilie os dados antes de cancelar");
+    const [returned] = await tx.select({ id: returnsTable.id }).from(returnsTable).where(and(
+      eq(returnsTable.userId, userId), eq(returnsTable.saleId, id), eq(returnsTable.status, "completed"),
+    ));
+    if (returned) throw new FinancialError(409, "Venda com devolução efetivada; não é permitido estornar novamente");
     if (sale.productId) {
       const [product] = await tx.update(productsTable)
         .set({ stock: sql`${productsTable.stock} + ${sale.quantity}` })
         .where(and(eq(productsTable.id, sale.productId), eq(productsTable.userId, userId))).returning();
       if (!product) throw new FinancialError(409, "Produto original removido; concilie o estoque antes de cancelar");
+      await tx.insert(stockMovementsTable).values({
+        userId, productId: product.id, productName: product.name, type: "return",
+        quantity: sale.quantity, previousStock: product.stock - sale.quantity, newStock: product.stock,
+        note: `Cancelamento da venda #${sale.id}`,
+      });
     }
     if (sale.clientId) {
       const [client] = await tx.update(clientsTable).set({
         totalPurchases: sql`${clientsTable.totalPurchases} - ${sale.totalValue}::numeric`,
-        balance: sql`${clientsTable.totalPurchases} - ${sale.totalValue}::numeric - ${clientsTable.totalPaid}`,
+        totalPaid: sale.source === "PDV" ? sql`${clientsTable.totalPaid} - ${sale.totalValue}::numeric` : clientsTable.totalPaid,
+        balance: sale.source === "PDV" ? clientsTable.balance : sql`${clientsTable.totalPurchases} - ${sale.totalValue}::numeric - ${clientsTable.totalPaid}`,
       }).where(and(eq(clientsTable.id, sale.clientId), eq(clientsTable.userId, userId))).returning();
       if (!client) throw new FinancialError(409, "Cliente original removido; concilie o saldo antes de cancelar");
     }

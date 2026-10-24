@@ -162,6 +162,22 @@ export interface Sale {
   date: string;
 }
 
+export interface MarketingAssistantConfig {
+  /** @maxLength 1000 */
+  tone?: string;
+  /** @maxLength 8000 */
+  faq?: string;
+  /** @maxLength 1000 */
+  hours?: string;
+  /** @maxLength 3000 */
+  commercialQuestions?: string;
+  /** @maxLength 3000 */
+  handoff?: string;
+  allowProducts?: boolean;
+  allowStock?: boolean;
+  allowServices?: boolean;
+}
+
 export interface SaleInput {
   /**
    * Reuse for retries of the same sale; a different payload returns 409.
@@ -459,6 +475,140 @@ export const ExportTraceReportKind = {
   units: "units",
   events: "events",
 } as const;
+
+export type ExecuteSaleReturnBody = {
+  requestId: string;
+  /** @minimum 1 */
+  saleId: number;
+  /** @minimum 1 */
+  quantity: number;
+  /**
+   * @minLength 1
+   * @maxLength 500
+   */
+  reason: string;
+  /** @minimum 1 */
+  replacementProductId?: number;
+  /** @minimum 1 */
+  replacementQuantity?: number;
+};
+
+export type GetReliableStockReport200ItemStatus =
+  (typeof GetReliableStockReport200ItemStatus)[keyof typeof GetReliableStockReport200ItemStatus];
+
+export const GetReliableStockReport200ItemStatus = {
+  out: "out",
+  critical: "critical",
+  low: "low",
+  ok: "ok",
+} as const;
+
+export type GetReliableStockReport200Item = {
+  id?: number;
+  name?: string;
+  code?: string | null;
+  stock?: number;
+  minStock?: number;
+  price?: number;
+  cost?: number;
+  stockValue?: number;
+  inMoves?: number;
+  outMoves?: number;
+  totalMoves?: number;
+  status?: GetReliableStockReport200ItemStatus;
+};
+
+export type GetFinancialCalendar200ItemType =
+  (typeof GetFinancialCalendar200ItemType)[keyof typeof GetFinancialCalendar200ItemType];
+
+export const GetFinancialCalendar200ItemType = {
+  payable: "payable",
+  receivable: "receivable",
+  income: "income",
+  expense: "expense",
+} as const;
+
+export type GetFinancialCalendar200Item = {
+  id?: string;
+  date?: string;
+  label?: string;
+  detail?: string;
+  href?: string;
+  type?: GetFinancialCalendar200ItemType;
+  done?: boolean;
+};
+
+export type LookupSupplierCnpj200 = {
+  cnpj?: string;
+  name?: string;
+  tradeName?: string;
+  address?: string;
+  city?: string;
+  state?: string;
+  registrationStatus?: string;
+  source?: string;
+  fetchedAt?: string;
+};
+
+export type UpdateCatalogPriceBody = {
+  /** @minimum 0 */
+  price?: number;
+  /** @minimum 0 */
+  cost?: number;
+  /** @minimum 0 */
+  expectedPrice?: number;
+  /** @minimum 0 */
+  expectedCost?: number;
+  /** @maxLength 500 */
+  reason?: string;
+};
+
+export type PreviewMarketingAssistantBody = {
+  /**
+   * @minLength 1
+   * @maxLength 4000
+   */
+  message: string;
+};
+
+export type PreviewMarketingAssistant200 = {
+  reply: string;
+  generatedAt: string;
+};
+
+export type CheckoutSalesBodyPaymentMethod =
+  (typeof CheckoutSalesBodyPaymentMethod)[keyof typeof CheckoutSalesBodyPaymentMethod];
+
+export const CheckoutSalesBodyPaymentMethod = {
+  dinheiro: "dinheiro",
+  pix: "pix",
+  credito: "credito",
+  debito: "debito",
+} as const;
+
+export type CheckoutSalesBodyItemsItem = {
+  /** @minimum 1 */
+  productId: number;
+  /** @minimum 1 */
+  quantity: number;
+};
+
+export type CheckoutSalesBody = {
+  requestId: string;
+  /** @minimum 1 */
+  clientId?: number;
+  clientName?: string;
+  paymentMethod: CheckoutSalesBodyPaymentMethod;
+  /** @minimum 0 */
+  discount: number;
+  /** @minimum 0 */
+  expectedTotal: number;
+  /**
+   * @minItems 1
+   * @maxItems 100
+   */
+  items: CheckoutSalesBodyItemsItem[];
+};
 
 export type GetAccountAccess200 = {
   id: string;

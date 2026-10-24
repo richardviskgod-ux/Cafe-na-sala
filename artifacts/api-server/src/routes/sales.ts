@@ -5,8 +5,23 @@ import { and, eq, isNull } from "drizzle-orm";
 import { CreateSaleBody } from "@workspace/api-zod";
 import { cancelSale, recordSale } from "../lib/financial-operations";
 import { financialHandler, financialId } from "../lib/financial-http";
+import { checkout } from "../lib/checkout";
+import { z } from "zod/v4";
 
 const router: IRouter = Router();
+const checkoutSchema = z.object({
+  requestId: z.string().uuid(), items: z.array(z.object({ productId: z.number().int().positive(), quantity: z.number().int().positive() })).min(1).max(100),
+  clientId: z.number().int().positive().optional(), clientName: z.string().max(255).optional(),
+  paymentMethod: z.enum(["dinheiro", "pix", "credito", "debito"]),
+  discount: z.number().nonnegative(), expectedTotal: z.number().nonnegative(),
+});
+
+router.post("/sales/checkout", requireAuth, financialHandler(async (req, res) => {
+  const parsed = checkoutSchema.safeParse(req.body);
+  if (!parsed.success) { res.status(400).json({ error: "Carrinho inválido", details: parsed.error.message }); return; }
+  const result = await checkout(req.dbUser.id, parsed.data);
+  res.status(result.replayed ? 200 : 201).json({ ...result, sales: result.sales.map(formatSale) });
+}));
 
 function formatSale(s: typeof salesTable.$inferSelect) {
   return {
