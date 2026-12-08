@@ -12,7 +12,7 @@ import { returnSale } from "./sale-returns";
 // Empty table structures only, never copies of customer records. All sessions in
 // this test process use a random private schema, including concurrent sessions.
 const schema = `financial_test_${randomUUID().replaceAll("-", "")}`;
-const tables = ["products", "clients", "sales", "bills", "cash_flow", "profiles", "audit_logs", "trace_parts", "stock_movements", "returns"];
+const tables = ["products", "clients", "sales", "bills", "cash_flow", "profiles", "audit_logs", "trace_parts", "stock_movements", "returns", "yuki_coin_settings", "yuki_coin_wallets", "yuki_coin_transactions"];
 const owner = "isolated-owner";
 const otherOwner = "isolated-other-owner";
 const input = {

@@ -60,3 +60,4 @@ export * from "./fleet";
 export * from "./documents";
 export * from "./loyalty";
 export * from "./nfe_imports";
+export * from "./yuki_coins";

@@ -69,6 +69,7 @@ import MarketingInteligente from "./pages/MarketingInteligente";
 import Promocoes from "./pages/Promocoes";
 import Cupons from "./pages/Cupons";
 import ProgramaFidelidade from "./pages/ProgramaFidelidade";
+import YukiCoin from "./pages/YukiCoin";
 import Gamificacao from "./pages/Gamificacao";
 import Aniversariantes from "./pages/Aniversariantes";
 import SegmentacaoClientes from "./pages/SegmentacaoClientes";
@@ -291,6 +292,7 @@ function AuthenticatedRoutes() {
       <Route path="/promocoes" component={Promocoes} />
       <Route path="/cupons" component={Cupons} />
       <Route path="/fidelidade" component={ProgramaFidelidade} />
+      <Route path="/yuki-coin" component={YukiCoin} />
       <Route path="/gamificacao" component={Gamificacao} />
       <Route path="/aniversariantes" component={Aniversariantes} />
       <Route path="/segmentacao" component={SegmentacaoClientes} />

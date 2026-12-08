@@ -61,6 +61,7 @@ import documentsRouter from "./documents";
 import loyaltyRouter from "./loyalty";
 import storageRouter from "./storage";
 import nfeImportRouter from "./nfe_import";
+import yukiCoinsRouter from "./yuki_coins";
 
 const router: IRouter = Router();
 
@@ -120,6 +121,7 @@ router.use(trainingsRouter);
 router.use(reviewsRouter);
 router.use(contractsRouter);
 router.use(nfeImportRouter);
+router.use(yukiCoinsRouter);
 router.use(businessGoalsRouter);
 router.use(deliveriesRouter);
 router.use(fleetRouter);

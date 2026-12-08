@@ -2,6 +2,7 @@ import { createHash, randomUUID } from "node:crypto";
 import {
   db, salesTable, productsTable, clientsTable, cashFlowTable,
   billsTable, auditLogsTable, profileTable, tracePartsTable, stockMovementsTable, returnsTable,
+  yukiCoinSettingsTable, yukiCoinWalletsTable, yukiCoinTransactionsTable,
 } from "@workspace/db";
 import { and, eq, gte, sql } from "drizzle-orm";
 
@@ -114,6 +115,51 @@ export async function insertSale(tx: Tx, userId: string, body: SaleInput, produc
     target: profileTable.userId,
     set: { points: sql`${profileTable.points} + 10`, updatedAt: new Date() },
   });
+  // Automatic Yuki Coin cashback when a registered client buys
+  if (clientId) {
+    const [ycSettings] = await tx
+      .select()
+      .from(yukiCoinSettingsTable)
+      .where(eq(yukiCoinSettingsTable.userId, userId))
+      .limit(1);
+    const enabled = ycSettings ? ycSettings.enabled : true;
+    const coinsPerReal = ycSettings ? Number(ycSettings.coinsPerReal) : 1;
+    const minSaleValue = ycSettings ? Number(ycSettings.minSaleValue) : 10;
+    const saleAmount = Number(totalValue);
+    if (enabled && coinsPerReal > 0 && saleAmount >= minSaleValue) {
+      const earned = Math.floor(saleAmount * coinsPerReal);
+      if (earned > 0) {
+        const [wallet] = await tx
+          .insert(yukiCoinWalletsTable)
+          .values({
+            userId,
+            clientId,
+            balance: earned,
+            totalEarned: earned,
+            totalSpent: 0,
+            updatedAt: new Date(),
+          })
+          .onConflictDoUpdate({
+            target: [yukiCoinWalletsTable.userId, yukiCoinWalletsTable.clientId],
+            set: {
+              balance: sql`${yukiCoinWalletsTable.balance} + ${earned}`,
+              totalEarned: sql`${yukiCoinWalletsTable.totalEarned} + ${earned}`,
+              updatedAt: new Date(),
+            },
+          })
+          .returning();
+        await tx.insert(yukiCoinTransactionsTable).values({
+          userId,
+          clientId,
+          type: "cashback",
+          amount: earned,
+          balanceAfter: wallet.balance,
+          description: `Cashback da venda #${sale.id} (${sale.productName})`,
+          saleId: sale.id,
+        });
+      }
+    }
+  }
   await tx.insert(auditLogsTable).values({
     userId, action: "SALE", entity: "sale", entityId: String(sale.id),
     description: `Venda de "${sale.productName}" para ${body.clientName} — R$ ${totalValue}`,
@@ -192,6 +238,42 @@ export async function cancelSale(userId: string, id: number) {
       if (!client) throw new FinancialError(409, "Cliente original removido; concilie o saldo antes de cancelar");
     }
     await reverseCash(tx, userId, sale.cashEntryId, `sale:${id}:reversal`);
+    if (sale.clientId) {
+      const cashbackTxs = await tx
+        .select()
+        .from(yukiCoinTransactionsTable)
+        .where(and(
+          eq(yukiCoinTransactionsTable.userId, userId),
+          eq(yukiCoinTransactionsTable.saleId, id),
+          eq(yukiCoinTransactionsTable.type, "cashback"),
+        ));
+      const earnedToReverse = cashbackTxs.reduce((s, t) => s + t.amount, 0);
+      if (earnedToReverse > 0) {
+        const [wallet] = await tx
+          .update(yukiCoinWalletsTable)
+          .set({
+            balance: sql`GREATEST(0, ${yukiCoinWalletsTable.balance} - ${earnedToReverse})`,
+            totalEarned: sql`GREATEST(0, ${yukiCoinWalletsTable.totalEarned} - ${earnedToReverse})`,
+            updatedAt: new Date(),
+          })
+          .where(and(
+            eq(yukiCoinWalletsTable.userId, userId),
+            eq(yukiCoinWalletsTable.clientId, sale.clientId),
+          ))
+          .returning();
+        if (wallet) {
+          await tx.insert(yukiCoinTransactionsTable).values({
+            userId,
+            clientId: sale.clientId,
+            type: "reversal",
+            amount: -earnedToReverse,
+            balanceAfter: wallet.balance,
+            description: `Estorno de cashback da venda #${id}`,
+            saleId: id,
+          });
+        }
+      }
+    }
     await tx.update(salesTable).set({ cancelledAt: new Date() }).where(eq(salesTable.id, id));
     await tx.update(profileTable).set({ points: sql`${profileTable.points} - 10`, updatedAt: new Date() })
       .where(eq(profileTable.userId, userId));

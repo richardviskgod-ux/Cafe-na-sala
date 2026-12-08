@@ -42,4 +42,53 @@ CREATE TABLE IF NOT EXISTS order_parts (
   created_at timestamp NOT NULL DEFAULT now()
 );
 CREATE INDEX IF NOT EXISTS order_parts_user_order_idx ON order_parts (user_id, order_id);
+CREATE TABLE IF NOT EXISTS yuki_coin_settings (
+  id serial PRIMARY KEY,
+  user_id text NOT NULL,
+  enabled boolean NOT NULL DEFAULT true,
+  coins_per_real numeric(8, 2) NOT NULL DEFAULT 1.00,
+  min_sale_value numeric(10, 2) NOT NULL DEFAULT 10.00,
+  packages jsonb NOT NULL DEFAULT '[]'::jsonb,
+  updated_at timestamp NOT NULL DEFAULT now()
+);
+CREATE UNIQUE INDEX IF NOT EXISTS yuki_coin_settings_user_unique ON yuki_coin_settings (user_id);
+CREATE TABLE IF NOT EXISTS yuki_coin_wallets (
+  id serial PRIMARY KEY,
+  user_id text NOT NULL,
+  client_id integer NOT NULL,
+  balance integer NOT NULL DEFAULT 0,
+  total_earned integer NOT NULL DEFAULT 0,
+  total_spent integer NOT NULL DEFAULT 0,
+  updated_at timestamp NOT NULL DEFAULT now()
+);
+CREATE UNIQUE INDEX IF NOT EXISTS yuki_coin_wallet_user_client_unique ON yuki_coin_wallets (user_id, client_id);
+CREATE TABLE IF NOT EXISTS yuki_coin_transactions (
+  id serial PRIMARY KEY,
+  user_id text NOT NULL,
+  client_id integer NOT NULL,
+  type text NOT NULL,
+  amount integer NOT NULL,
+  balance_after integer NOT NULL,
+  description text NOT NULL,
+  sale_id integer,
+  store_item_id integer,
+  created_at timestamp NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS yuki_coin_tx_user_client_idx ON yuki_coin_transactions (user_id, client_id);
+CREATE INDEX IF NOT EXISTS yuki_coin_tx_user_sale_idx ON yuki_coin_transactions (user_id, sale_id);
+CREATE TABLE IF NOT EXISTS yuki_coin_store_items (
+  id serial PRIMARY KEY,
+  user_id text NOT NULL,
+  name text NOT NULL,
+  description text,
+  coin_cost integer NOT NULL,
+  product_id integer,
+  image_url text,
+  stock_limit integer,
+  redeemed_count integer NOT NULL DEFAULT 0,
+  active boolean NOT NULL DEFAULT true,
+  created_at timestamp NOT NULL DEFAULT now(),
+  updated_at timestamp NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS yuki_coin_store_user_idx ON yuki_coin_store_items (user_id);
 COMMIT;
