@@ -10,7 +10,14 @@ import { z } from "zod/v4";
 
 const router: IRouter = Router();
 const checkoutSchema = z.object({
-  requestId: z.string().uuid(), items: z.array(z.object({ productId: z.number().int().positive(), quantity: z.number().int().positive() })).min(1).max(100),
+  requestId: z.string().uuid(),
+  items: z.array(z.object({
+    productId: z.number().int().positive(),
+    quantity: z.number().int().positive(),
+    customTotal: z.number().positive().optional(),
+    scaleBarcode: z.string().regex(/^2\d{12}$/).optional(),
+    scaleWeightKg: z.number().positive().optional(),
+  })).min(1).max(100),
   clientId: z.number().int().positive().optional(), clientName: z.string().max(255).optional(),
   paymentMethod: z.enum(["dinheiro", "pix", "credito", "debito"]),
   discount: z.number().nonnegative(), expectedTotal: z.number().nonnegative(),

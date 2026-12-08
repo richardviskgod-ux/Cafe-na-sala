@@ -11,10 +11,17 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   ShoppingCart, Plus, Minus, Trash2, Search, Banknote, CreditCard,
   Smartphone, Printer, X, Check, QrCode, AlertCircle, Loader2, Zap, Tag, ChevronDown, Share2,
+  ScanBarcode, Scale, Volume2, VolumeX, Keyboard,
 } from "lucide-react";
 import { formatCurrency } from "@/lib/utils";
 import { cn } from "@/lib/utils";
 import QRCodeLib from "qrcode";
+import {
+  parseScaleBarcode,
+  type ScaleBarcodeConfig,
+  type ScaleBarcodeMode,
+  type ScaleCodeDigits,
+} from "@/lib/scale-barcode";
 
 const BASE = import.meta.env.BASE_URL.replace(/\/$/, "");
 async function apiFetch(path: string) {
@@ -66,7 +73,54 @@ function buildPixPayload(pixKey: string, amount: number, merchantName: string): 
   return partial + crc16(partial).toString(16).toUpperCase().padStart(4, "0");
 }
 
-interface CartItem { productId: number; name: string; price: number; quantity: number; stock?: number; }
+interface CartItem {
+  lineKey: string;
+  productId: number;
+  name: string;
+  price: number;
+  quantity: number;
+  stock?: number;
+  customTotal?: number;
+  scaleBarcode?: string;
+  scaleWeightKg?: number;
+  scaleBadge?: string;
+}
+
+const FAST_MODE_KEY = "yuki-pdv-fast-mode";
+const SCALE_CONFIG_KEY = "yuki-pdv-scale-config";
+const BEEP_KEY = "yuki-pdv-beep";
+
+function loadScaleConfig(): ScaleBarcodeConfig {
+  try {
+    const raw = localStorage.getItem(SCALE_CONFIG_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      return {
+        codeDigits: parsed.codeDigits === 4 ? 4 : 5,
+        mode: parsed.mode === "weight" ? "weight" : "price",
+      };
+    }
+  } catch {}
+  return { codeDigits: 5, mode: "price" };
+}
+
+function playScanBeep(ok: boolean) {
+  try {
+    const AudioCtx = window.AudioContext || (window as any).webkitAudioContext;
+    if (!AudioCtx) return;
+    const ctx = new AudioCtx();
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = ok ? "sine" : "sawtooth";
+    osc.frequency.setValueAtTime(ok ? 1180 : 320, ctx.currentTime);
+    gain.gain.setValueAtTime(0.06, ctx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + (ok ? 0.08 : 0.16));
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start();
+    osc.stop(ctx.currentTime + (ok ? 0.09 : 0.17));
+  } catch {}
+}
 
 const PAYMENT_METHODS = [
   { key: "dinheiro",  label: "Dinheiro",  icon: Banknote },
@@ -102,6 +156,11 @@ import { PDVReturnDialog } from "@/features/products/PDVReturnDialog";
 
 export default function PDV() {
   const [returnOpen, setReturnOpen] = useState(false);
+  const [fastMode, setFastMode] = useState<boolean>(() => localStorage.getItem(FAST_MODE_KEY) === "1");
+  const [scaleConfig, setScaleConfig] = useState<ScaleBarcodeConfig>(loadScaleConfig);
+  const [scaleSettingsOpen, setScaleSettingsOpen] = useState(false);
+  const [beepEnabled, setBeepEnabled] = useState<boolean>(() => localStorage.getItem(BEEP_KEY) !== "0");
+  const [lastScanned, setLastScanned] = useState<{ name: string; qty: number; lineTotal: number; badge?: string } | null>(null);
   const [search, setSearch] = useState("");
   const [cart, setCart] = useState<CartItem[]>([]);
   const [payMethod, setPayMethod] = useState("dinheiro");
@@ -122,6 +181,7 @@ export default function PDV() {
   const pixPollRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const cardPollRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const searchRef = useRef<HTMLInputElement>(null);
+  const clientSelectRef = useRef<HTMLSelectElement>(null);
   const saleRequests = useRef(new Map<string, string>());
   const savingSale = useRef(false);
   const { toast } = useToast();
@@ -134,14 +194,46 @@ export default function PDV() {
   const { data: allCoupons = [] } = useQuery<any[]>({ queryKey: ["coupons"], queryFn: () => apiFetch("/api/coupons"), retry: false });
   const activeCoupons = (allCoupons as any[]).filter(c => c.active);
 
-  const filteredProducts = useMemo(() => (products as any[]).filter(p =>
-    !search || p.name.toLowerCase().includes(search.toLowerCase()) || (p.code || "").toLowerCase().includes(search.toLowerCase())
-  ).slice(0, 30), [products, search]);
+  const filteredProducts = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return (products as any[]).filter(p =>
+      !q ||
+      p.name.toLowerCase().includes(q) ||
+      (p.sku || "").toLowerCase().includes(q) ||
+      (p.code || "").toLowerCase().includes(q) ||
+      (p.serialNumber || "").toLowerCase().includes(q)
+    ).slice(0, fastMode ? 12 : 30);
+  }, [products, search, fastMode]);
 
-  const subtotal = cart.reduce((a, i) => a + i.price * i.quantity, 0);
+  const subtotal = cart.reduce((a, i) => a + (i.customTotal ?? i.price * i.quantity), 0);
   const discountAmt = parseFloat(discount) || 0;
   const total = Math.max(0, subtotal - discountAmt);
   const change = payMethod === "dinheiro" && cashReceived ? Math.max(0, parseFloat(cashReceived) - total) : 0;
+
+  function toggleFastMode() {
+    setFastMode(prev => {
+      const next = !prev;
+      localStorage.setItem(FAST_MODE_KEY, next ? "1" : "0");
+      setTimeout(() => searchRef.current?.focus(), 50);
+      return next;
+    });
+  }
+
+  function updateScaleConfig(patch: Partial<ScaleBarcodeConfig>) {
+    setScaleConfig(prev => {
+      const next = { ...prev, ...patch };
+      localStorage.setItem(SCALE_CONFIG_KEY, JSON.stringify(next));
+      return next;
+    });
+  }
+
+  function toggleBeep() {
+    setBeepEnabled(prev => {
+      const next = !prev;
+      localStorage.setItem(BEEP_KEY, next ? "1" : "0");
+      return next;
+    });
+  }
 
   function stopAllPolling() {
     if (pixPollRef.current) { clearInterval(pixPollRef.current); pixPollRef.current = null; }
@@ -149,21 +241,132 @@ export default function PDV() {
   }
   useEffect(() => () => stopAllPolling(), []);
 
-  function addToCart(product: any) {
+  useEffect(() => {
+    if (fastMode) searchRef.current?.focus();
+  }, [fastMode]);
+
+  function addToCart(product: any, qty = 1) {
+    const unitPrice = parseFloat(product.price);
+    const lineKey = `p:${product.id}`;
     setCart(prev => {
-      const existing = prev.find(i => i.productId === product.id);
-      if (existing) return prev.map(i => i.productId === product.id ? { ...i, quantity: i.quantity + 1 } : i);
-      return [...prev, { productId: product.id, name: product.name, price: parseFloat(product.price), quantity: 1, stock: product.stock }];
+      const existing = prev.find(i => i.lineKey === lineKey);
+      if (existing) return prev.map(i => i.lineKey === lineKey ? { ...i, quantity: i.quantity + qty } : i);
+      return [...prev, { lineKey, productId: product.id, name: product.name, price: unitPrice, quantity: qty, stock: product.stock }];
     });
+    setLastScanned({ name: product.name, qty, lineTotal: unitPrice * qty });
+    if (beepEnabled && fastMode) playScanBeep(true);
     setSearch("");
     searchRef.current?.focus();
   }
 
-  function updateQty(id: number, delta: number) {
-    setCart(prev => prev.map(i => i.productId === id ? { ...i, quantity: Math.max(1, i.quantity + delta) } : i).filter(i => i.quantity > 0));
+  function addScaleItemToCart(product: any, scaleBarcode: string, totalValue: number, weightKg?: number) {
+    const roundedTotal = Math.round(totalValue * 100) / 100;
+    if (roundedTotal <= 0) {
+      toast({ title: "Valor da etiqueta de balança inválido", variant: "destructive" });
+      if (beepEnabled) playScanBeep(false);
+      return;
+    }
+    const badge = weightKg
+      ? `${weightKg.toFixed(3).replace(".", ",")} kg • Balança`
+      : "Etiqueta de balança";
+    const lineKey = `scale:${product.id}:${scaleBarcode}:${Date.now()}`;
+    setCart(prev => [
+      ...prev,
+      {
+        lineKey,
+        productId: product.id,
+        name: product.name,
+        price: roundedTotal,
+        quantity: 1,
+        stock: product.stock,
+        customTotal: roundedTotal,
+        scaleBarcode,
+        scaleWeightKg: weightKg,
+        scaleBadge: badge,
+      },
+    ]);
+    setLastScanned({ name: product.name, qty: 1, lineTotal: roundedTotal, badge });
+    if (beepEnabled) playScanBeep(true);
+    setSearch("");
+    searchRef.current?.focus();
   }
-  function removeItem(id: number) { setCart(prev => prev.filter(i => i.productId !== id)); }
-  function clearCart() { setCart([]); setClientId(null); setClientName(""); setDiscount(""); setCashReceived(""); setAppliedCoupon(null); setCouponPickerOpen(false); }
+
+  function handleBarcodeSubmit(rawInput?: string) {
+    const input = (rawInput ?? search).trim();
+    if (!input) return;
+
+    // 1) Multiplicador de caixa rápido: "3*789..." ou "3x101"
+    let qty = 1;
+    let code = input;
+    const multMatch = input.match(/^(\d{1,3})\s*[*xX]\s*(.+)$/);
+    if (multMatch) {
+      qty = Math.max(1, parseInt(multMatch[1], 10));
+      code = multMatch[2].trim();
+    }
+
+    // 2) Etiqueta de balança EAN-13 (inicia com 2, 13 dígitos)
+    if (/^2\d{12}$/.test(code)) {
+      const parsed = parseScaleBarcode(code, scaleConfig);
+      if (!parsed) {
+        if (beepEnabled) playScanBeep(false);
+        toast({ title: "Etiqueta de balança inválida", description: "Dígito verificador EAN-13 não confere.", variant: "destructive" });
+        setSearch("");
+        return;
+      }
+      const match = (products as any[]).find(p => {
+        const candidates = [p.sku, p.code, String(p.id)].filter(Boolean).map((v: any) => String(v).trim());
+        return candidates.some(c => {
+          const stripped = c.replace(/^0+/, "") || "0";
+          return c === parsed.productCode || stripped === parsed.normalizedCode;
+        });
+      });
+      if (!match) {
+        if (beepEnabled) playScanBeep(false);
+        toast({
+          title: `Produto da balança não encontrado (código ${parsed.productCode})`,
+          description: "Cadastre o código da balança no campo SKU do produto.",
+          variant: "destructive",
+        });
+        setSearch("");
+        return;
+      }
+      if (parsed.mode === "weight" && parsed.weightKg) {
+        const computedTotal = Math.round(parsed.weightKg * parseFloat(match.price) * 100) / 100;
+        addScaleItemToCart(match, parsed.raw, computedTotal, parsed.weightKg);
+      } else if (parsed.valueInReais) {
+        addScaleItemToCart(match, parsed.raw, parsed.valueInReais);
+      }
+      return;
+    }
+
+    // 3) Correspondência exata por SKU, código, série ou ID
+    const lower = code.toLowerCase();
+    const exact = (products as any[]).find(p =>
+      (p.sku && String(p.sku).trim().toLowerCase() === lower) ||
+      (p.code && String(p.code).trim().toLowerCase() === lower) ||
+      (p.serialNumber && String(p.serialNumber).trim().toLowerCase() === lower) ||
+      String(p.id) === code
+    );
+    if (exact) {
+      addToCart(exact, qty);
+      return;
+    }
+
+    // 4) Se houver exatamente 1 produto filtrado, adiciona direto
+    if (filteredProducts.length === 1) {
+      addToCart(filteredProducts[0], qty);
+      return;
+    }
+
+    if (beepEnabled && fastMode) playScanBeep(false);
+    toast({ title: "Produto não encontrado", description: `Nenhum item exato para "${code}".`, variant: "destructive" });
+  }
+
+  function updateQty(lineKey: string, delta: number) {
+    setCart(prev => prev.map(i => i.lineKey === lineKey ? { ...i, quantity: Math.max(1, i.quantity + delta) } : i).filter(i => i.quantity > 0));
+  }
+  function removeItem(lineKey: string) { setCart(prev => prev.filter(i => i.lineKey !== lineKey)); }
+  function clearCart() { setCart([]); setClientId(null); setClientName(""); setDiscount(""); setCashReceived(""); setAppliedCoupon(null); setCouponPickerOpen(false); setLastScanned(null); }
 
   async function applyCoupon(coupon: any) {
     if (subtotal <= 0) { toast({ title: "Adicione itens ao carrinho primeiro", variant: "destructive" }); return; }
@@ -196,7 +399,13 @@ export default function PDV() {
     setIsSaving(true);
     try {
       const body = {
-        items: cart.map(item => ({ productId: item.productId, quantity: item.quantity })),
+        items: cart.map(item => ({
+          productId: item.productId,
+          quantity: item.quantity,
+          ...(item.customTotal !== undefined ? { customTotal: item.customTotal } : {}),
+          ...(item.scaleBarcode ? { scaleBarcode: item.scaleBarcode } : {}),
+          ...(item.scaleWeightKg !== undefined ? { scaleWeightKg: item.scaleWeightKg } : {}),
+        })),
         clientId: clientId || undefined, clientName: clientName || "Avulso",
         paymentMethod: payMethod, discount: discountAmt, expectedTotal: total,
       };
@@ -385,11 +594,165 @@ ${change > 0 ? `<div style="display:flex;justify-content:space-between;"><span>T
   const providerLabel = PROVIDER_LABELS[provider] ?? "Maquininha";
   const isCardMethod = payMethod === "credito" || payMethod === "debito";
 
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (pixModal.open || cardModal.open || returnOpen || scaleSettingsOpen || receiptOpen) {
+        if (e.key === "Escape") {
+          setScaleSettingsOpen(false);
+          setReceiptOpen(false);
+        }
+        return;
+      }
+      if (e.key === "F2") {
+        e.preventDefault();
+        searchRef.current?.focus();
+        searchRef.current?.select();
+      } else if (e.key === "F4") {
+        e.preventDefault();
+        clientSelectRef.current?.focus();
+      } else if (e.key === "F6") {
+        e.preventDefault();
+        setPayMethod("dinheiro");
+      } else if (e.key === "F7") {
+        e.preventDefault();
+        setPayMethod("pix");
+      } else if (e.key === "F8") {
+        e.preventDefault();
+        setPayMethod("credito");
+      } else if (e.key === "F9") {
+        e.preventDefault();
+        setPayMethod("debito");
+      } else if (e.key === "F10") {
+        e.preventDefault();
+        if (cart.length > 0 && !isSaving && !success) {
+          finalizeSale();
+        }
+      } else if (e.key === "Escape") {
+        setSearch("");
+        searchRef.current?.focus();
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  });
+
   return (
     <DashboardLayout>
       <PDVReturnDialog key={returnOpen ? "open" : "closed"} open={returnOpen} onOpenChange={setReturnOpen} />
-      <Button variant="outline" className="mb-3 border-purple-500/30" onClick={() => setReturnOpen(true)}>Devolução e Troca</Button>
-      <div className="flex flex-col md:flex-row gap-3 md:gap-4 md:h-[calc(100vh-5rem)] md:overflow-hidden">
+
+      {/* Scale barcode settings modal */}
+      {scaleSettingsOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4">
+          <div className="bg-[#0f0f14] border border-white/10 rounded-2xl p-6 w-full max-w-md shadow-2xl space-y-4">
+            <div className="flex items-center justify-between">
+              <h2 className="text-lg font-bold text-white flex items-center gap-2">
+                <Scale className="w-5 h-5 text-violet-400" /> Etiquetas de Balança
+              </h2>
+              <button onClick={() => setScaleSettingsOpen(false)} className="text-muted-foreground hover:text-white">
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <p className="text-xs text-muted-foreground leading-relaxed">
+              Configure o padrão EAN-13 (iniciado por 2) impresso pela sua balança. O código do produto na etiqueta é buscado pelo campo SKU ou ID do produto.
+            </p>
+            <div className="space-y-3">
+              <div>
+                <p className="text-xs font-semibold text-white/80 mb-1.5">Tipo de informação na etiqueta</p>
+                <div className="grid grid-cols-2 gap-2">
+                  {([
+                    { id: "price", label: "Valor (R$)", desc: "Ex: 01250 = R$ 12,50" },
+                    { id: "weight", label: "Peso (kg)", desc: "Ex: 00500 = 0,500 kg" },
+                  ] as Array<{ id: ScaleBarcodeMode; label: string; desc: string }>).map(opt => (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      onClick={() => updateScaleConfig({ mode: opt.id })}
+                      className={cn(
+                        "p-3 rounded-xl border text-left transition-all",
+                        scaleConfig.mode === opt.id
+                          ? "border-violet-500/50 bg-violet-500/15 text-white"
+                          : "border-white/10 bg-white/5 text-muted-foreground hover:text-white"
+                      )}
+                    >
+                      <p className="text-xs font-bold">{opt.label}</p>
+                      <p className="text-[11px] opacity-75 mt-0.5">{opt.desc}</p>
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <div>
+                <p className="text-xs font-semibold text-white/80 mb-1.5">Dígitos do código do produto</p>
+                <div className="grid grid-cols-2 gap-2">
+                  {([
+                    { id: 5, label: "5 dígitos", desc: "2 CCCCC VVVVVV D" },
+                    { id: 4, label: "4 dígitos", desc: "2 CCCC VVVVVVV D" },
+                  ] as Array<{ id: ScaleCodeDigits; label: string; desc: string }>).map(opt => (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      onClick={() => updateScaleConfig({ codeDigits: opt.id })}
+                      className={cn(
+                        "p-3 rounded-xl border text-left transition-all",
+                        scaleConfig.codeDigits === opt.id
+                          ? "border-violet-500/50 bg-violet-500/15 text-white"
+                          : "border-white/10 bg-white/5 text-muted-foreground hover:text-white"
+                      )}
+                    >
+                      <p className="text-xs font-bold">{opt.label}</p>
+                      <p className="text-[11px] font-mono opacity-75 mt-0.5">{opt.desc}</p>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+            <Button className="w-full bg-violet-600 hover:bg-violet-500" onClick={() => setScaleSettingsOpen(false)}>
+              Salvar configuração
+            </Button>
+          </div>
+        </div>
+      )}
+
+      {/* PDV Top Toolbar */}
+      <div className="flex flex-wrap items-center gap-2 mb-3">
+        <Button
+          variant={fastMode ? "default" : "outline"}
+          className={cn(
+            "text-xs h-9",
+            fastMode
+              ? "bg-violet-600 hover:bg-violet-500 text-white shadow-lg shadow-violet-600/20"
+              : "border-violet-500/30 text-violet-200 hover:bg-violet-500/10"
+          )}
+          onClick={toggleFastMode}
+        >
+          <ScanBarcode className="w-4 h-4 mr-1.5" />
+          {fastMode ? "Caixa Rápido: Ativo" : "Modo Caixa Rápido"}
+        </Button>
+
+        <Button
+          variant="outline"
+          className="text-xs h-9 border-white/10 text-muted-foreground hover:text-white"
+          onClick={() => setScaleSettingsOpen(true)}
+        >
+          <Scale className="w-4 h-4 mr-1.5 text-violet-400" />
+          Balança: {scaleConfig.mode === "weight" ? "Peso (kg)" : "Valor (R$)"} · {scaleConfig.codeDigits}d
+        </Button>
+
+        <Button
+          variant="outline"
+          size="icon"
+          className="h-9 w-9 border-white/10 text-muted-foreground hover:text-white"
+          onClick={toggleBeep}
+          title={beepEnabled ? "Desativar som de bip" : "Ativar som de bip"}
+        >
+          {beepEnabled ? <Volume2 className="w-4 h-4 text-emerald-400" /> : <VolumeX className="w-4 h-4" />}
+        </Button>
+
+        <Button variant="outline" className="text-xs h-9 border-purple-500/30 ml-auto" onClick={() => setReturnOpen(true)}>
+          Devolução e Troca
+        </Button>
+      </div>
+
+      <div className="flex flex-col md:flex-row gap-3 md:gap-4 md:h-[calc(100vh-8rem)] md:overflow-hidden">
 
         {/* PIX Modal */}
         {pixModal.open && (
@@ -617,23 +980,122 @@ ${change > 0 ? `<div style="display:flex;justify-content:space-between;"><span>T
           </button>
         </div>
 
-        {/* Products panel */}
+        {/* Products / Fast Cashier panel */}
         <div className={cn("flex-1 flex flex-col min-w-0 space-y-3 pb-28 md:pb-0",
           mobileTab === "carrinho" ? "hidden md:flex" : "flex")}>
           <div className="flex items-center gap-3">
-            <h1 className="text-2xl font-display font-bold text-white hidden md:flex items-center gap-2">
-              <ShoppingCart className="w-7 h-7 text-emerald-400" /> PDV
+            <h1 className="text-2xl font-display font-bold text-white hidden md:flex items-center gap-2 shrink-0">
+              {fastMode ? <ScanBarcode className="w-7 h-7 text-violet-400" /> : <ShoppingCart className="w-7 h-7 text-emerald-400" />}
+              {fastMode ? "Caixa Rápido" : "PDV"}
             </h1>
             <div className="relative flex-1">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-              <Input ref={searchRef} value={search} onChange={e => setSearch(e.target.value)}
-                placeholder="Buscar produto por nome ou código..." className="bg-black/30 border-white/10 text-white pl-9" />
+              {fastMode
+                ? <ScanBarcode className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-violet-400" />
+                : <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />}
+              <Input
+                ref={searchRef}
+                value={search}
+                onChange={e => setSearch(e.target.value)}
+                onKeyDown={e => {
+                  if (e.key === "Enter") {
+                    e.preventDefault();
+                    handleBarcodeSubmit();
+                  }
+                }}
+                placeholder={fastMode
+                  ? "Bipe o código de barras, etiqueta de balança (2...) ou digite 3*código e Enter..."
+                  : "Buscar produto, SKU, etiqueta de balança (Enter para adicionar)..."}
+                className={cn(
+                  "bg-black/30 text-white",
+                  fastMode
+                    ? "pl-11 h-12 text-base border-violet-500/40 focus-visible:ring-violet-500"
+                    : "pl-9 border-white/10"
+                )}
+              />
             </div>
+            {fastMode && (
+              <Button
+                type="button"
+                className="h-12 px-4 bg-violet-600 hover:bg-violet-500 shrink-0"
+                onClick={() => handleBarcodeSubmit()}
+              >
+                Lançar
+              </Button>
+            )}
           </div>
+
+          {fastMode && (
+            <div className="space-y-2">
+              {/* Keyboard shortcuts bar */}
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2 rounded-xl bg-black/30 border border-white/10 text-[11px] text-muted-foreground">
+                <span className="flex items-center gap-1 text-violet-300 font-semibold">
+                  <Keyboard className="w-3.5 h-3.5" /> Atalhos:
+                </span>
+                <span><kbd className="px-1 py-0.5 rounded bg-white/10 text-white font-mono">F2</kbd> Leitor</span>
+                <span><kbd className="px-1 py-0.5 rounded bg-white/10 text-white font-mono">F4</kbd> Cliente</span>
+                <span><kbd className="px-1 py-0.5 rounded bg-white/10 text-white font-mono">F6</kbd> Dinheiro</span>
+                <span><kbd className="px-1 py-0.5 rounded bg-white/10 text-white font-mono">F7</kbd> PIX</span>
+                <span><kbd className="px-1 py-0.5 rounded bg-white/10 text-white font-mono">F8</kbd> Crédito</span>
+                <span><kbd className="px-1 py-0.5 rounded bg-white/10 text-white font-mono">F9</kbd> Débito</span>
+                <span><kbd className="px-1 py-0.5 rounded bg-white/10 text-white font-mono">F10</kbd> Finalizar</span>
+                <span><kbd className="px-1 py-0.5 rounded bg-white/10 text-white font-mono">3*cód</kbd> Multiplicar</span>
+              </div>
+
+              {/* Last scanned display */}
+              {lastScanned && (
+                <div className="rounded-xl bg-violet-500/10 border border-violet-500/30 px-4 py-3 flex items-center justify-between gap-3">
+                  <div className="min-w-0">
+                    <p className="text-[10px] uppercase tracking-wider text-violet-300 font-semibold">Último item lançado</p>
+                    <p className="text-base font-bold text-white truncate">{lastScanned.name}</p>
+                    {lastScanned.badge && <p className="text-xs text-violet-200/80">{lastScanned.badge}</p>}
+                  </div>
+                  <div className="text-right shrink-0">
+                    <p className="text-xs text-muted-foreground">{lastScanned.qty}x</p>
+                    <p className="text-xl font-display font-bold text-emerald-400">{formatCurrency(lastScanned.lineTotal)}</p>
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+
           <div className="flex-1 overflow-y-auto">
+            {fastMode ? (
+              <div className="space-y-1.5">
+                {filteredProducts.map(p => {
+                  const inCart = cart.find(i => i.productId === p.id && !i.scaleBarcode);
+                  return (
+                    <button
+                      key={p.id}
+                      onClick={() => addToCart(p)}
+                      className={cn(
+                        "w-full flex items-center justify-between gap-3 px-3 py-2.5 rounded-xl border text-left transition-all",
+                        inCart ? "border-emerald-500/40 bg-emerald-500/10" : "border-white/5 bg-black/20 hover:border-violet-500/30 hover:bg-white/5"
+                      )}
+                    >
+                      <div className="min-w-0 flex-1">
+                        <p className="text-sm font-medium text-white truncate">{p.name}</p>
+                        <p className="text-xs text-muted-foreground flex items-center gap-2">
+                          {(p as any).sku && <span className="font-mono">SKU: {(p as any).sku}</span>}
+                          <span>Est: {p.stock}</span>
+                        </p>
+                      </div>
+                      <div className="text-right shrink-0">
+                        <p className="text-sm font-bold text-emerald-400">{formatCurrency(parseFloat(p.price))}</p>
+                        {inCart && <p className="text-[11px] text-emerald-300 font-semibold">{inCart.quantity} no caixa</p>}
+                      </div>
+                    </button>
+                  );
+                })}
+                {filteredProducts.length === 0 && (
+                  <div className="py-10 text-center text-muted-foreground text-sm">
+                    Nenhum produto encontrado.
+                  </div>
+                )}
+              </div>
+            ) : (
             <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-2 md:gap-2">
               {filteredProducts.map(p => {
-                const inCart = cart.find(i => i.productId === p.id);
+                const inCart = cart.find(i => i.productId === p.id && !i.scaleBarcode);
                 return (
                   <button key={p.id} onClick={() => { addToCart(p); }}
                     className={cn("rounded-xl border text-left transition-all active:scale-[0.96] overflow-hidden flex flex-col",
@@ -669,6 +1131,7 @@ ${change > 0 ? `<div style="display:flex;justify-content:space-between;"><span>T
                 </div>
               )}
             </div>
+            )}
           </div>
         </div>
 
@@ -693,7 +1156,7 @@ ${change > 0 ? `<div style="display:flex;justify-content:space-between;"><span>T
           mobileTab === "produtos" ? "hidden md:flex" : "flex")}>
           <Card className="bg-black/20 border-white/5">
             <CardContent className="p-3 space-y-2">
-              <select value={clientId || ""} onChange={e => { const id = parseInt(e.target.value); const c = (clients as any[]).find(x => x.id === id); setClientId(id || null); setClientName(c?.name || ""); }}
+              <select ref={clientSelectRef} value={clientId || ""} onChange={e => { const id = parseInt(e.target.value); const c = (clients as any[]).find(x => x.id === id); setClientId(id || null); setClientName(c?.name || ""); }}
                 className="w-full bg-black/30 border border-white/10 rounded-lg px-2 py-1.5 text-xs text-white">
                 <option value="">Cliente (opcional)</option>
                 {(clients as any[]).map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
@@ -715,23 +1178,34 @@ ${change > 0 ? `<div style="display:flex;justify-content:space-between;"><span>T
                 {cart.length === 0 ? (
                   <div className="py-6 text-center text-muted-foreground">
                     <ShoppingCart className="w-8 h-8 mx-auto mb-1 opacity-20" />
-                    <p className="text-xs">Selecione produtos ao lado</p>
+                    <p className="text-xs">Selecione ou bipe produtos ao lado</p>
                   </div>
-                ) : cart.map(item => (
-                  <div key={item.productId} className="flex items-center gap-2 p-2 bg-white/3 rounded-lg">
+                ) : cart.map(item => {
+                  const lineTotal = item.customTotal ?? item.price * item.quantity;
+                  return (
+                  <div key={item.lineKey} className="flex items-center gap-2 p-2 bg-white/3 rounded-lg">
                     <div className="flex-1 min-w-0">
                       <p className="text-xs text-white font-medium truncate">{item.name}</p>
-                      <p className="text-xs text-emerald-400">{formatCurrency(item.price)}</p>
+                      {item.scaleBadge ? (
+                        <p className="text-[10px] text-violet-300 truncate">{item.scaleBadge}</p>
+                      ) : (
+                        <p className="text-xs text-emerald-400">{formatCurrency(item.price)}</p>
+                      )}
                     </div>
-                    <div className="flex items-center gap-1">
-                      <Button size="icon" variant="ghost" className="h-5 w-5 hover:bg-white/10" onClick={() => updateQty(item.productId, -1)}><Minus className="w-2.5 h-2.5" /></Button>
-                      <span className="text-xs text-white w-5 text-center">{item.quantity}</span>
-                      <Button size="icon" variant="ghost" className="h-5 w-5 hover:bg-white/10" onClick={() => updateQty(item.productId, 1)}><Plus className="w-2.5 h-2.5" /></Button>
-                    </div>
-                    <p className="text-xs font-bold text-white w-14 text-right shrink-0">{formatCurrency(item.price * item.quantity)}</p>
-                    <Button size="icon" variant="ghost" className="h-5 w-5 text-muted-foreground hover:text-red-400 shrink-0" onClick={() => removeItem(item.productId)}><Trash2 className="w-2.5 h-2.5" /></Button>
+                    {!item.scaleBarcode ? (
+                      <div className="flex items-center gap-1">
+                        <Button size="icon" variant="ghost" className="h-5 w-5 hover:bg-white/10" onClick={() => updateQty(item.lineKey, -1)}><Minus className="w-2.5 h-2.5" /></Button>
+                        <span className="text-xs text-white w-5 text-center">{item.quantity}</span>
+                        <Button size="icon" variant="ghost" className="h-5 w-5 hover:bg-white/10" onClick={() => updateQty(item.lineKey, 1)}><Plus className="w-2.5 h-2.5" /></Button>
+                      </div>
+                    ) : (
+                      <span className="text-[10px] px-1.5 py-0.5 rounded bg-violet-500/20 text-violet-300 font-mono">1x</span>
+                    )}
+                    <p className="text-xs font-bold text-white w-14 text-right shrink-0">{formatCurrency(lineTotal)}</p>
+                    <Button size="icon" variant="ghost" className="h-5 w-5 text-muted-foreground hover:text-red-400 shrink-0" onClick={() => removeItem(item.lineKey)}><Trash2 className="w-2.5 h-2.5" /></Button>
                   </div>
-                ))}
+                  );
+                })}
               </div>
             </CardContent>
           </Card>
