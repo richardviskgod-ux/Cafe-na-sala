@@ -54,7 +54,7 @@ function printOS(o: ServiceOrderEntry) {
 @media print{body{padding:16px}}</style>
 </head><body>
 <div class="header">
-  <div class="company"><h1>☕ Coffee in the Room</h1><p>Ordem de Serviço</p></div>
+  <div class="company"><h1>Yuki Sistema</h1><p>Ordem de Serviço</p></div>
   <div class="os-num"><h2>OS #${String(o.id).padStart(4,"0")}</h2><p>Emitida em ${o.createdAtFormatted}</p></div>
 </div>
 <div class="grid2">
@@ -67,7 +67,7 @@ ${o.notes ? `<div class="section"><label>Observações</label><p>${o.notes}</p><
 <div class="price-box"><span>Valor do Serviço</span><strong>R$ ${o.price.toFixed(2)}</strong></div>
 <div class="section"><label>Status</label><br/><span class="status">${o.status.toUpperCase()}</span></div>
 <div class="footer">
-  <span>Coffee in the Room</span>
+  <span>Yuki Sistema</span>
   <span>OS #${String(o.id).padStart(4,"0")} · ${o.createdAtFormatted}</span>
 </div>
 <div style="margin-top:32px;display:flex;gap:48px;">

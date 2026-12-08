@@ -70,7 +70,7 @@ router.post("/pix/cobrar", requireAuth, async (req, res) => {
         calendario: { expiracao: 300 },
         valor: { original: parseFloat(amount).toFixed(2) },
         chave: s.pixKey,
-        solicitacaoPagador: "Pagamento Coffee in the Room",
+        solicitacaoPagador: "Pagamento Yuki Sistema",
       },
       {
         httpsAgent: agent,

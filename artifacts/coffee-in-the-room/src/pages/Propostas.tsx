@@ -51,7 +51,7 @@ tbody tr:nth-child(even){background:#f9f7ff;}
 @media print{body{padding:20px}}</style>
 </head><body>
 <div class="header">
-  <div class="company"><h1>☕ Coffee in the Room</h1><p>Sistema de Gestão Comercial</p></div>
+  <div class="company"><h1>Yuki Sistema</h1><p>Sistema de Gestão Comercial</p></div>
   <div class="meta"><h2>PROPOSTA / ORÇAMENTO</h2><p>#${q.id} · Emitido em ${q.createdAtFormatted}</p>${q.validUntilFormatted ? `<p>Válido até: ${q.validUntilFormatted}</p>` : ""}</div>
 </div>
 <div class="client"><strong>Cliente: ${q.clientName}</strong><br/><span style="color:#555;font-size:12px;">${q.title}</span></div>
@@ -61,7 +61,7 @@ tbody tr:nth-child(even){background:#f9f7ff;}
   <tfoot><tr class="total-row"><td colspan="3">TOTAL GERAL</td><td>R$ ${q.total.toFixed(2)}</td></tr></tfoot>
 </table>
 ${q.notes ? `<div class="notes"><strong>Observações:</strong><br/>${q.notes}</div>` : ""}
-<div class="footer">Coffee in the Room · Esta proposta não tem valor fiscal</div>
+<div class="footer">Yuki Sistema · Esta proposta não tem valor fiscal</div>
 <script>window.onload=()=>{window.print();}<\/script>
 </body></html>`);
   w.document.close();

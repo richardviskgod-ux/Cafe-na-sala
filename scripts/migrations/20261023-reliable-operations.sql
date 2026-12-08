@@ -10,4 +10,5 @@ ALTER TABLE price_history ADD COLUMN IF NOT EXISTS new_cost numeric(12,2);
 ALTER TABLE suppliers ADD COLUMN IF NOT EXISTS trade_name varchar(255);
 ALTER TABLE suppliers ADD COLUMN IF NOT EXISTS registration_status varchar(100);
 ALTER TABLE settings ADD COLUMN IF NOT EXISTS assistant_config jsonb;
+ALTER TABLE settings ADD COLUMN IF NOT EXISTS business_profile varchar(30) NOT NULL DEFAULT 'geral';
 COMMIT;

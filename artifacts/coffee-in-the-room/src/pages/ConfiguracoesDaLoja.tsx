@@ -102,7 +102,7 @@ export default function ConfiguracoesDaLoja() {
                 <Building className="w-4 h-4 text-violet-400" /> Dados da Empresa
               </h2>
               <div className="space-y-3">
-                {field("companyName", "Nome da Empresa *", "ex: Coffee in the Room", <Building className="w-3 h-3" />)}
+                {field("companyName", "Nome da Empresa *", "ex: Yuki Sistema", <Building className="w-3 h-3" />)}
                 {field("cnpj", "CNPJ", "00.000.000/0001-00", <Hash className="w-3 h-3" />)}
                 {field("address", "Endereço", "Rua, número, bairro", <MapPin className="w-3 h-3" />)}
                 <div className="grid grid-cols-2 gap-3">

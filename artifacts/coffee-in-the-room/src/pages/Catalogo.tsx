@@ -61,7 +61,7 @@ export default function Catalogo() {
       .catch(() => {});
   }, []);
 
-  const storeName = storeSettings.companyName || "Coffee in the Room";
+  const storeName = storeSettings.companyName || "Yuki Sistema";
 
   if (products === null && !loading) {
     setLoading(true);

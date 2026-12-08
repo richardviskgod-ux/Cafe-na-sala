@@ -58,7 +58,7 @@ export function FeedbackModal({ open, onClose }: FeedbackModalProps) {
       setDone(true);
       const stars = "⭐".repeat(rating);
       const cat = CATEGORIES.find(c => c.id === category);
-      const wppText = `${cat?.emoji} *Novo Feedback — Coffee in the Room*\n\n${stars} (${rating}/5)\n📌 Categoria: ${cat?.label}\n\n💬 "${message}"\n\n_Enviado pelo sistema_`;
+      const wppText = `${cat?.emoji} *Novo Feedback — Yuki Sistema*\n\n${stars} (${rating}/5)\n📌 Categoria: ${cat?.label}\n\n💬 "${message}"\n\n_Enviado pelo sistema_`;
       window.open(`https://wa.me/${OWNER_WHATSAPP}?text=${encodeURIComponent(wppText)}`, "_blank");
     } catch {
       toast({ title: "Erro ao enviar feedback", variant: "destructive" });

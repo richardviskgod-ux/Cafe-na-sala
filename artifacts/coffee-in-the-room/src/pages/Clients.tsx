@@ -1,5 +1,6 @@
 import { customFetch } from "@workspace/api-client-react";
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect } from "react";
+import { useSearch } from "wouter";
 import { Plus, User, Trash2, Pencil, ArrowUpCircle, ArrowDownCircle, Search, MessageCircle, Send, CheckCircle2, ChevronRight, X, QrCode } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -29,11 +30,15 @@ import {
 } from "@workspace/api-client-react";
 
 export default function Clients() {
+  const urlSearch = new URLSearchParams(useSearch()).get("search") ?? "";
   const [personType, setPersonType] = useState<"cpf" | "cnpj">("cpf");
   const maskDocument = (value: string) => value.replace(/[^0-9A-Z]/gi, "").length > 11
     ? value.replace(/[^0-9A-Z]/gi, "").replace(/^(.{2})(.{3})(.{3})(.{4})(.{2})$/, "$1.$2.$3/$4-$5") : maskCPF(value);
   const [isAddOpen, setIsAddOpen] = useState(false);
-  const [search, setSearch] = useState("");
+  const [search, setSearch] = useState(urlSearch);
+  useEffect(() => {
+    if (urlSearch) setSearch(urlSearch);
+  }, [urlSearch]);
   const [formData, setFormData] = useState({
     name: "",
     cpf: "",

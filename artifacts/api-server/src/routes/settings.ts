@@ -36,6 +36,7 @@ function fmt(s: typeof settingsTable.$inferSelect) {
     mercadopagoAccessToken: s.mercadopagoAccessToken,
     mercadopagoDeviceId: s.mercadopagoDeviceId,
     hasOwnerPin: !!s.ownerPin,
+    businessProfile: (s.businessProfile === "varejo" || s.businessProfile === "oficina" ? s.businessProfile : "geral") as "geral" | "varejo" | "oficina",
     updatedAt: s.updatedAt.toISOString(),
   };
 }
@@ -50,7 +51,7 @@ async function upsertSettings(userId: string, body: any) {
     storeName, companyName, cnpj, address, phone, whatsapp, email,
     openTime, closeTime, workDays, currency, timezone, logoUrl, welcomeMessage,
     pixKey, efiClientId, efiClientSecret, efiCertificateBase64, efiSandbox,
-    cardProvider, mercadopagoAccessToken, mercadopagoDeviceId,
+    cardProvider, mercadopagoAccessToken, mercadopagoDeviceId, businessProfile,
   } = body;
   const name = storeName || companyName;
   const sandboxVal = efiSandbox === false ? "false" : "true";
@@ -64,6 +65,9 @@ async function upsertSettings(userId: string, body: any) {
     cardProvider, mercadopagoAccessToken, mercadopagoDeviceId,
     updatedAt: new Date(),
   };
+  if (businessProfile === "geral" || businessProfile === "varejo" || businessProfile === "oficina") {
+    fields.businessProfile = businessProfile;
+  }
   if (efiCertificateBase64) fields.efiCertificateBase64 = efiCertificateBase64;
 
   if (existing.length > 0) {
@@ -73,6 +77,22 @@ async function upsertSettings(userId: string, body: any) {
   }
   return row;
 }
+
+router.patch("/settings/business-profile", requireAuth, async (req, res) => {
+  const profile = req.body?.businessProfile;
+  if (profile !== "geral" && profile !== "varejo" && profile !== "oficina") {
+    res.status(400).json({ error: "Perfil inválido. Escolha entre geral, varejo ou oficina." });
+    return;
+  }
+  const [row] = await db.insert(settingsTable)
+    .values({ userId: req.dbUser.id, businessProfile: profile })
+    .onConflictDoUpdate({
+      target: settingsTable.userId,
+      set: { businessProfile: profile, updatedAt: new Date() },
+    })
+    .returning();
+  res.json(fmt(row));
+});
 
 router.put("/settings", requireAuth, async (req, res) => {
   const row = await upsertSettings(req.dbUser.id, req.body);

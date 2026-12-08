@@ -42,7 +42,7 @@ export function AiChat() {
     {
       role: "assistant",
       content:
-        "Olá! Sou a Aurora, sua assistente de IA do Coffee in the Room ✨ Posso explicar qualquer funcionalidade do sistema — vendas, produtos, ordens de serviço, financeiro... É só perguntar!",
+        "Olá! Sou a Aurora, sua assistente de IA do Yuki Sistema. Posso explicar qualquer funcionalidade do sistema — vendas, produtos, ordens de serviço, financeiro... É só perguntar!",
     },
   ]);
   const [input, setInput] = useState("");

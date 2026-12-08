@@ -31,10 +31,12 @@ export default function Login() {
             {/* Overlay gradient at bottom */}
             <div className="absolute inset-0 bg-gradient-to-t from-[#0c0518]/80 via-transparent to-transparent pointer-events-none" />
             <div className="absolute bottom-6 left-6 right-6">
-              <div className="flex items-center gap-2 bg-black/40 backdrop-blur-sm rounded-2xl px-4 py-3 border border-white/10">
-                <span className="text-2xl">☕</span>
+              <div className="flex items-center gap-3 bg-black/50 backdrop-blur-sm rounded-2xl px-4 py-3 border border-violet-500/30">
+                <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-primary to-accent flex items-center justify-center text-white font-display font-bold text-base shrink-0">
+                  Y
+                </div>
                 <div>
-                  <p className="text-white font-semibold text-sm">Coffee in the Room</p>
+                  <p className="text-white font-semibold text-sm">Yuki Sistema</p>
                   <p className="text-white/60 text-xs">Gestão completa para o seu negócio</p>
                 </div>
               </div>
@@ -53,12 +55,12 @@ export default function Login() {
 
             <div className="mb-8">
               <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-primary to-accent flex items-center justify-center shadow-lg shadow-primary/30 mb-6">
-                <span className="text-2xl">☕</span>
+                <span className="text-2xl font-display font-bold text-white">Y</span>
               </div>
               <h1 className="text-3xl font-display font-bold text-white mb-2 leading-tight">
                 Bem-vindo ao<br />
                 <span className="text-transparent bg-clip-text bg-gradient-to-r from-primary to-accent">
-                  Coffee in the Room
+                  Yuki Sistema
                 </span>
               </h1>
               <p className="text-white/50 text-sm">Seu sistema completo de gestão empresarial</p>

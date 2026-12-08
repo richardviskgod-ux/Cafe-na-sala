@@ -10,7 +10,7 @@ const BASE = import.meta.env.BASE_URL.replace(/\/$/, "");
 
 const PIX_KEY = "richard_ezequiel@jim.com";
 const PLAN_PRICE = 200;
-const PLAN_NAME = "Coffee in the Room — Plano Pro";
+const PLAN_NAME = "Yuki Sistema — Plano Pro";
 
 function crc16(str: string): number {
   let crc = 0xFFFF;
@@ -28,7 +28,7 @@ function crc16(str: string): number {
 function buildPixPayload(pixKey: string, name: string, amount: number): string {
   function emv(id: string, v: string) { return `${id}${v.length.toString().padStart(2, "0")}${v}`; }
   const merchant = emv("26", emv("00", "br.gov.bcb.pix") + emv("01", pixKey));
-  const safeName = name.replace(/[^A-Za-z0-9 ]/g, "").slice(0, 25) || "COFFEE IN THE ROOM";
+  const safeName = name.replace(/[^A-Za-z0-9 ]/g, "").slice(0, 25) || "YUKI SISTEMA";
   const amountStr = amount.toFixed(2);
   const partial = emv("00", "01") + emv("01", "11") + merchant +
     emv("52", "0000") + emv("53", "986") + emv("54", amountStr) +
@@ -66,7 +66,7 @@ export default function AssinarPlano() {
   const storeName = settings?.companyName || "sua empresa";
 
   useEffect(() => {
-    const payload = buildPixPayload(PIX_KEY, "Coffee in the Room", PLAN_PRICE);
+    const payload = buildPixPayload(PIX_KEY, "Yuki Sistema", PLAN_PRICE);
     QRCodeLib.toDataURL(payload, {
       errorCorrectionLevel: "M", margin: 2, width: 240,
       color: { dark: "#000000", light: "#ffffff" },
@@ -74,7 +74,7 @@ export default function AssinarPlano() {
   }, []);
 
   const refCode = storeName.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 10) || "MINHA LOJA";
-  const refMsg = `Oi! Estou usando o *Coffee in the Room* pra gerenciar meu negócio e tô adorando! 🚀\nUse meu código *${refCode}* ao assinar e ganhe 5% de desconto na primeira mensalidade!\nAcesse: https://skgod.replit.app`;
+  const refMsg = `Oi! Estou usando o *Yuki Sistema* pra gerenciar meu negócio e tô adorando!\nUse meu código *${refCode}* ao assinar e ganhe 5% de desconto na primeira mensalidade!\nAcesse: https://skgod.replit.app`;
 
   function handleCopy() {
     copyToClipboard(PIX_KEY);
@@ -84,7 +84,7 @@ export default function AssinarPlano() {
 
   function handleRefShare() {
     if (navigator.share) {
-      navigator.share({ title: "Coffee in the Room", text: refMsg }).catch(() => {});
+      navigator.share({ title: "Yuki Sistema", text: refMsg }).catch(() => {});
     } else {
       copyToClipboard(refMsg);
       setRefCopied(true);
@@ -115,7 +115,7 @@ export default function AssinarPlano() {
             Assinatura Mensal
           </div>
           <h1 className="text-4xl font-display font-bold text-white">
-            Coffee in the Room
+            Yuki Sistema
           </h1>
           <p className="text-muted-foreground text-lg">
             Sistema completo de gestão para {storeName}
@@ -171,7 +171,7 @@ export default function AssinarPlano() {
                 <p className="text-xs text-muted-foreground leading-relaxed">
                   O valor de <span className="text-emerald-400 font-semibold">R$ {PLAN_PRICE},00</span> já está preenchido automaticamente no QR Code.
                 </p>
-                <p className="text-xs text-muted-foreground">Beneficiário: <span className="text-white/70 font-mono">Coffee in the Room</span></p>
+                <p className="text-xs text-muted-foreground">Beneficiário: <span className="text-white/70 font-mono">Yuki Sistema</span></p>
               </div>
             </div>
           )}

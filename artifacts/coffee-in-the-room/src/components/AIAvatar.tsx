@@ -165,7 +165,7 @@ export function AIAvatar() {
             open && "scale-95 shadow-purple-500/20"
           )}
           style={{ animation: "avatarFloat 3s ease-in-out infinite" }}
-          title="Aurora — IA da Coffee in the Room"
+          title="Aurora — IA do Yuki Sistema"
         >
           <AuroraAvatar talking={talking} size={64} />
           {/* Glow ring */}

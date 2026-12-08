@@ -1,17 +1,10 @@
 import { customFetch } from "@workspace/api-client-react";
-import { useEffect, useState, useRef, useCallback } from "react";
+import { useEffect, useState, useRef, useCallback, useMemo } from "react";
 import { Link, useLocation } from "wouter";
 import {
-  Coffee, Users, ShoppingBag, LogOut, Shield, Wrench, Calendar,
-  MessageCircle, TrendingUp, Wallet, ChevronLeft, ChevronRight,
-  BarChart3, BookOpen, UserCheck, ClipboardList, Palette,
-  Sun, Moon, Contrast, Type, X, Minus, Plus, Brain, Store, MessageSquarePlus,
-  LayoutDashboard, Bike, Megaphone, Trophy, Package, Settings2, Star, RefreshCw, Truck,
-  TrendingDown, Tag, Wallet as WalletIcon, StickyNote, ShoppingCart, PieChart, CheckSquare,
-  Gift, Target, Clock, FileText, FolderKanban, Archive, MapPin, RotateCcw, ClipboardCheck,
-  FileSignature, Car, FolderOpen, PackageSearch, Zap, Receipt, HandCoins, Route, Boxes,
-  BadgePercent, PartyPopper, MessageSquare, BrainCircuit, SlidersHorizontal, ImageIcon, Trash2,
-  Lock, KeyRound, Loader2, Landmark, ScanLine,
+  LogOut, MessageCircle, Wallet, ChevronLeft, ChevronRight,
+  Palette, Sun, Moon, Contrast, Type, X, Minus, Plus, MessageSquarePlus,
+  Zap, ImageIcon, Trash2, Lock, KeyRound, Loader2, Search, Sparkles, Building2,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { AIAvatar } from "@/components/AIAvatar";
@@ -21,124 +14,30 @@ import { LightningBolts } from "@/components/LightningBolts";
 import { CurrencyWidget } from "@/components/CurrencyWidget";
 import { FeedbackModal } from "@/components/FeedbackButton";
 import { AlertsBell } from "@/components/AlertsBell";
-import { useQuery } from "@tanstack/react-query";
+import { QuickSearchPalette } from "@/components/QuickSearchPalette";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useUser, useClerk } from "@clerk/react";
 import { useListClients, useListCashFlow } from "@workspace/api-client-react";
 import { useToast } from "@/hooks/use-toast";
 import { formatCurrency } from "@/lib/utils";
+import {
+  NAV_GROUPS,
+  CONFIG_NAV,
+  BUSINESS_PROFILES,
+  isItemAllowedForProfile,
+  type BusinessProfile,
+} from "@/lib/navigation";
 
-const navGroups = [
-  {
-    label: "Dashboard",
-    emoji: "📊",
-    color: "text-slate-400",
-    icon: LayoutDashboard,
-    items: [
-      { name: "Visão Geral", href: "/dashboard", icon: LayoutDashboard },
-      { name: "KPIs & Metas", href: "/kpis", icon: Zap },
-    ],
-  },
-  {
-    label: "Vendas",
-    emoji: "🛒",
-    color: "text-emerald-400",
-    icon: ShoppingCart,
-    items: [
-      { name: "PDV — Caixa", href: "/pdv", icon: ShoppingCart },
-      { name: "Clientes", href: "/clients", icon: Users },
-    ],
-  },
-  {
-    label: "Estoque",
-    emoji: "📦",
-    color: "text-orange-400",
-    icon: Boxes,
-    items: [
-      { name: "Produtos", href: "/products", icon: Coffee },
-      { name: "Controle de Estoque", href: "/estoque", icon: Boxes },
-      { name: "Rastreabilidade de Peças", href: "/rastreabilidade", icon: ScanLine },
-      { name: "Fornecedores", href: "/fornecedores", icon: Truck },
-      { name: "Planejamento de Reposição", href: "/planejamento-estoque", icon: PackageSearch },
-      { name: "Inventário", href: "/inventario", icon: ClipboardCheck },
-      { name: "Histórico de Preços", href: "/historico-precos", icon: Tag },
-      { name: "Relatório de Estoque", href: "/relatorio-estoque", icon: Archive },
-      { name: "Devoluções & Trocas", href: "/devolucoes", icon: RotateCcw },
-    ],
-  },
-  {
-    label: "Financeiro",
-    emoji: "💰",
-    color: "text-yellow-400",
-    icon: WalletIcon,
-    items: [
-      { name: "Turno de Caixa", href: "/caixa", icon: Receipt },
-      { name: "Fluxo de Caixa", href: "/fluxo-caixa", icon: WalletIcon },
-      { name: "Receitas", href: "/financeiro", icon: TrendingUp },
-      { name: "Despesas", href: "/despesas", icon: TrendingDown },
-      { name: "Contas a Pagar/Receber", href: "/contas", icon: HandCoins },
-      { name: "Calendário Financeiro", href: "/calendar", icon: Calendar },
-      { name: "Centros de Custo", href: "/centros-custo", icon: FolderKanban },
-      { name: "Metas Financeiras", href: "/metas", icon: Target },
-      { name: "Orçamento", href: "/orcamento", icon: PieChart },
-      { name: "Relatório Financeiro", href: "/relatorio-financeiro", icon: BarChart3 },
-    ],
-  },
-  {
-    label: "Marketing e IA",
-    emoji: "📲",
-    color: "text-pink-400",
-    icon: Megaphone,
-    items: [
-      { name: "Central Inteligente", href: "/marketing-ia", icon: BrainCircuit },
-      { name: "IA & Consultores", href: "/ia", icon: BrainCircuit },
-      { name: "Análise de Desempenho", href: "/analise", icon: BarChart3 },
-      { name: "WhatsApp", href: "/whatsapp-templates", icon: MessageSquare },
-      { name: "Campanhas", href: "/marketing", icon: Megaphone },
-      { name: "Promoções", href: "/promocoes", icon: Tag },
-      { name: "Cupons de Desconto", href: "/cupons", icon: BadgePercent },
-      { name: "Programa de Pontos", href: "/fidelidade", icon: Gift },
-      { name: "Gamificação", href: "/gamificacao", icon: Trophy },
-      { name: "Aniversariantes", href: "/aniversariantes", icon: PartyPopper },
-      { name: "Segmentação de Clientes", href: "/segmentacao", icon: Users },
-    ],
-  },
-  {
-    label: "Equipe",
-    emoji: "👥",
-    color: "text-blue-400",
-    icon: Users,
-    items: [
-      { name: "Funcionários", href: "/funcionarios", icon: Users },
-      { name: "Ponto Eletrônico", href: "/ponto", icon: Clock },
-      { name: "Treinamentos", href: "/treinamentos", icon: BookOpen },
-      { name: "Avaliações", href: "/avaliacoes", icon: Star },
-    ],
-  },
-  {
-    label: "Operações",
-    emoji: "⚙️",
-    color: "text-slate-400",
-    icon: Settings2,
-    items: [
-      { name: "Ordens de Serviço", href: "/orders", icon: Wrench },
-      { name: "Checklists", href: "/checklists", icon: ClipboardCheck },
-      { name: "Contratos", href: "/contratos", icon: FileSignature },
-      { name: "Documentos", href: "/documentos", icon: FolderOpen },
-      { name: "Assinaturas Recorrentes", href: "/assinaturas", icon: RefreshCw },
-      { name: "Notas Internas", href: "/notas", icon: StickyNote },
-      { name: "Notas Fiscais", href: "/notas-fiscais", icon: FileText },
-    ],
-  },
-];
+const navGroups = NAV_GROUPS;
+const BUSINESS_PROFILE_KEY = "yuki-business-profile";
 
-const CONFIG_NAV = [
-  { name: "Assinatura", href: "/assinar", icon: Star },
-  { name: "Configurações", href: "/configuracoes", icon: SlidersHorizontal },
-  { name: "Config. da Loja", href: "/configuracoes-loja", icon: Settings2 },
-  { name: "Config. Bancárias", href: "/configuracoes-bancarias", icon: Landmark },
-  { name: "Administração", href: "/admin", icon: Shield },
-  { name: "Auditoria", href: "/auditoria", icon: Shield },
-];
+function loadCachedProfile(): BusinessProfile {
+  try {
+    const saved = localStorage.getItem(BUSINESS_PROFILE_KEY);
+    if (saved === "varejo" || saved === "oficina" || saved === "geral") return saved;
+  } catch {}
+  return "geral";
+}
 
 const STORAGE_KEY = "citr-customize";
 const NAV_GROUPS_KEY = "citr-nav-groups";
@@ -214,6 +113,9 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
   const [showCustom, setShowCustom] = useState(false);
   const [showProfile, setShowProfile] = useState(false);
   const [showFeedback, setShowFeedback] = useState(false);
+  const [showQuickSearch, setShowQuickSearch] = useState(false);
+  const [businessProfile, setBusinessProfile] = useState<BusinessProfile>(loadCachedProfile);
+  const queryClient = useQueryClient();
   const [settings, setSettings] = useState<CustomSettings>(loadSettings);
   const [groupCollapsed, setGroupCollapsed] = useState<Record<string, boolean>>(loadGroupCollapsed);
   const [wallpaper, setWallpaper] = useState<string | null>(() => localStorage.getItem(WALLPAPER_KEY));
@@ -345,13 +247,58 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
   }
   const { data: clients } = useListClients();
   const { data: cashflow = [] } = useListCashFlow();
-  const { data: storeSettings } = useQuery<{ hasOwnerPin?: boolean } | null>({
+  const { data: storeSettings } = useQuery<{ hasOwnerPin?: boolean; businessProfile?: BusinessProfile } | null>({
     queryKey: ["settings"],
     queryFn: async () => { const r = await customFetch(`${DASH_BASE}/api/settings`, { ...({ credentials: "include" }), responseType: "response" }); return r.ok ? r.json() : null; },
     staleTime: 60_000, retry: false,
   });
   const hasOwnerPin = !!storeSettings?.hasOwnerPin;
   const { toast } = useToast();
+
+  useEffect(() => {
+    const serverProfile = storeSettings?.businessProfile;
+    if (serverProfile === "geral" || serverProfile === "varejo" || serverProfile === "oficina") {
+      setBusinessProfile(serverProfile);
+      localStorage.setItem(BUSINESS_PROFILE_KEY, serverProfile);
+    }
+  }, [storeSettings?.businessProfile]);
+
+  const updateBusinessProfile = useMutation({
+    mutationFn: async (nextProfile: BusinessProfile) => {
+      const r = await customFetch(`${DASH_BASE}/api/settings/business-profile`, {
+        ...({
+          method: "PATCH",
+          credentials: "include",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ businessProfile: nextProfile }),
+        }),
+        responseType: "response",
+      });
+      if (!r.ok) throw new Error("Não foi possível salvar o perfil do negócio.");
+      return r.json();
+    },
+    onMutate: (nextProfile) => {
+      setBusinessProfile(nextProfile);
+      localStorage.setItem(BUSINESS_PROFILE_KEY, nextProfile);
+    },
+    onSuccess: (_data, nextProfile) => {
+      queryClient.invalidateQueries({ queryKey: ["settings"] });
+      const label = BUSINESS_PROFILES.find((p) => p.id === nextProfile)?.label ?? nextProfile;
+      toast({ title: `Perfil alterado para ${label}` });
+    },
+    onError: () => {
+      toast({ title: "Erro ao salvar perfil do negócio.", variant: "destructive" });
+    },
+  });
+
+  const visibleNavGroups = useMemo(() => {
+    return navGroups
+      .map((group) => ({
+        ...group,
+        items: group.items.filter((item) => isItemAllowedForProfile(item, businessProfile)),
+      }))
+      .filter((group) => group.items.length > 0);
+  }, [businessProfile]);
 
   const balance = (cashflow as any[]).reduce((acc: number, e: any) =>
     e.type === "income" ? acc + e.amount : acc - e.amount, 0);
@@ -410,19 +357,24 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
       )}>
         {/* Logo + toggle */}
         <div className="flex items-center gap-3 px-3 py-4 border-b border-white/5">
-          <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-primary to-accent flex items-center justify-center shadow-lg shadow-primary/20 shrink-0">
-            <Coffee className="w-5 h-5 text-white" />
+          <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-primary to-accent flex items-center justify-center shadow-lg shadow-primary/30 shrink-0">
+            <Sparkles className="w-5 h-5 text-white" />
           </div>
-          {!navCollapsed && <span className="font-display font-bold text-lg hidden md:block truncate">Coffee Room</span>}
+          {!navCollapsed && (
+            <div className="hidden md:block min-w-0">
+              <span className="font-display font-bold text-base text-white block truncate leading-tight">Yuki Sistema</span>
+              <span className="text-[10px] text-violet-300/70 block truncate">Gestão Inteligente</span>
+            </div>
+          )}
           <button onClick={() => setNavCollapsed(v => !v)}
             className="hidden md:flex ml-auto shrink-0 text-muted-foreground hover:text-white transition-colors p-1 rounded-lg hover:bg-white/5">
             {navCollapsed ? <ChevronRight className="w-4 h-4" /> : <ChevronLeft className="w-4 h-4" />}
           </button>
         </div>
 
-        {/* User + balance */}
+        {/* User + balance + business profile */}
         {!navCollapsed && (
-          <div className="hidden md:block px-3 py-3 border-b border-white/5 space-y-2">
+          <div className="hidden md:block px-3 py-3 border-b border-white/5 space-y-2.5">
             <button onClick={() => setShowProfile(true)} className="w-full text-left hover:bg-white/5 rounded-xl px-2 py-1.5 -mx-2 transition-colors group">
               <span className="block text-xs text-muted-foreground group-hover:text-primary/70 transition-colors">Meu perfil</span>
               <span className="block text-sm font-semibold text-white truncate group-hover:text-primary transition-colors">{displayName}</span>
@@ -439,6 +391,50 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
                 </p>
               </div>
             </div>
+
+            {/* Business profile switcher */}
+            <div className="space-y-1">
+              <div className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground px-0.5">
+                <Building2 className="w-3 h-3 text-violet-400" />
+                <span>Perfil do Negócio</span>
+              </div>
+              <div className="grid grid-cols-3 gap-1 bg-black/30 p-1 rounded-xl border border-white/5">
+                {BUSINESS_PROFILES.map((profile) => {
+                  const active = businessProfile === profile.id;
+                  return (
+                    <button
+                      key={profile.id}
+                      type="button"
+                      title={profile.description}
+                      onClick={() => {
+                        if (!active) updateBusinessProfile.mutate(profile.id);
+                      }}
+                      className={cn(
+                        "py-1 px-1.5 rounded-lg text-[11px] font-semibold transition-all truncate",
+                        active
+                          ? "bg-primary/25 text-violet-200 border border-primary/40 shadow-sm"
+                          : "text-muted-foreground hover:text-white hover:bg-white/5 border border-transparent"
+                      )}
+                    >
+                      {profile.shortLabel}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Quick Search trigger */}
+            <button
+              type="button"
+              onClick={() => setShowQuickSearch(true)}
+              className="w-full flex items-center gap-2 px-3 py-2 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-xs text-muted-foreground hover:text-white transition-colors"
+            >
+              <Search className="w-3.5 h-3.5 text-violet-400 shrink-0" />
+              <span className="flex-1 text-left truncate">Busca rápida...</span>
+              <kbd className="px-1.5 py-0.5 text-[10px] font-mono bg-black/40 border border-white/10 rounded text-violet-300">
+                Ctrl K
+              </kbd>
+            </button>
           </div>
         )}
 
@@ -455,7 +451,7 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
         <nav className="flex md:flex-col gap-1 flex-1 p-2 overflow-x-auto md:overflow-y-auto md:overflow-x-visible no-scrollbar">
           {/* Mobile: flat list */}
           <div className="flex md:hidden gap-1 overflow-x-auto no-scrollbar w-full">
-            {navGroups.flatMap(g => g.items).filter(item => isVisible(item.href)).map(item => {
+            {visibleNavGroups.flatMap(g => g.items).filter(item => isVisible(item.href)).map(item => {
               const isActive = location.startsWith(item.href);
               const locked = isLocked(item.href) && !isUnlocked(item.href);
               return (
@@ -474,9 +470,10 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
 
           {/* Desktop: grouped collapsible */}
           <div className="hidden md:flex md:flex-col gap-0.5 w-full">
-            {navGroups.map(group => {
+            {visibleNavGroups.map(group => {
               const isCollapsed = !!groupCollapsed[group.label];
               const hasActive = group.items.some(i => location.startsWith(i.href));
+              const GroupIcon = group.icon;
               return (
                 <div key={group.label} className="mb-0.5">
                   {/* Group header — clickable to collapse */}
@@ -488,12 +485,12 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
                         "hover:bg-white/5 mt-1",
                       )}
                     >
-                      <span className="text-sm leading-none shrink-0 select-none">{group.emoji}</span>
+                      <GroupIcon className={cn("w-3.5 h-3.5 shrink-0", group.color || "text-muted-foreground")} />
                       <span className={cn(
                         "text-[10px] font-bold uppercase tracking-wider transition-colors flex-1 text-left",
                         hasActive && isCollapsed
                           ? group.color || "text-primary/80"
-                          : cn(group.color || "text-muted-foreground/50", "opacity-70 group-hover:opacity-100")
+                          : cn(group.color || "text-muted-foreground/50", "opacity-80 group-hover:opacity-100")
                       )}>
                         {group.label}
                       </span>
@@ -777,10 +774,12 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
                     Ative ou desative as abas do menu. As páginas continuam existindo — apenas ficam ocultas da navegação. Configuração exclusiva da sua conta.
                   </p>
                   <div className="space-y-0.5 max-h-[320px] overflow-y-auto no-scrollbar pr-1">
-                    {navGroups.map(group => (
+                    {visibleNavGroups.map(group => {
+                      const GroupIcon = group.icon;
+                      return (
                       <div key={group.label} className="mb-2">
                         <p className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider px-1 mb-1">
-                          <span className="text-xs leading-none">{group.emoji}</span>
+                          <GroupIcon className={cn("w-3 h-3", group.color || "text-muted-foreground/60")} />
                           <span className={group.color || "text-muted-foreground/50"}>{group.label}</span>
                         </p>
                         {group.items.map(item => {
@@ -808,7 +807,8 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
                           );
                         })}
                       </div>
-                    ))}
+                      );
+                    })}
                   </div>
                   {hiddenTabs.length > 0 && (
                     <button
@@ -904,8 +904,20 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
 
       {/* Main content */}
       <main className="flex-1 overflow-y-auto relative z-10 min-h-screen">
-        {/* Top bar with alerts bell */}
-        <div className="sticky top-0 z-30 flex justify-end items-center px-4 md:px-8 py-2 bg-background/80 backdrop-blur-sm border-b border-white/5">
+        {/* Top bar with quick search and alerts bell */}
+        <div className="sticky top-0 z-30 flex justify-between md:justify-end items-center gap-3 px-4 md:px-8 py-2 bg-background/80 backdrop-blur-sm border-b border-white/5">
+          <button
+            type="button"
+            onClick={() => setShowQuickSearch(true)}
+            className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-xs text-muted-foreground hover:text-white transition-colors"
+            title="Busca rápida (Ctrl + K)"
+          >
+            <Search className="w-3.5 h-3.5 text-violet-400" />
+            <span>Buscar telas, produtos ou clientes...</span>
+            <kbd className="hidden sm:inline-flex px-1.5 py-0.5 text-[10px] font-mono bg-black/40 border border-white/10 rounded text-violet-300">
+              Ctrl K
+            </kbd>
+          </button>
           <AlertsBell />
         </div>
         <div className="p-4 md:p-8">
@@ -955,6 +967,11 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
         </div>
       )}
 
+      <QuickSearchPalette
+        open={showQuickSearch}
+        onOpenChange={setShowQuickSearch}
+        businessProfile={businessProfile}
+      />
       <AIAvatar />
       <FeedbackModal open={showFeedback} onClose={() => setShowFeedback(false)} />
       <ProfileModal

@@ -135,7 +135,7 @@ export default function Configuracoes() {
                 <div>
                   <label className="text-xs text-muted-foreground mb-1 block">Nome do estabelecimento</label>
                   <Input value={form.storeName} onChange={e => setForm(f => ({ ...f, storeName: e.target.value }))}
-                    placeholder="Coffee in the Room" className="bg-black/30 border-white/10 text-white" />
+                    placeholder="Yuki Sistema" className="bg-black/30 border-white/10 text-white" />
                 </div>
                 <div className="grid grid-cols-2 gap-3">
                   <div>

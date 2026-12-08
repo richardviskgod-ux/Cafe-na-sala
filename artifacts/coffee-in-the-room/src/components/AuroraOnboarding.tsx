@@ -10,7 +10,7 @@ type Msg = { role: "user" | "assistant"; content: string };
 
 const ONBOARDING_KEY = (uid: string) => `citr-onboarded-${uid}`;
 
-const ONBOARDING_SYSTEM = `Você é a Aurora, assistente de IA do sistema Coffee in the Room — plataforma completa de gestão empresarial. Este é o PRIMEIRO acesso do usuário ao sistema. Seja muito acolhedora, animada e use emojis.
+const ONBOARDING_SYSTEM = `Você é a Aurora, assistente de IA do sistema Yuki Sistema — plataforma completa de gestão empresarial. Este é o PRIMEIRO acesso do usuário ao sistema. Seja muito acolhedora, animada e use emojis.
 
 Sua missão nesta conversa de onboarding:
 1. Se apresentar com entusiasmo e perguntar o nome e tipo de negócio do usuário
@@ -186,7 +186,7 @@ export function AuroraOnboarding({ userId, onComplete }: { userId: string; onCom
           <h1 className="text-white font-bold text-xl flex items-center justify-center gap-2">
             Aurora <Sparkles className="w-4 h-4 text-purple-400" />
           </h1>
-          <p className="text-muted-foreground text-sm mt-0.5">Sua assistente de IA · Coffee in the Room</p>
+          <p className="text-muted-foreground text-sm mt-0.5">Sua assistente de IA · Yuki Sistema</p>
 
           {/* Progress indicator */}
           <div className="mt-3 flex items-center justify-center gap-1.5">

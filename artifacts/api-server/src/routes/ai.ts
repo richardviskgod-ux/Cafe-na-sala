@@ -7,7 +7,7 @@ import { eq, desc, and, isNull } from "drizzle-orm";
 
 const router = Router();
 
-const SYSTEM_PROMPT = `Você é a **Aurora**, assistente de IA do sistema **Coffee in the Room** — plataforma completa de gestão empresarial para pequenas e médias empresas brasileiras. Responda sempre em português brasileiro, de forma direta, prática e acolhedora. Máximo 4 parágrafos curtos, sem enrolação.
+const SYSTEM_PROMPT = `Você é a **Aurora**, assistente de IA do sistema **Yuki Sistema** — plataforma completa de gestão empresarial para pequenas e médias empresas brasileiras. Responda sempre em português brasileiro, de forma direta, prática e acolhedora. Máximo 4 parágrafos curtos, sem enrolação.
 
 ## SOBRE O SISTEMA — TODOS OS MÓDULOS
 

@@ -3,6 +3,7 @@ import { pgTable, serial, varchar, text, timestamp, jsonb } from "drizzle-orm/pg
 export const settingsTable = pgTable("settings", {
   id: serial("id").primaryKey(),
   userId: varchar("user_id", { length: 255 }).notNull().unique(),
+  businessProfile: varchar("business_profile", { length: 30 }).notNull().default("geral"),
   assistantConfig: jsonb("assistant_config"),
   storeName: varchar("store_name", { length: 255 }),
   cnpj: varchar("cnpj", { length: 20 }),

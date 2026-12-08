@@ -39,7 +39,7 @@ function printReceipt(sale: any) {
 </head>
 <body>
 <div class="logo">
-  <h1>☕ COFFEE IN THE ROOM</h1>
+  <h1>YUKI SISTEMA</h1>
   <p>Comprovante de Venda</p>
 </div>
 <div class="divider"></div>
@@ -52,7 +52,7 @@ ${sale.installments > 1 ? `<div class="row"><span class="label">Parcelas:</span>
 <div class="row total"><span>TOTAL</span><span>R$ ${Number(sale.totalValue).toFixed(2)}</span></div>
 <div class="divider"></div>
 <div class="row"><span class="label">Data:</span><span>${sale.date}</span></div>
-<div class="footer">Obrigado pela preferência!<br/>Coffee in the Room</div>
+<div class="footer">Obrigado pela preferência!<br/>Yuki Sistema</div>
 <script>window.onload=()=>{window.print();}<\/script>
 </body></html>`);
   w.document.close();

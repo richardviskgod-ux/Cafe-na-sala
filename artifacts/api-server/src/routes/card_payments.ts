@@ -35,7 +35,7 @@ router.post("/card/cobrar", requireAuth, async (req, res) => {
       {
         amount: Math.round(parseFloat(amount) * 100),
         additional_info: { print_on_terminal: true },
-        description: "Pagamento Coffee in the Room",
+        description: "Pagamento Yuki Sistema",
         payment: { installments: 1, type: type || "credit_card" },
       },
       {

@@ -1,7 +1,7 @@
 import { customFetch } from "@workspace/api-client-react";
 import { useState, useMemo, useRef, useEffect } from "react";
 import { useSearch } from "wouter";
-import { Plus, Package, Trash2, Zap, Pencil, FileText, AlertTriangle, TrendingUp, Search, Printer, Share2 } from "lucide-react";
+import { Plus, Package, Trash2, Zap, Pencil, FileText, AlertTriangle, TrendingUp, Search, Printer, Share2, SlidersHorizontal } from "lucide-react";
 import { useQueryClient, useMutation } from "@tanstack/react-query";
 import { DashboardLayout } from "./DashboardLayout";
 import { Button } from "@/components/ui/button";
@@ -13,16 +13,20 @@ import { cn } from "@/lib/utils";
 import { useListProducts, useDeleteProduct, getListProductsQueryKey } from "@workspace/api-client-react";
 import { BASE, type ProductRow } from "@/features/products/api";
 import { ProductFormDialog } from "@/features/products/ProductFormDialog";
+import { ProductDetailsDrawer } from "@/features/products/ProductDetailsDrawer";
 import { CardGallery } from "@/features/products/CardGallery";
 import { printProduct } from "@/features/products/printProduct";
 import { ShareProductDialog } from "@/features/products/ShareProductDialog";
 
 export default function Products() {
-  const scanQuery = new URLSearchParams(useSearch()).get("serial")?.trim().toUpperCase() ?? "";
+  const searchParams = new URLSearchParams(useSearch());
+  const scanQuery = searchParams.get("serial")?.trim().toUpperCase() ?? "";
+  const productIdParam = searchParams.get("productId");
   const scannedSerial = /^YUKI-P-\d{8,}$/.test(scanQuery) ? scanQuery : "";
   const quickRequests = useRef(new Map<number, string>());
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [editingProduct, setEditingProduct] = useState<ProductRow | null>(null);
+  const [detailsProductId, setDetailsProductId] = useState<number | null>(null);
   const [sharingProduct, setSharingProduct] = useState<number | null>(null);
   const [search, setSearch] = useState(scannedSerial);
   const [filterStatus, setFilterStatus] = useState<"all" | "low" | "out">("all");
@@ -30,6 +34,12 @@ export default function Products() {
   useEffect(() => {
     if (scannedSerial) { setSearch(scannedSerial); setFilterStatus("all"); }
   }, [scannedSerial]);
+  useEffect(() => {
+    const parsedId = productIdParam ? Number(productIdParam) : NaN;
+    if (Number.isSafeInteger(parsedId) && parsedId > 0) {
+      setDetailsProductId(parsedId);
+    }
+  }, [productIdParam]);
 
   const { toast } = useToast();
   const queryClient = useQueryClient();
@@ -107,14 +117,19 @@ tr:last-child td{border-bottom:2px solid #6d28d9;}
 .footer{text-align:center;margin-top:24px;color:#aaa;font-size:12px;}
 @media print{.no-print{display:none}}</style>
 </head><body>
-<div class="header"><h1>☕ COFFEE IN THE ROOM</h1><p>Cardápio — ${new Date().toLocaleDateString("pt-BR")}</p></div>
+<div class="header"><h1>YUKI SISTEMA</h1><p>Catálogo de Produtos — ${new Date().toLocaleDateString("pt-BR")}</p></div>
 <table><thead><tr><th>Produto</th><th>Estoque</th><th>Preço</th></tr></thead>
 <tbody>${rows}</tbody></table>
-<div class="footer">Coffee in the Room — Todos os preços em R$</div>
+<div class="footer">Yuki Sistema — Todos os preços em R$</div>
 <script>window.onload=()=>{window.print();}<\/script>
 </body></html>`);
     w.document.close();
   };
+
+  const selectedDetailsProduct = useMemo(
+    () => (detailsProductId ? ((products ?? []).find((p) => p.id === detailsProductId) as ProductRow | undefined) ?? null : null),
+    [products, detailsProductId]
+  );
 
   return (
     <DashboardLayout>
@@ -128,11 +143,11 @@ tr:last-child td{border-bottom:2px solid #6d28d9;}
         <div className="flex flex-col gap-4 sm:flex-row sm:justify-between sm:items-center">
           <div>
             <h1 className="text-2xl font-display font-bold text-white">Produtos</h1>
-            <p className="text-muted-foreground text-sm">Gerencie o estoque e cardápio</p>
+            <p className="text-muted-foreground text-sm">Gerencie catálogo, estoque, movimentações e histórico de preços</p>
           </div>
           <div className="grid grid-cols-2 gap-2 sm:flex">
             <Button variant="outline" className="min-w-0 px-2 sm:px-4 text-xs sm:text-sm border-white/10 text-muted-foreground hover:text-white" onClick={printCardapio}>
-              <FileText className="w-4 h-4 mr-2" /> Cardápio PDF
+              <FileText className="w-4 h-4 mr-2" /> Catálogo PDF
             </Button>
             <Button onClick={openAdd} className="min-w-0 px-2 sm:px-4 text-xs sm:text-sm bg-violet-600 hover:bg-violet-500">
               <Plus className="w-4 h-4 mr-2" /> Novo Produto
@@ -240,11 +255,19 @@ tr:last-child td{border-bottom:2px solid #6d28d9;}
                     <div className="flex flex-wrap gap-2">
                       <Button
                         variant="secondary"
-                        className="w-full bg-white/5 hover:bg-primary/20 hover:text-primary border border-white/10"
+                        className="flex-1 bg-white/5 hover:bg-primary/20 hover:text-primary border border-white/10"
                         onClick={() => quickSell.mutate({ id: product.id })}
                         disabled={product.stock <= 0 || quickSell.isPending}
                       >
                         <Zap className="w-4 h-4 mr-2" /> Venda Rápida
+                      </Button>
+                      <Button
+                        variant="outline"
+                        className="border-violet-500/30 bg-violet-500/10 text-violet-200 hover:bg-violet-500/20 hover:text-white"
+                        onClick={() => setDetailsProductId(product.id)}
+                        data-testid={`button-details-${product.id}`}
+                      >
+                        <SlidersHorizontal className="w-4 h-4 mr-1.5" /> Detalhes
                       </Button>
                       <Button variant="ghost" size="icon" className="text-muted-foreground hover:text-primary hover:bg-primary/10"
                         onClick={() => setSharingProduct(product.id)} aria-label={`Compartilhar ${product.name}`} title="Compartilhar" data-testid={`button-share-${product.id}`}>
@@ -278,6 +301,13 @@ tr:last-child td{border-bottom:2px solid #6d28d9;}
 
       {isFormOpen && <ProductFormDialog product={editingProduct} onClose={closeForm} />}
       {sharingProduct !== null && <ShareProductDialog id={sharingProduct} onClose={() => setSharingProduct(null)} />}
+      <ProductDetailsDrawer
+        product={selectedDetailsProduct}
+        onClose={() => setDetailsProductId(null)}
+        onEdit={(p) => { setDetailsProductId(null); openEdit(p); }}
+        onPrint={(id) => handlePrint(id)}
+        onShare={(id) => setSharingProduct(id)}
+      />
     </DashboardLayout>
   );
 }
