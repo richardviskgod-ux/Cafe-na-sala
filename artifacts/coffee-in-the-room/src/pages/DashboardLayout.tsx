@@ -115,6 +115,7 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
   const [showProfile, setShowProfile] = useState(false);
   const [showFeedback, setShowFeedback] = useState(false);
   const [showQuickSearch, setShowQuickSearch] = useState(false);
+  const [contentClosed, setContentClosed] = useState(false);
   const [businessProfile, setBusinessProfile] = useState<BusinessProfile>(loadCachedProfile);
   const queryClient = useQueryClient();
   const [settings, setSettings] = useState<CustomSettings>(loadSettings);
@@ -153,6 +154,25 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
   const logout = () => signOut({ redirectUrl: import.meta.env.BASE_URL });
 
   const userId = user?.externalId ?? user?.id ?? null;
+
+  // Reopen the floating tab window whenever the user navigates to a tab
+  useEffect(() => {
+    setContentClosed(false);
+  }, [location]);
+
+  // Close the tab window on Escape when no modal/dialog is open on top
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      if (showCustom || showProfile || showFeedback || showQuickSearch) return;
+      if (document.querySelector('[role="dialog"]') || document.documentElement.classList.contains("modal-scroll-lock")) {
+        return;
+      }
+      setContentClosed(true);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [showCustom, showProfile, showFeedback, showQuickSearch]);
   const [hiddenTabs, setHiddenTabs] = useState<string[]>([]);
   const [lockedTabs, setLockedTabs] = useState<string[]>([]);
   const [sessionUnlocked, setSessionUnlocked] = useState<string[]>([]);
@@ -345,17 +365,20 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
 
   return (
     <div
-      className="min-h-screen bg-background text-foreground flex flex-col md:flex-row"
+      className="min-h-screen bg-background text-foreground flex flex-col md:flex-row md:items-start"
       translate="no"
       style={wallpaper ? { backgroundImage: `url(${wallpaper})`, backgroundSize: "cover", backgroundPosition: "center", backgroundAttachment: "fixed" } : undefined}
     >
       {settings.showLightning && <LightningBolts />}
       <input ref={wallpaperInputRef} type="file" accept="image/*" className="hidden" onChange={handleWallpaperPick} />
       {/* Sidebar */}
-      <aside className={cn(
-        "shrink-0 border-b md:border-b-0 md:border-r border-white/10 bg-black/20 backdrop-blur-xl flex flex-col z-20 transition-all duration-300",
-        navCollapsed ? "md:w-[68px]" : "md:w-64"
-      )}>
+      <aside
+        onClick={() => { if (contentClosed) setContentClosed(false); }}
+        className={cn(
+          "shrink-0 border-b md:border-b-0 md:border-r border-white/10 bg-black/20 backdrop-blur-xl flex flex-col z-20 transition-all duration-300",
+          navCollapsed ? "md:w-[68px]" : "md:w-64"
+        )}
+      >
         {/* Logo + toggle */}
         <div className="flex items-center gap-3 px-3 py-4 border-b border-white/5">
           <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-primary to-accent flex items-center justify-center shadow-lg shadow-primary/30 shrink-0">
@@ -903,29 +926,56 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
         </div>
       </aside>
 
-      {/* Main content */}
-      <main className="flex-1 overflow-y-auto relative z-10 min-h-screen">
-        {/* Top bar with quick search and alerts bell */}
-        <div className="sticky top-0 z-30 flex justify-between md:justify-end items-center gap-3 px-4 md:px-8 py-2 bg-background/80 backdrop-blur-sm border-b border-white/5">
-          <button
-            type="button"
-            onClick={() => setShowQuickSearch(true)}
-            className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-xs text-muted-foreground hover:text-white transition-colors"
-            title="Busca rápida (Ctrl + K)"
-          >
-            <Search className="w-3.5 h-3.5 text-violet-400" />
-            <span>Buscar telas, produtos ou clientes...</span>
-            <kbd className="hidden sm:inline-flex px-1.5 py-0.5 text-[10px] font-mono bg-black/40 border border-white/10 rounded text-violet-300">
-              Ctrl K
-            </kbd>
-          </button>
-          <AlertsBell />
+      {/* Main content — sticky window that follows viewport scroll, closable via X or ESC */}
+      {!contentClosed ? (
+        <main className="flex-1 min-w-0 md:sticky md:top-0 md:h-screen flex flex-col relative z-10 min-h-screen md:min-h-0">
+          {/* Top bar with quick search, alerts bell and close (X) button */}
+          <div className="shrink-0 sticky top-0 z-30 flex justify-between md:justify-end items-center gap-3 px-4 md:px-8 py-2 bg-background/85 backdrop-blur-md border-b border-white/5">
+            <button
+              type="button"
+              onClick={() => setShowQuickSearch(true)}
+              className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-xs text-muted-foreground hover:text-white transition-colors"
+              title="Busca rápida (Ctrl + K)"
+            >
+              <Search className="w-3.5 h-3.5 text-violet-400" />
+              <span>Buscar telas, produtos ou clientes...</span>
+              <kbd className="hidden sm:inline-flex px-1.5 py-0.5 text-[10px] font-mono bg-black/40 border border-white/10 rounded text-violet-300">
+                Ctrl K
+              </kbd>
+            </button>
+            <AlertsBell />
+            <button
+              type="button"
+              onClick={() => setContentClosed(true)}
+              className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-white/5 hover:bg-red-500/20 border border-white/10 hover:border-red-500/30 text-xs text-muted-foreground hover:text-white transition-colors"
+              title="Fechar janela da aba (ESC)"
+              aria-label="Fechar janela da aba"
+            >
+              <X className="w-4 h-4" />
+              <span className="hidden sm:inline text-[11px]">Esc</span>
+            </button>
+          </div>
+          <div data-app-scroll-container className="flex-1 overflow-y-auto p-4 md:p-8 relative">
+            <div className="absolute top-[-20%] right-[-10%] w-[500px] h-[500px] bg-primary/20 rounded-full blur-[120px] pointer-events-none opacity-40" />
+            <div className="relative z-10 max-w-6xl mx-auto">{children}</div>
+          </div>
+        </main>
+      ) : (
+        <div className="flex-1 min-w-0 md:sticky md:top-0 md:h-screen flex items-center justify-center p-6 relative z-10">
+          <div className="flex flex-col items-center gap-3 text-center bg-black/30 border border-white/10 backdrop-blur-md rounded-2xl px-6 py-5">
+            <p className="text-sm text-muted-foreground">
+              Janela ocultada. Selecione uma aba no menu lateral ou clique abaixo para reabrir.
+            </p>
+            <button
+              type="button"
+              onClick={() => setContentClosed(false)}
+              className="px-4 py-2 rounded-xl bg-violet-600 hover:bg-violet-500 text-white text-xs font-semibold transition-colors"
+            >
+              Reabrir janela da aba
+            </button>
+          </div>
         </div>
-        <div className="p-4 md:p-8">
-          <div className="absolute top-[-20%] right-[-10%] w-[500px] h-[500px] bg-primary/20 rounded-full blur-[120px] pointer-events-none opacity-40" />
-          <div className="relative z-10 max-w-6xl mx-auto">{children}</div>
-        </div>
-      </main>
+      )}
 
       {/* PIN Modal */}
       <ModalPortal open={pinModal.open} onClose={() => setPinModal({ open: false, targetHref: "" })}>
