@@ -5,6 +5,7 @@ import { DashboardLayout } from "./DashboardLayout";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { ModalPortal } from "@/components/ui/modal-portal";
 import { useToast } from "@/hooks/use-toast";
 import { useConfigGuard } from "@/hooks/useConfigGuard";
 import { useListProducts } from "@workspace/api-client-react";
@@ -685,9 +686,9 @@ ${change > 0 ? `<div style="display:flex;justify-content:space-between;"><span>T
       <PDVReturnDialog key={returnOpen ? "open" : "closed"} open={returnOpen} onOpenChange={setReturnOpen} />
 
       {/* Scale barcode settings modal */}
-      {scaleSettingsOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4">
-          <div className="bg-[#0f0f14] border border-white/10 rounded-2xl p-6 w-full max-w-md shadow-2xl space-y-4">
+      <ModalPortal open={scaleSettingsOpen} onClose={() => setScaleSettingsOpen(false)}>
+        <div role="dialog" aria-modal="true" className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/70 backdrop-blur-sm p-4">
+          <div className="bg-[#0f0f14] border border-white/10 rounded-2xl p-6 w-full max-w-md max-h-[90vh] overflow-y-auto shadow-2xl space-y-4">
             <div className="flex items-center justify-between">
               <h2 className="text-lg font-bold text-white flex items-center gap-2">
                 <Scale className="w-5 h-5 text-violet-400" /> Etiquetas de Balança
@@ -754,7 +755,7 @@ ${change > 0 ? `<div style="display:flex;justify-content:space-between;"><span>T
             </Button>
           </div>
         </div>
-      )}
+      </ModalPortal>
 
       {/* PDV Top Toolbar */}
       <div className="flex flex-wrap items-center gap-2 mb-3">
@@ -799,9 +800,9 @@ ${change > 0 ? `<div style="display:flex;justify-content:space-between;"><span>T
       <div className="flex flex-col md:flex-row gap-3 md:gap-4 md:h-[calc(100vh-8rem)] md:overflow-hidden">
 
         {/* PIX Modal */}
-        {pixModal.open && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm">
-            <div className="bg-[#0f0f14] border border-white/10 rounded-2xl p-6 w-full max-w-sm shadow-2xl flex flex-col items-center gap-4">
+        <ModalPortal open={pixModal.open}>
+          <div role="dialog" aria-modal="true" className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/70 backdrop-blur-sm p-4">
+            <div className="bg-[#0f0f14] border border-white/10 rounded-2xl p-6 w-full max-w-sm max-h-[90vh] overflow-y-auto shadow-2xl flex flex-col items-center gap-4">
               <div className="flex items-center gap-2 w-full">
                 <Smartphone className="w-5 h-5 text-emerald-400" />
                 <h2 className="text-lg font-bold text-white">Pagamento PIX</h2>
@@ -864,12 +865,12 @@ ${change > 0 ? `<div style="display:flex;justify-content:space-between;"><span>T
               )}
             </div>
           </div>
-        )}
+        </ModalPortal>
 
         {/* Card Modal */}
-        {cardModal.open && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm">
-            <div className="bg-[#0f0f14] border border-white/10 rounded-2xl p-6 w-full max-w-sm shadow-2xl flex flex-col gap-4">
+        <ModalPortal open={cardModal.open}>
+          <div role="dialog" aria-modal="true" className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/70 backdrop-blur-sm p-4">
+            <div className="bg-[#0f0f14] border border-white/10 rounded-2xl p-6 w-full max-w-sm max-h-[90vh] overflow-y-auto shadow-2xl flex flex-col gap-4">
               <div className="flex items-center gap-2">
                 <CreditCard className="w-5 h-5 text-sky-400" />
                 <h2 className="text-lg font-bold text-white">
@@ -941,11 +942,11 @@ ${change > 0 ? `<div style="display:flex;justify-content:space-between;"><span>T
               )}
             </div>
           </div>
-        )}
+        </ModalPortal>
 
         {/* Receipt Modal */}
-        {receiptOpen && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4">
+        <ModalPortal open={receiptOpen} onClose={() => setReceiptOpen(false)}>
+          <div role="dialog" aria-modal="true" className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/70 backdrop-blur-sm p-4">
             <div className="bg-[#0f0f14] border border-white/10 rounded-2xl w-full max-w-sm shadow-2xl flex flex-col max-h-[90vh]">
               <div className="flex items-center justify-between px-5 pt-5 pb-3 border-b border-white/5">
                 <div className="flex items-center gap-2">
@@ -995,7 +996,7 @@ ${change > 0 ? `<div style="display:flex;justify-content:space-between;"><span>T
               </div>
             </div>
           </div>
-        )}
+        </ModalPortal>
 
         {/* ── Mobile tab bar (hidden on desktop) ── */}
         <div className="md:hidden shrink-0 flex gap-1 bg-black/20 border border-white/5 rounded-2xl p-1">

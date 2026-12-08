@@ -15,6 +15,7 @@ import { CurrencyWidget } from "@/components/CurrencyWidget";
 import { FeedbackModal } from "@/components/FeedbackButton";
 import { AlertsBell } from "@/components/AlertsBell";
 import { QuickSearchPalette } from "@/components/QuickSearchPalette";
+import { ModalPortal } from "@/components/ui/modal-portal";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useUser, useClerk } from "@clerk/react";
 import { useListClients, useListCashFlow } from "@workspace/api-client-react";
@@ -344,7 +345,7 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
 
   return (
     <div
-      className="min-h-screen bg-background text-foreground flex flex-col md:flex-row"
+      className="h-screen overflow-hidden bg-background text-foreground flex flex-col md:flex-row"
       translate="no"
       style={wallpaper ? { backgroundImage: `url(${wallpaper})`, backgroundSize: "cover", backgroundPosition: "center", backgroundAttachment: "fixed" } : undefined}
     >
@@ -352,7 +353,7 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
       <input ref={wallpaperInputRef} type="file" accept="image/*" className="hidden" onChange={handleWallpaperPick} />
       {/* Sidebar */}
       <aside className={cn(
-        "shrink-0 border-b md:border-b-0 md:border-r border-white/10 bg-black/20 backdrop-blur-xl flex flex-col z-20 transition-all duration-300",
+        "shrink-0 md:h-screen md:sticky md:top-0 border-b md:border-b-0 md:border-r border-white/10 bg-black/20 backdrop-blur-xl flex flex-col z-20 transition-all duration-300 max-h-[42vh] md:max-h-screen overflow-y-auto md:overflow-hidden",
         navCollapsed ? "md:w-[68px]" : "md:w-64"
       )}>
         {/* Logo + toggle */}
@@ -903,9 +904,9 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
       </aside>
 
       {/* Main content */}
-      <main className="flex-1 overflow-y-auto relative z-10 min-h-screen">
+      <main data-app-scroll-container className="flex-1 min-h-0 overflow-y-auto relative z-10">
         {/* Top bar with quick search and alerts bell */}
-        <div className="sticky top-0 z-30 flex justify-between md:justify-end items-center gap-3 px-4 md:px-8 py-2 bg-background/80 backdrop-blur-sm border-b border-white/5">
+        <div className="sticky top-0 z-30 flex justify-between md:justify-end items-center gap-3 px-4 md:px-8 py-2 bg-background/85 backdrop-blur-md border-b border-white/5">
           <button
             type="button"
             onClick={() => setShowQuickSearch(true)}
@@ -927,9 +928,9 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
       </main>
 
       {/* PIN Modal */}
-      {pinModal.open && (
-        <div className="fixed inset-0 z-[200] flex items-center justify-center bg-black/80 backdrop-blur-sm">
-          <div className="bg-[#0f0f14] border border-white/10 rounded-2xl p-8 w-full max-w-xs shadow-2xl flex flex-col items-center gap-5">
+      <ModalPortal open={pinModal.open} onClose={() => setPinModal({ open: false, targetHref: "" })}>
+        <div role="dialog" aria-modal="true" className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/80 backdrop-blur-sm p-4">
+          <div className="bg-[#0f0f14] border border-white/10 rounded-2xl p-8 w-full max-w-xs max-h-[90vh] overflow-y-auto shadow-2xl flex flex-col items-center gap-5">
             <div className="w-14 h-14 bg-amber-500/10 border border-amber-500/20 rounded-2xl flex items-center justify-center">
               <Lock className="w-7 h-7 text-amber-400" />
             </div>
@@ -965,7 +966,7 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
             </div>
           </div>
         </div>
-      )}
+      </ModalPortal>
 
       <QuickSearchPalette
         open={showQuickSearch}

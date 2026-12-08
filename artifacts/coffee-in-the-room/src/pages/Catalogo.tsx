@@ -7,6 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Card, CardContent } from "@/components/ui/card";
 import { CoffeeScene } from "@/components/CoffeeScene";
 import { Link } from "wouter";
+import { ModalPortal } from "@/components/ui/modal-portal";
 
 interface Product {
   id: number;
@@ -303,24 +304,27 @@ export default function Catalogo() {
         )}
       </AnimatePresence>
 
-      <AnimatePresence>
-        {showCart && (
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            className="fixed inset-0 z-50 flex items-end justify-center"
-            onClick={() => setShowCart(false)}
-          >
-            <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" />
+      <ModalPortal open={showCart} onClose={() => setShowCart(false)}>
+        <AnimatePresence>
+          {showCart && (
             <motion.div
-              initial={{ y: "100%" }}
-              animate={{ y: 0 }}
-              exit={{ y: "100%" }}
-              transition={{ type: "spring", damping: 30 }}
-              onClick={e => e.stopPropagation()}
-              className="relative z-10 bg-[#1a0a2e] border border-white/10 rounded-t-3xl w-full max-w-lg p-6 space-y-4"
+              role="dialog"
+              aria-modal="true"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              className="fixed inset-0 z-[9999] flex items-center justify-center p-4"
+              onClick={() => setShowCart(false)}
             >
+              <div className="fixed inset-0 bg-black/60 backdrop-blur-sm" />
+              <motion.div
+                initial={{ opacity: 0, scale: 0.95, y: 16 }}
+                animate={{ opacity: 1, scale: 1, y: 0 }}
+                exit={{ opacity: 0, scale: 0.95, y: 16 }}
+                transition={{ type: "spring", damping: 30 }}
+                onClick={e => e.stopPropagation()}
+                className="relative z-10 bg-[#1a0a2e] border border-white/10 rounded-3xl w-full max-w-lg max-h-[90vh] overflow-y-auto p-6 space-y-4"
+              >
               <div className="flex items-center justify-between">
                 <h2 className="text-lg font-bold text-white">Carrinho</h2>
                 <button onClick={() => setShowCart(false)} className="text-white/40 hover:text-white transition-colors"><X className="w-5 h-5" /></button>
@@ -350,10 +354,11 @@ export default function Catalogo() {
               <Button className="w-full h-12" onClick={() => { setShowCart(false); setStep("form"); }}>
                 Finalizar Pedido <ChevronRight className="w-4 h-4 ml-1" />
               </Button>
+              </motion.div>
             </motion.div>
-          </motion.div>
-        )}
-      </AnimatePresence>
+          )}
+        </AnimatePresence>
+      </ModalPortal>
     </div>
   );
 }

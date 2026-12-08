@@ -6,6 +6,7 @@ import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import { useToast } from "@/hooks/use-toast";
 import { motion, AnimatePresence } from "framer-motion";
+import { ModalPortal } from "@/components/ui/modal-portal";
 
 const BASE = import.meta.env.BASE_URL.replace(/\/$/, "");
 
@@ -136,23 +137,24 @@ export function ProfileModal({ open, onClose, userName, userAvatar }: Props) {
   const initials = displayName.split(" ").map(n => n[0]).join("").slice(0, 2).toUpperCase();
 
   return (
-    <AnimatePresence>
-      {open && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            className="absolute inset-0 bg-black/60 backdrop-blur-sm"
-            onClick={onClose}
-          />
-          <motion.div
-            initial={{ opacity: 0, scale: 0.95, y: 20 }}
-            animate={{ opacity: 1, scale: 1, y: 0 }}
-            exit={{ opacity: 0, scale: 0.95, y: 20 }}
-            transition={{ type: "spring", stiffness: 300, damping: 30 }}
-            className="relative z-10 w-full max-w-sm bg-[#13062a] border border-white/10 rounded-3xl shadow-2xl overflow-hidden"
-          >
+    <ModalPortal open={open} onClose={onClose}>
+      <AnimatePresence>
+        {open && (
+          <div role="dialog" aria-modal="true" className="fixed inset-0 z-[9999] flex items-center justify-center p-4">
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              className="fixed inset-0 bg-black/60 backdrop-blur-sm"
+              onClick={onClose}
+            />
+            <motion.div
+              initial={{ opacity: 0, scale: 0.95, y: 20 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.95, y: 20 }}
+              transition={{ type: "spring", stiffness: 300, damping: 30 }}
+              className="relative z-10 w-full max-w-sm max-h-[90vh] overflow-y-auto bg-[#13062a] border border-white/10 rounded-3xl shadow-2xl"
+            >
             {/* Header gradient */}
             <div className="h-24 bg-gradient-to-br from-primary/40 to-accent/30 relative">
               <button onClick={onClose} className="absolute top-3 right-3 w-8 h-8 rounded-full bg-black/30 flex items-center justify-center text-white/60 hover:text-white transition-colors">
@@ -270,9 +272,10 @@ export function ProfileModal({ open, onClose, userName, userAvatar }: Props) {
                 </div>
               )}
             </div>
-          </motion.div>
-        </div>
-      )}
-    </AnimatePresence>
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
+    </ModalPortal>
   );
 }

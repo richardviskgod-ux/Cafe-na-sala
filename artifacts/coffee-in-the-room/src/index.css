@@ -118,3 +118,10 @@
 ::-webkit-scrollbar-thumb:hover {
   background: rgba(255, 255, 255, 0.2);
 }
+
+/* ── Global Modal Scroll Lock ────────────────────────── */
+html.modal-scroll-lock,
+html.modal-scroll-lock body,
+html.modal-scroll-lock [data-app-scroll-container] {
+  overflow: hidden !important;
+}

@@ -5,6 +5,7 @@ import { DashboardLayout } from "./DashboardLayout";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { ModalPortal } from "@/components/ui/modal-portal";
 import { useToast } from "@/hooks/use-toast";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import {
@@ -179,9 +180,9 @@ export default function ConfiguracoesBancarias() {
   return (
     <DashboardLayout>
       {/* PIN Gate Modal */}
-      {pinGateOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm">
-          <div className="bg-[#0f0f14] border border-white/10 rounded-2xl p-8 w-full max-w-sm shadow-2xl flex flex-col items-center gap-5">
+      <ModalPortal open={pinGateOpen}>
+        <div role="dialog" aria-modal="true" className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/80 backdrop-blur-sm p-4">
+          <div className="bg-[#0f0f14] border border-white/10 rounded-2xl p-8 w-full max-w-sm max-h-[90vh] overflow-y-auto shadow-2xl flex flex-col items-center gap-5">
             <div className="w-16 h-16 bg-amber-500/10 border border-amber-500/20 rounded-2xl flex items-center justify-center">
               <Lock className="w-8 h-8 text-amber-400" />
             </div>
@@ -209,7 +210,7 @@ export default function ConfiguracoesBancarias() {
             </div>
           </div>
         </div>
-      )}
+      </ModalPortal>
 
       <div className={`space-y-6 ${pinGateOpen ? "pointer-events-none blur-sm select-none" : ""}`}>
         {/* Header */}

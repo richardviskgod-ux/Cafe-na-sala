@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
 import { useToast } from "@/hooks/use-toast";
+import { ModalPortal } from "@/components/ui/modal-portal";
 
 const BASE = import.meta.env.BASE_URL.replace(/\/$/, "");
 
@@ -68,25 +69,26 @@ export function FeedbackModal({ open, onClose }: FeedbackModalProps) {
   };
 
   return (
-    <AnimatePresence>
-      {open && (
-        <>
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            className="fixed inset-0 bg-black/50 z-40"
-            onClick={handleClose}
-          />
-          <motion.div
-            initial={{ opacity: 0, scale: 0.94, y: 12 }}
-            animate={{ opacity: 1, scale: 1, y: 0 }}
-            exit={{ opacity: 0, scale: 0.94, y: 12 }}
-            transition={{ duration: 0.2 }}
-            className="fixed inset-0 z-50 flex items-center justify-center p-4 pointer-events-none"
-          >
-            <div
-              className="w-full max-w-sm rounded-2xl border border-white/10 shadow-2xl overflow-hidden pointer-events-auto"
+    <ModalPortal open={open} onClose={handleClose}>
+      <AnimatePresence>
+        {open && (
+          <div role="dialog" aria-modal="true" className="fixed inset-0 z-[9999] flex items-center justify-center p-4">
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              className="fixed inset-0 bg-black/60 backdrop-blur-sm"
+              onClick={handleClose}
+            />
+            <motion.div
+              initial={{ opacity: 0, scale: 0.94, y: 12 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.94, y: 12 }}
+              transition={{ duration: 0.2 }}
+              className="relative z-10 w-full max-w-sm"
+            >
+              <div
+                className="w-full max-w-sm max-h-[90vh] overflow-y-auto rounded-2xl border border-white/10 shadow-2xl pointer-events-auto"
               style={{ background: "linear-gradient(135deg, rgba(30,15,50,0.98), rgba(15,10,30,0.99))", backdropFilter: "blur(24px)" }}
             >
               {/* Header */}
@@ -190,10 +192,11 @@ export function FeedbackModal({ open, onClose }: FeedbackModalProps) {
                   </>
                 )}
               </div>
-            </div>
-          </motion.div>
-        </>
-      )}
-    </AnimatePresence>
+              </div>
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
+    </ModalPortal>
   );
 }

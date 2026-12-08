@@ -3,6 +3,7 @@ import { useState, useRef, useEffect, useCallback } from "react";
 import { Send, Loader2, Sparkles, ArrowRight, X } from "lucide-react";
 import auroraImg from "/aurora.png";
 import { cn } from "@/lib/utils";
+import { ModalPortal } from "@/components/ui/modal-portal";
 
 const BASE = import.meta.env.BASE_URL.replace(/\/$/, "");
 
@@ -160,8 +161,9 @@ export function AuroraOnboarding({ userId, onComplete }: { userId: string; onCom
   }
 
   return (
-    <div role="dialog" aria-modal="true" aria-label="Apresentação da Aurora" className="fixed inset-0 z-[100] flex items-center justify-center bg-black/80 backdrop-blur-md p-4">
-      <div className="w-full max-w-lg flex flex-col bg-[#0d0620] border border-purple-500/20 rounded-3xl shadow-2xl shadow-purple-500/20 overflow-hidden max-h-[90vh]">
+    <ModalPortal open={true} onClose={complete}>
+      <div role="dialog" aria-modal="true" aria-label="Apresentação da Aurora" className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/80 backdrop-blur-md p-4">
+        <div className="w-full max-w-lg flex flex-col bg-[#0d0620] border border-purple-500/20 rounded-3xl shadow-2xl shadow-purple-500/20 overflow-y-auto max-h-[90vh]">
 
         {/* Header */}
         <div className="relative bg-gradient-to-br from-purple-900/60 to-violet-900/40 px-6 py-5 border-b border-white/5 text-center">
@@ -270,6 +272,7 @@ export function AuroraOnboarding({ userId, onComplete }: { userId: string; onCom
           50% { transform: translateY(-5px); }
         }
       `}</style>
-    </div>
+      </div>
+    </ModalPortal>
   );
 }
