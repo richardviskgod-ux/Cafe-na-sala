@@ -15,12 +15,12 @@ function fmt(r: typeof businessGoalsTable.$inferSelect) {
   };
 }
 
-router.get("/goals", requireAuth, async (req, res) => {
+router.get("/business-goals", requireAuth, async (req, res) => {
   const rows = await db.select().from(businessGoalsTable).where(eq(businessGoalsTable.userId, req.dbUser.id));
   res.json(rows.map(fmt));
 });
 
-router.post("/goals", requireAuth, async (req, res) => {
+router.post("/business-goals", requireAuth, async (req, res) => {
   const { title, description, category, targetValue, currentValue, unit, startDate, endDate, status } = req.body;
   if (!title || !targetValue || !startDate || !endDate) { res.status(400).json({ error: "Campos obrigatórios faltando" }); return; }
   const [row] = await db.insert(businessGoalsTable).values({
@@ -31,7 +31,7 @@ router.post("/goals", requireAuth, async (req, res) => {
   res.status(201).json(fmt(row));
 });
 
-router.patch("/goals/:id", requireAuth, async (req, res) => {
+router.patch("/business-goals/:id", requireAuth, async (req, res) => {
   const id = parseInt(Array.isArray(req.params.id) ? req.params.id[0] : req.params.id);
   const updates: any = {};
   ["title", "description", "category", "targetValue", "currentValue", "unit", "startDate", "endDate", "status"].forEach(f => {
@@ -44,7 +44,7 @@ router.patch("/goals/:id", requireAuth, async (req, res) => {
   res.json(fmt(row));
 });
 
-router.delete("/goals/:id", requireAuth, async (req, res) => {
+router.delete("/business-goals/:id", requireAuth, async (req, res) => {
   await db.delete(businessGoalsTable).where(and(eq(businessGoalsTable.id, parseInt(Array.isArray(req.params.id) ? req.params.id[0] : req.params.id)), eq(businessGoalsTable.userId, req.dbUser.id)));
   res.json({ success: true });
 });

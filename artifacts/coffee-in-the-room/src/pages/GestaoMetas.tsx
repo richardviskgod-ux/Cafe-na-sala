@@ -40,28 +40,28 @@ export default function GestaoMetas() {
   const queryClient = useQueryClient();
 
   const { data: goals = [] } = useQuery<Goal[]>({
-    queryKey: ["goals"], queryFn: () => apiFetch("/api/goals"), retry: false, initialData: [],
+    queryKey: ["business-goals"], queryFn: () => apiFetch("/api/business-goals"), retry: false, initialData: [],
   });
 
   const create = useMutation({
-    mutationFn: (data: any) => apiFetch("/api/goals", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(data) }),
-    onSuccess: () => { queryClient.invalidateQueries({ queryKey: ["goals"] }); toast({ title: "Meta criada!" }); setOpen(false); setForm(emptyForm); },
+    mutationFn: (data: any) => apiFetch("/api/business-goals", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(data) }),
+    onSuccess: () => { queryClient.invalidateQueries({ queryKey: ["business-goals"] }); toast({ title: "Meta criada!" }); setOpen(false); setForm(emptyForm); },
     onError: () => toast({ title: "Erro ao criar meta", variant: "destructive" }),
   });
 
   const update = useMutation({
-    mutationFn: (data: any) => apiFetch(`/api/goals/${editing!.id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(data) }),
-    onSuccess: () => { queryClient.invalidateQueries({ queryKey: ["goals"] }); toast({ title: "Meta atualizada!" }); setOpen(false); setEditing(null); setForm(emptyForm); },
+    mutationFn: (data: any) => apiFetch(`/api/business-goals/${editing!.id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(data) }),
+    onSuccess: () => { queryClient.invalidateQueries({ queryKey: ["business-goals"] }); toast({ title: "Meta atualizada!" }); setOpen(false); setEditing(null); setForm(emptyForm); },
   });
 
   const updateProgress = useMutation({
-    mutationFn: ({ id, currentValue }: any) => apiFetch(`/api/goals/${id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ currentValue }) }),
-    onSuccess: () => { queryClient.invalidateQueries({ queryKey: ["goals"] }); toast({ title: "Progresso atualizado!" }); setUpdateOpen(null); setUpdateValue(""); },
+    mutationFn: ({ id, currentValue }: any) => apiFetch(`/api/business-goals/${id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ currentValue }) }),
+    onSuccess: () => { queryClient.invalidateQueries({ queryKey: ["business-goals"] }); toast({ title: "Progresso atualizado!" }); setUpdateOpen(null); setUpdateValue(""); },
   });
 
   const remove = useMutation({
-    mutationFn: (id: number) => apiFetch(`/api/goals/${id}`, { method: "DELETE" }),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["goals"] }),
+    mutationFn: (id: number) => apiFetch(`/api/business-goals/${id}`, { method: "DELETE" }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["business-goals"] }),
   });
 
   const filtered = useMemo(() => (goals as Goal[]).filter(g =>
@@ -103,10 +103,12 @@ export default function GestaoMetas() {
     return { label: "Em andamento", color: "text-yellow-400", bg: "bg-yellow-400/10 border-yellow-400/20", barColor: "bg-yellow-500" };
   };
 
-  function formatVal(v: number, unit: string) {
-    if (unit === "R$") return formatCurrency(v);
-    if (unit === "%") return `${v.toFixed(1)}%`;
-    return `${v.toLocaleString("pt-BR")} ${unit}`;
+  function formatVal(v: number | undefined | null, unit: string | undefined) {
+    const num = Number.isFinite(Number(v)) ? Number(v) : 0;
+    const u = unit || "";
+    if (u === "R$") return formatCurrency(num);
+    if (u === "%") return `${num.toFixed(1)}%`;
+    return `${num.toLocaleString("pt-BR")}${u ? ` ${u}` : ""}`;
   }
 
   return (
