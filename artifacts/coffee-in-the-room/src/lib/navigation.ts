@@ -142,8 +142,9 @@ export const NAV_GROUPS: NavGroup[] = [
     icon: BrainCircuit,
     items: [
       { name: "Central Inteligente", href: "/marketing-ia", icon: BrainCircuit, keywords: ["assistente", "whatsapp", "sugestoes", "campanhas"] },
+      { name: "Modelos de WhatsApp", href: "/whatsapp-templates", icon: MessageSquare, keywords: ["mensagens", "templates", "whatsapp"] },
       { name: "IA & Consultores", href: "/ia", icon: BrainCircuit, keywords: ["aurora", "chat", "consultor"] },
-      { name: "Campanhas", href: "/marketing", icon: Megaphone, keywords: ["divulgacao", "mensagens"] },
+      { name: "Campanhas", href: "/marketing", icon: Megaphone, keywords: ["divulgacao", "mensagens", "whatsapp"] },
       { name: "Promoções", href: "/promocoes", icon: Tag, profiles: ["geral", "varejo"], keywords: ["desconto", "oferta"] },
       { name: "Yuki Coin", href: "/yuki-coin", icon: Coins, keywords: ["moeda", "cashback", "carteira", "resgate", "loja", "recompensa"] },
       { name: "Fidelidade", href: "/fidelidade", icon: Gift, profiles: ["geral", "varejo"], keywords: ["pontos", "clube", "recompensa"] },

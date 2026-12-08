@@ -17,7 +17,14 @@ import { cn } from "@/lib/utils";
 const BASE = import.meta.env.BASE_URL.replace(/\/$/, "");
 async function apiFetch(path: string, opts?: RequestInit) {
   const r = await customFetch(`${BASE}${path}`, { ...({ credentials: "include", ...opts }), responseType: "response" });
-  if (!r.ok) throw new Error(await r.text());
+  if (!r.ok) {
+    let msg = "";
+    try {
+      const parsed = JSON.parse(await r.text());
+      msg = parsed.error || parsed.message || "";
+    } catch {}
+    throw new Error(msg || `Erro na requisição (${r.status})`);
+  }
   return r.json();
 }
 
@@ -99,7 +106,8 @@ export default function Marketing() {
     mutationFn: (id: number) => apiFetch(`/api/campaigns/${id}/send`, { method: "POST" }),
     onSuccess: (data) => {
       queryClient.invalidateQueries({ queryKey: ["campaigns"] });
-      toast({ title: "Campanha enviada!", description: `${data.sentCount} mensagens enviadas via WhatsApp.` });
+      const failNote = data.failedCount > 0 ? ` (${data.failedCount} falha(s))` : "";
+      toast({ title: "Campanha enviada!", description: `${data.sentCount} mensagem(ns) aceita(s) via WhatsApp Business${failNote}.` });
     },
     onError: (e: any) => {
       toast({ title: "Erro ao enviar", description: e.message, variant: "destructive" });
