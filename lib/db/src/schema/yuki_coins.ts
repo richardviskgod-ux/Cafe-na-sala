@@ -71,7 +71,46 @@ export const yukiCoinStoreItemsTable = pgTable("yuki_coin_store_items", {
   index("yuki_coin_store_user_idx").on(t.userId),
 ]);
 
+// ── Carteira pessoal de Yuki Coin do usuário do sistema (barra superior, missões e resgates na loja) ──
+export const yukiCoinUserWalletsTable = pgTable("yuki_coin_user_wallets", {
+  id: serial("id").primaryKey(),
+  userId: text("user_id").notNull(),
+  balance: integer("balance").notNull().default(0),
+  totalEarned: integer("total_earned").notNull().default(0),
+  totalSpent: integer("total_spent").notNull().default(0),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+}, (t) => [
+  uniqueIndex("yuki_coin_user_wallet_user_unique").on(t.userId),
+]);
+
+export const yukiCoinUserMissionsTable = pgTable("yuki_coin_user_missions", {
+  id: serial("id").primaryKey(),
+  userId: text("user_id").notNull(),
+  missionKey: text("mission_key").notNull(),
+  rewardCoins: integer("reward_coins").notNull(),
+  claimedAt: timestamp("claimed_at").notNull().defaultNow(),
+}, (t) => [
+  uniqueIndex("yuki_coin_user_mission_unique").on(t.userId, t.missionKey),
+]);
+
+export const yukiCoinUserTransactionsTable = pgTable("yuki_coin_user_transactions", {
+  id: serial("id").primaryKey(),
+  userId: text("user_id").notNull(),
+  type: text("type").notNull(), // "mission" | "redeem" | "bonus" | "adjustment"
+  amount: integer("amount").notNull(),
+  balanceAfter: integer("balance_after").notNull(),
+  description: text("description").notNull(),
+  storeItemId: integer("store_item_id"),
+  missionKey: text("mission_key"),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+}, (t) => [
+  index("yuki_coin_user_tx_user_idx").on(t.userId),
+]);
+
 export type YukiCoinSettings = typeof yukiCoinSettingsTable.$inferSelect;
 export type YukiCoinWallet = typeof yukiCoinWalletsTable.$inferSelect;
 export type YukiCoinTransaction = typeof yukiCoinTransactionsTable.$inferSelect;
 export type YukiCoinStoreItem = typeof yukiCoinStoreItemsTable.$inferSelect;
+export type YukiCoinUserWallet = typeof yukiCoinUserWalletsTable.$inferSelect;
+export type YukiCoinUserMission = typeof yukiCoinUserMissionsTable.$inferSelect;
+export type YukiCoinUserTransaction = typeof yukiCoinUserTransactionsTable.$inferSelect;

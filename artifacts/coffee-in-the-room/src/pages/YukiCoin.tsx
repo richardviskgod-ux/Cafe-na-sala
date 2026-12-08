@@ -63,6 +63,22 @@ interface StoreItem {
 
 interface OverviewData {
   isAdmin: boolean;
+  isPlatformOwner?: boolean;
+  userWallet?: {
+    balance: number;
+    totalEarned: number;
+    totalSpent: number;
+  };
+  userTransactions?: Array<{
+    id: number;
+    type: string;
+    amount: number;
+    balanceAfter: number;
+    description: string;
+    storeItemId: number | null;
+    missionKey: string | null;
+    createdAt: string;
+  }>;
   settings: {
     enabled: boolean;
     coinsPerReal: number;
@@ -104,7 +120,7 @@ export default function YukiCoin() {
   const queryClient = useQueryClient();
   const { data: products = [] } = useListProducts();
 
-  const [tab, setTab] = useState<"carteiras" | "loja" | "pacotes" | "regras">("carteiras");
+  const [tab, setTab] = useState<"loja" | "carteiras" | "pacotes" | "regras">("loja");
   const [search, setSearch] = useState("");
   const [selectedClientId, setSelectedClientId] = useState<number | null>(null);
 
@@ -115,6 +131,7 @@ export default function YukiCoin() {
 
   // Redeem dialog
   const [redeemItem, setRedeemItem] = useState<StoreItem | null>(null);
+  const [redeemSource, setRedeemSource] = useState<"user" | "client">("user");
   const [redeemClientId, setRedeemClientId] = useState("");
   const [redeemQty, setRedeemQty] = useState("1");
 
@@ -172,10 +189,13 @@ export default function YukiCoin() {
   const refreshAll = async () => {
     await Promise.all([
       queryClient.invalidateQueries({ queryKey: ["yuki-coin-overview"] }),
+      queryClient.invalidateQueries({ queryKey: ["yuki-coin-me"] }),
       queryClient.invalidateQueries({ queryKey: ["yuki-coin-wallet"] }),
       queryClient.refetchQueries({ queryKey: getListProductsQueryKey() }),
     ]);
   };
+
+  const isOwner = Boolean(data?.isPlatformOwner ?? data?.isAdmin);
 
   const filteredWallets = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -231,17 +251,25 @@ export default function YukiCoin() {
 
   async function handleRedeem(e: React.FormEvent) {
     e.preventDefault();
-    if (!redeemItem || !redeemClientId) return;
+    if (!redeemItem) return;
+    if (redeemSource === "client" && !redeemClientId) return;
     setBusy(true);
     try {
-      const res = await fetch(`${BASE}/api/yuki-coin/store/${redeemItem.id}/redeem`, {
+      const endpoint = redeemSource === "user"
+        ? `${BASE}/api/yuki-coin/store/${redeemItem.id}/redeem-user`
+        : `${BASE}/api/yuki-coin/store/${redeemItem.id}/redeem`;
+      const payload = redeemSource === "user"
+        ? { quantity: Math.max(1, parseInt(redeemQty || "1", 10)) }
+        : {
+            clientId: Number(redeemClientId),
+            quantity: Math.max(1, parseInt(redeemQty || "1", 10)),
+          };
+
+      const res = await fetch(endpoint, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         credentials: "include",
-        body: JSON.stringify({
-          clientId: Number(redeemClientId),
-          quantity: Math.max(1, parseInt(redeemQty || "1", 10)),
-        }),
+        body: JSON.stringify(payload),
       });
       const json = await res.json();
       if (!res.ok) {
@@ -365,11 +393,22 @@ export default function YukiCoin() {
               Carteiras de clientes, cashback automático em vendas, compra de pacotes e Loja Exclusiva do Dono.
             </p>
           </div>
-          <div className="flex items-center gap-2">
-            <span className="inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-full bg-violet-500/15 border border-violet-500/30 text-violet-200">
-              <ShieldCheck className="w-3.5 h-3.5 text-violet-400" />
-              Admin / Dono
+          <div className="flex items-center gap-2 flex-wrap">
+            <span className="inline-flex items-center gap-1.5 text-xs font-bold px-3.5 py-1.5 rounded-full bg-amber-500/15 border border-amber-500/35 text-amber-300">
+              <Coins className="w-3.5 h-3.5 text-amber-400" />
+              Seu Saldo: {(data?.userWallet?.balance ?? 0).toLocaleString("pt-BR")} YC
             </span>
+            {isOwner ? (
+              <span className="inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-full bg-violet-500/15 border border-violet-500/30 text-violet-200">
+                <ShieldCheck className="w-3.5 h-3.5 text-violet-400" />
+                Dono / Administrador
+              </span>
+            ) : (
+              <span className="inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-full bg-white/5 border border-white/10 text-muted-foreground">
+                <Store className="w-3.5 h-3.5 text-amber-300" />
+                Vitrine Oficial (Resgate)
+              </span>
+            )}
           </div>
         </div>
 
@@ -412,8 +451,8 @@ export default function YukiCoin() {
         {/* Tabs */}
         <div className="flex flex-wrap gap-2">
           {([
+            { id: "loja", label: "Loja Yuki Coin", icon: Store },
             { id: "carteiras", label: "Carteiras & Extrato", icon: Wallet },
-            { id: "loja", label: "Loja Exclusiva do Dono", icon: Store },
             { id: "pacotes", label: "Comprar Pacotes", icon: ShoppingBag },
             { id: "regras", label: "Regras de Cashback", icon: Settings2 },
           ] as const).map((t) => (
@@ -550,22 +589,26 @@ export default function YukiCoin() {
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
                 <h2 className="text-lg font-bold text-white flex items-center gap-2">
-                  <Store className="w-5 h-5 text-violet-400" /> Vitrine de Resgate Exclusiva do Dono
+                  <Store className="w-5 h-5 text-violet-400" /> Loja Yuki Coin
                 </h2>
                 <p className="text-xs text-muted-foreground">
-                  Apenas o administrador cadastra, edita ou remove itens. Itens vinculados a produtos dão baixa automática no estoque ao serem resgatados.
+                  {isOwner
+                    ? "Você é o Dono/Administrador: apenas você pode cadastrar, editar, ativar ou remover produtos da Loja Yuki Coin."
+                    : "Produtos exclusivos liberados pelo Dono do sistema. Use seu saldo de Yuki Coins para resgatar."}
                 </p>
               </div>
-              <Button
-                className="bg-violet-600 hover:bg-violet-500"
-                onClick={() => {
-                  setEditingItem(null);
-                  setStoreForm(emptyStoreForm);
-                  setStoreDialogOpen(true);
-                }}
-              >
-                <Plus className="w-4 h-4 mr-1.5" /> Novo Item na Loja
-              </Button>
+              {isOwner && (
+                <Button
+                  className="bg-violet-600 hover:bg-violet-500"
+                  onClick={() => {
+                    setEditingItem(null);
+                    setStoreForm(emptyStoreForm);
+                    setStoreDialogOpen(true);
+                  }}
+                >
+                  <Plus className="w-4 h-4 mr-1.5" /> Novo Item na Loja
+                </Button>
+              )}
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -607,39 +650,44 @@ export default function YukiCoin() {
                         disabled={!item.active || (item.remainingStock !== null && item.remainingStock <= 0)}
                         onClick={() => {
                           setRedeemItem(item);
+                          setRedeemSource("user");
                           setRedeemClientId("");
                           setRedeemQty("1");
                         }}
                       >
                         <Sparkles className="w-3.5 h-3.5 mr-1" /> Resgatar
                       </Button>
-                      <Button
-                        size="icon"
-                        variant="ghost"
-                        className="h-8 w-8 text-muted-foreground hover:text-white"
-                        onClick={() => {
-                          setEditingItem(item);
-                          setStoreForm({
-                            name: item.name,
-                            description: item.description || "",
-                            coinCost: String(item.coinCost),
-                            productId: item.productId ? String(item.productId) : "",
-                            stockLimit: item.stockLimit ? String(item.stockLimit) : "",
-                            active: item.active,
-                          });
-                          setStoreDialogOpen(true);
-                        }}
-                      >
-                        <Pencil className="w-3.5 h-3.5" />
-                      </Button>
-                      <Button
-                        size="icon"
-                        variant="ghost"
-                        className="h-8 w-8 text-muted-foreground hover:text-red-400"
-                        onClick={() => handleDeleteStoreItem(item.id)}
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </Button>
+                      {isOwner && (
+                        <>
+                          <Button
+                            size="icon"
+                            variant="ghost"
+                            className="h-8 w-8 text-muted-foreground hover:text-white"
+                            onClick={() => {
+                              setEditingItem(item);
+                              setStoreForm({
+                                name: item.name,
+                                description: item.description || "",
+                                coinCost: String(item.coinCost),
+                                productId: item.productId ? String(item.productId) : "",
+                                stockLimit: item.stockLimit ? String(item.stockLimit) : "",
+                                active: item.active,
+                              });
+                              setStoreDialogOpen(true);
+                            }}
+                          >
+                            <Pencil className="w-3.5 h-3.5" />
+                          </Button>
+                          <Button
+                            size="icon"
+                            variant="ghost"
+                            className="h-8 w-8 text-muted-foreground hover:text-red-400"
+                            onClick={() => handleDeleteStoreItem(item.id)}
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </Button>
+                        </>
+                      )}
                     </div>
                   </CardContent>
                 </Card>
@@ -867,26 +915,61 @@ export default function YukiCoin() {
             <DialogTitle>Resgatar: {redeemItem?.name}</DialogTitle>
           </DialogHeader>
           <form onSubmit={handleRedeem} className="space-y-4 mt-2">
-            <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/25 text-xs text-amber-200">
-              Custo unitário: <strong>{redeemItem?.coinCost} YC</strong>
-              {redeemItem?.productId ? " · Dará baixa automática no estoque." : ""}
+            <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/25 text-xs text-amber-200 flex items-center justify-between gap-2">
+              <span>
+                Custo unitário: <strong>{redeemItem?.coinCost} YC</strong>
+              </span>
+              <span className="font-bold text-amber-300">
+                Seu saldo: {(data?.userWallet?.balance ?? 0).toLocaleString("pt-BR")} YC
+              </span>
             </div>
-            <div>
-              <label className="text-xs text-muted-foreground block mb-1">Cliente *</label>
-              <select
-                required
-                value={redeemClientId}
-                onChange={(e) => setRedeemClientId(e.target.value)}
-                className="w-full bg-black/30 border border-white/10 rounded-lg px-3 py-2 text-sm text-white"
+
+            <div className="grid grid-cols-2 gap-1.5 bg-black/35 p-1 rounded-xl border border-white/10">
+              <button
+                type="button"
+                onClick={() => setRedeemSource("user")}
+                className={cn(
+                  "py-2 rounded-lg text-xs font-semibold transition-all",
+                  redeemSource === "user"
+                    ? "bg-amber-500/20 text-amber-200 border border-amber-500/40"
+                    : "text-muted-foreground hover:text-white",
+                )}
               >
-                <option value="">Selecione o cliente...</option>
-                {(data?.wallets ?? []).map((w) => (
-                  <option key={w.clientId} value={w.clientId}>
-                    {w.clientName} — Saldo: {w.balance} YC
-                  </option>
-                ))}
-              </select>
+                Meu Saldo ({data?.userWallet?.balance ?? 0} YC)
+              </button>
+              <button
+                type="button"
+                onClick={() => setRedeemSource("client")}
+                className={cn(
+                  "py-2 rounded-lg text-xs font-semibold transition-all",
+                  redeemSource === "client"
+                    ? "bg-violet-500/20 text-violet-200 border border-violet-500/40"
+                    : "text-muted-foreground hover:text-white",
+                )}
+              >
+                Carteira de Cliente
+              </button>
             </div>
+
+            {redeemSource === "client" && (
+              <div>
+                <label className="text-xs text-muted-foreground block mb-1">Cliente *</label>
+                <select
+                  required
+                  value={redeemClientId}
+                  onChange={(e) => setRedeemClientId(e.target.value)}
+                  className="w-full bg-black/30 border border-white/10 rounded-lg px-3 py-2 text-sm text-white"
+                >
+                  <option value="">Selecione o cliente...</option>
+                  {(data?.wallets ?? []).map((w) => (
+                    <option key={w.clientId} value={w.clientId}>
+                      {w.clientName} — Saldo: {w.balance} YC
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
+
             <div>
               <label className="text-xs text-muted-foreground block mb-1">Quantidade</label>
               <Input
@@ -897,7 +980,11 @@ export default function YukiCoin() {
                 className="bg-black/30 border-white/10"
               />
             </div>
-            <Button type="submit" className="w-full bg-amber-500 hover:bg-amber-600 text-black font-bold" disabled={busy || !redeemClientId}>
+            <Button
+              type="submit"
+              className="w-full bg-amber-500 hover:bg-amber-600 text-black font-bold"
+              disabled={busy || (redeemSource === "client" && !redeemClientId)}
+            >
               {busy ? "Processando..." : `Confirmar Resgate (${(redeemItem?.coinCost || 0) * Math.max(1, parseInt(redeemQty || "1", 10))} YC)`}
             </Button>
           </form>

@@ -1,8 +1,14 @@
 import { Router, type IRouter, type Request, type Response, type NextFunction } from "express";
 import {
   db,
+  usersTable,
+  profileTable,
   clientsTable,
   productsTable,
+  salesTable,
+  shiftsTable,
+  serviceOrdersTable,
+  nfeImportsTable,
   stockMovementsTable,
   cashFlowTable,
   auditLogsTable,
@@ -11,15 +17,56 @@ import {
   yukiCoinWalletsTable,
   yukiCoinTransactionsTable,
   yukiCoinStoreItemsTable,
+  yukiCoinUserWalletsTable,
+  yukiCoinUserMissionsTable,
+  yukiCoinUserTransactionsTable,
   DEFAULT_YUKI_COIN_PACKAGES,
   type YukiCoinPackage,
 } from "@workspace/db";
-import { and, desc, eq, gte, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, sql } from "drizzle-orm";
 import { requireAuth } from "../middlewares/requireAuth";
 
 const router: IRouter = Router();
 
-// Apenas o administrador/dono da conta pode gerenciar a Loja Exclusiva e as regras do Yuki Coin.
+// ── Identificação do Dono/Administrador da Plataforma (Loja Exclusiva do Dono) ──
+let cachedFounderUserId: string | null = null;
+async function getPlatformOwnerUserId(): Promise<string | null> {
+  if (process.env.YUKI_OWNER_USER_ID?.trim()) {
+    return process.env.YUKI_OWNER_USER_ID.trim();
+  }
+  if (cachedFounderUserId) return cachedFounderUserId;
+  const [founder] = await db
+    .select({ id: usersTable.id })
+    .from(usersTable)
+    .orderBy(asc(usersTable.createdAt))
+    .limit(1);
+  if (founder?.id) {
+    cachedFounderUserId = founder.id;
+  }
+  return cachedFounderUserId;
+}
+
+async function isPlatformOwnerUser(user: { id: string; email?: string | null }): Promise<boolean> {
+  const envEmail = process.env.YUKI_OWNER_EMAIL?.trim().toLowerCase();
+  if (envEmail && user.email && user.email.toLowerCase() === envEmail) {
+    return true;
+  }
+  const ownerId = await getPlatformOwnerUserId();
+  return Boolean(ownerId && user.id === ownerId);
+}
+
+async function requirePlatformOwner(req: Request, res: Response, next: NextFunction) {
+  const isOwner = await isPlatformOwnerUser(req.dbUser);
+  if (!isOwner) {
+    res.status(403).json({
+      error: "Acesso restrito: apenas o Dono/Administrador do sistema pode cadastrar, editar ou liberar produtos na Loja Yuki Coin.",
+    });
+    return;
+  }
+  next();
+}
+
+// Apenas o administrador/dono da conta pode gerenciar regras locais do Yuki Coin.
 async function requireStoreAdmin(req: Request, res: Response, next: NextFunction) {
   const [membership] = await db
     .select()
@@ -31,11 +78,265 @@ async function requireStoreAdmin(req: Request, res: Response, next: NextFunction
     .limit(1);
 
   if (membership && membership.role !== "owner" && membership.role !== "admin") {
-    res.status(403).json({ error: "Apenas o administrador (dono) pode gerenciar itens e regras da Loja Yuki Coin." });
+    res.status(403).json({ error: "Apenas o administrador (dono) pode gerenciar regras do Yuki Coin." });
     return;
   }
   next();
 }
+
+// ── Definição de Missões Reais do Usuário (recompensam em Yuki Coins pessoais) ──
+interface MissionDef {
+  key: string;
+  title: string;
+  description: string;
+  icon: string;
+  rewardCoins: number;
+  target: number;
+}
+
+const USER_MISSIONS: MissionDef[] = [
+  {
+    key: "complete_profile",
+    title: "Personalizar seu Perfil",
+    description: "Defina seu nome de exibição no perfil para começar com tudo.",
+    icon: "user",
+    rewardCoins: 30,
+    target: 1,
+  },
+  {
+    key: "first_products",
+    title: "Montar o Estoque Inicial",
+    description: "Cadastre pelo menos 3 produtos no seu catálogo.",
+    icon: "package",
+    rewardCoins: 40,
+    target: 3,
+  },
+  {
+    key: "first_clients",
+    title: "Construir sua Base de Clientes",
+    description: "Cadastre pelo menos 3 clientes no sistema.",
+    icon: "users",
+    rewardCoins: 40,
+    target: 3,
+  },
+  {
+    key: "first_sale",
+    title: "Primeira Venda no Caixa",
+    description: "Finalize sua primeira venda registrada no PDV ou Vendas.",
+    icon: "shopping",
+    rewardCoins: 50,
+    target: 1,
+  },
+  {
+    key: "five_sales",
+    title: "Ritmo de Vendas",
+    description: "Alcance 5 vendas registradas no sistema.",
+    icon: "trophy",
+    rewardCoins: 100,
+    target: 5,
+  },
+  {
+    key: "close_shift",
+    title: "Caixa Fechado Certinho",
+    description: "Conclua o fechamento de pelo menos 1 turno de caixa.",
+    icon: "receipt",
+    rewardCoins: 60,
+    target: 1,
+  },
+  {
+    key: "use_os_or_nfe",
+    title: "Operação Profissional (OS ou NF-e)",
+    description: "Abra uma Ordem de Serviço ou importe um XML de NF-e.",
+    icon: "wrench",
+    rewardCoins: 80,
+    target: 1,
+  },
+];
+
+async function computeUserMissions(userId: string) {
+  const [
+    [profile],
+    [productsCount],
+    [clientsCount],
+    [salesCount],
+    [closedShiftsCount],
+    [osCount],
+    [nfeCount],
+    claimedRows,
+  ] = await Promise.all([
+    db.select().from(profileTable).where(eq(profileTable.userId, userId)).limit(1),
+    db.select({ count: sql<number>`count(*)::int` }).from(productsTable).where(eq(productsTable.userId, userId)),
+    db.select({ count: sql<number>`count(*)::int` }).from(clientsTable).where(eq(clientsTable.userId, userId)),
+    db.select({ count: sql<number>`count(*)::int` }).from(salesTable).where(eq(salesTable.userId, userId)),
+    db.select({ count: sql<number>`count(*)::int` })
+      .from(shiftsTable)
+      .where(and(eq(shiftsTable.userId, userId), eq(shiftsTable.status, "closed"))),
+    db.select({ count: sql<number>`count(*)::int` }).from(serviceOrdersTable).where(eq(serviceOrdersTable.userId, userId)),
+    db.select({ count: sql<number>`count(*)::int` }).from(nfeImportsTable).where(eq(nfeImportsTable.userId, userId)),
+    db.select().from(yukiCoinUserMissionsTable).where(eq(yukiCoinUserMissionsTable.userId, userId)),
+  ]);
+
+  const claimedMap = new Map(claimedRows.map((r) => [r.missionKey, r]));
+  const progressByKey: Record<string, number> = {
+    complete_profile: profile?.displayName && profile.displayName.trim().length > 0 ? 1 : 0,
+    first_products: Number(productsCount?.count ?? 0),
+    first_clients: Number(clientsCount?.count ?? 0),
+    first_sale: Number(salesCount?.count ?? 0),
+    five_sales: Number(salesCount?.count ?? 0),
+    close_shift: Number(closedShiftsCount?.count ?? 0),
+    use_os_or_nfe: Number(osCount?.count ?? 0) + Number(nfeCount?.count ?? 0),
+  };
+
+  return USER_MISSIONS.map((m) => {
+    const rawCurrent = progressByKey[m.key] ?? 0;
+    const current = Math.min(m.target, rawCurrent);
+    const completed = rawCurrent >= m.target;
+    const claimedRow = claimedMap.get(m.key);
+    return {
+      ...m,
+      current,
+      completed,
+      claimed: Boolean(claimedRow),
+      claimedAt: claimedRow?.claimedAt?.toISOString() ?? null,
+    };
+  });
+}
+
+async function getOrCreateUserWallet(userId: string) {
+  const [existing] = await db
+    .select()
+    .from(yukiCoinUserWalletsTable)
+    .where(eq(yukiCoinUserWalletsTable.userId, userId))
+    .limit(1);
+  if (existing) return existing;
+
+  const [created] = await db
+    .insert(yukiCoinUserWalletsTable)
+    .values({ userId, balance: 0, totalEarned: 0, totalSpent: 0 })
+    .onConflictDoNothing()
+    .returning();
+  if (created) return created;
+
+  const [reloaded] = await db
+    .select()
+    .from(yukiCoinUserWalletsTable)
+    .where(eq(yukiCoinUserWalletsTable.userId, userId))
+    .limit(1);
+  return reloaded;
+}
+
+// ── Saldo pessoal + Missões do usuário logado (usado na barra superior e no Perfil) ──
+router.get("/yuki-coin/me", requireAuth, async (req, res) => {
+  const userId = req.dbUser.id;
+  const [wallet, isOwner, missions, recentTransactions] = await Promise.all([
+    getOrCreateUserWallet(userId),
+    isPlatformOwnerUser(req.dbUser),
+    computeUserMissions(userId),
+    db.select()
+      .from(yukiCoinUserTransactionsTable)
+      .where(eq(yukiCoinUserTransactionsTable.userId, userId))
+      .orderBy(desc(yukiCoinUserTransactionsTable.createdAt))
+      .limit(30),
+  ]);
+
+  const unclaimedCount = missions.filter((m) => m.completed && !m.claimed).length;
+
+  res.json({
+    balance: wallet?.balance ?? 0,
+    totalEarned: wallet?.totalEarned ?? 0,
+    totalSpent: wallet?.totalSpent ?? 0,
+    isPlatformOwner: isOwner,
+    unclaimedCount,
+    missions,
+    recentTransactions: recentTransactions.map((t) => ({
+      id: t.id,
+      type: t.type,
+      amount: t.amount,
+      balanceAfter: t.balanceAfter,
+      description: t.description,
+      storeItemId: t.storeItemId,
+      missionKey: t.missionKey,
+      createdAt: t.createdAt.toISOString(),
+    })),
+  });
+});
+
+// ── Resgatar recompensa de missão concluída (idempotente) ──
+router.post("/yuki-coin/missions/:key/claim", requireAuth, async (req, res) => {
+  const userId = req.dbUser.id;
+  const missionKey = String(Array.isArray(req.params.key) ? req.params.key[0] : req.params.key || "").trim();
+  const missions = await computeUserMissions(userId);
+  const mission = missions.find((m) => m.key === missionKey);
+
+  if (!mission) {
+    res.status(404).json({ error: "Missão não encontrada." });
+    return;
+  }
+  if (!mission.completed) {
+    res.status(409).json({ error: `Missão ainda em progresso (${mission.current}/${mission.target}).` });
+    return;
+  }
+  if (mission.claimed) {
+    res.status(409).json({ error: "Recompensa desta missão já foi resgatada." });
+    return;
+  }
+
+  try {
+    const result = await db.transaction(async (tx) => {
+      const [insertedClaim] = await tx
+        .insert(yukiCoinUserMissionsTable)
+        .values({
+          userId,
+          missionKey: mission.key,
+          rewardCoins: mission.rewardCoins,
+        })
+        .onConflictDoNothing()
+        .returning();
+
+      if (!insertedClaim) {
+        throw Object.assign(new Error("Recompensa desta missão já foi resgatada."), { status: 409 });
+      }
+
+      const [wallet] = await tx
+        .insert(yukiCoinUserWalletsTable)
+        .values({
+          userId,
+          balance: mission.rewardCoins,
+          totalEarned: mission.rewardCoins,
+          totalSpent: 0,
+          updatedAt: new Date(),
+        })
+        .onConflictDoUpdate({
+          target: [yukiCoinUserWalletsTable.userId],
+          set: {
+            balance: sql`${yukiCoinUserWalletsTable.balance} + ${mission.rewardCoins}`,
+            totalEarned: sql`${yukiCoinUserWalletsTable.totalEarned} + ${mission.rewardCoins}`,
+            updatedAt: new Date(),
+          },
+        })
+        .returning();
+
+      await tx.insert(yukiCoinUserTransactionsTable).values({
+        userId,
+        type: "mission",
+        amount: mission.rewardCoins,
+        balanceAfter: wallet.balance,
+        description: `Missão concluída: ${mission.title}`,
+        missionKey: mission.key,
+      });
+
+      return {
+        missionKey: mission.key,
+        rewardCoins: mission.rewardCoins,
+        balance: wallet.balance,
+      };
+    });
+
+    res.status(201).json(result);
+  } catch (err: any) {
+    res.status(err?.status || 500).json({ error: err?.message || "Erro ao resgatar recompensa da missão." });
+  }
+});
 
 async function getOrCreateSettings(userId: string) {
   const [existing] = await db
@@ -68,7 +369,16 @@ async function getOrCreateSettings(userId: string) {
 
 router.get("/yuki-coin/overview", requireAuth, async (req, res) => {
   const userId = req.dbUser.id;
-  const [settings, clients, wallets, transactions, storeItems, products] = await Promise.all([
+  const isOwner = await isPlatformOwnerUser(req.dbUser);
+  const ownerId = await getPlatformOwnerUserId();
+
+  const storeItemsQuery = isOwner
+    ? db.select().from(yukiCoinStoreItemsTable).orderBy(desc(yukiCoinStoreItemsTable.createdAt))
+    : db.select().from(yukiCoinStoreItemsTable)
+        .where(eq(yukiCoinStoreItemsTable.active, true))
+        .orderBy(desc(yukiCoinStoreItemsTable.createdAt));
+
+  const [settings, clients, wallets, transactions, storeItems, products, userWallet, userTransactions] = await Promise.all([
     getOrCreateSettings(userId),
     db.select().from(clientsTable).where(eq(clientsTable.userId, userId)),
     db.select().from(yukiCoinWalletsTable).where(eq(yukiCoinWalletsTable.userId, userId)),
@@ -76,10 +386,13 @@ router.get("/yuki-coin/overview", requireAuth, async (req, res) => {
       .where(eq(yukiCoinTransactionsTable.userId, userId))
       .orderBy(desc(yukiCoinTransactionsTable.createdAt))
       .limit(100),
-    db.select().from(yukiCoinStoreItemsTable)
-      .where(eq(yukiCoinStoreItemsTable.userId, userId))
-      .orderBy(desc(yukiCoinStoreItemsTable.createdAt)),
-    db.select().from(productsTable).where(eq(productsTable.userId, userId)),
+    storeItemsQuery,
+    db.select().from(productsTable).where(eq(productsTable.userId, ownerId ?? userId)),
+    getOrCreateUserWallet(userId),
+    db.select().from(yukiCoinUserTransactionsTable)
+      .where(eq(yukiCoinUserTransactionsTable.userId, userId))
+      .orderBy(desc(yukiCoinUserTransactionsTable.createdAt))
+      .limit(50),
   ]);
 
   const walletMap = new Map(wallets.map((w) => [w.clientId, w]));
@@ -141,7 +454,23 @@ router.get("/yuki-coin/overview", requireAuth, async (req, res) => {
   }));
 
   res.json({
-    isAdmin: true,
+    isAdmin: isOwner,
+    isPlatformOwner: isOwner,
+    userWallet: {
+      balance: userWallet?.balance ?? 0,
+      totalEarned: userWallet?.totalEarned ?? 0,
+      totalSpent: userWallet?.totalSpent ?? 0,
+    },
+    userTransactions: userTransactions.map((t) => ({
+      id: t.id,
+      type: t.type,
+      amount: t.amount,
+      balanceAfter: t.balanceAfter,
+      description: t.description,
+      storeItemId: t.storeItemId,
+      missionKey: t.missionKey,
+      createdAt: t.createdAt.toISOString(),
+    })),
     settings: {
       enabled: settings.enabled,
       coinsPerReal: parseFloat(settings.coinsPerReal),
@@ -419,8 +748,8 @@ router.post("/yuki-coin/adjust", requireAuth, requireStoreAdmin, async (req, res
   }
 });
 
-// ── Loja Exclusiva do Dono (CRUD exclusivo do administrador) ──
-router.post("/yuki-coin/store", requireAuth, requireStoreAdmin, async (req, res) => {
+// ── Loja Exclusiva do Dono (CRUD estritamente exclusivo do Dono/Administrador do sistema) ──
+router.post("/yuki-coin/store", requireAuth, requirePlatformOwner, async (req, res) => {
   const { name, description, coinCost, productId, imageUrl, stockLimit, active } = req.body;
   const cost = Math.round(Number(coinCost) || 0);
   if (!name?.trim() || cost < 1) {
@@ -458,7 +787,7 @@ router.post("/yuki-coin/store", requireAuth, requireStoreAdmin, async (req, res)
   res.status(201).json(created);
 });
 
-router.patch("/yuki-coin/store/:id", requireAuth, requireStoreAdmin, async (req, res) => {
+router.patch("/yuki-coin/store/:id", requireAuth, requirePlatformOwner, async (req, res) => {
   const id = parseInt(Array.isArray(req.params.id) ? req.params.id[0] : req.params.id);
   const { name, description, coinCost, productId, imageUrl, stockLimit, active } = req.body;
   const updates: Record<string, any> = { updatedAt: new Date() };
@@ -473,7 +802,7 @@ router.patch("/yuki-coin/store/:id", requireAuth, requireStoreAdmin, async (req,
   const [updated] = await db
     .update(yukiCoinStoreItemsTable)
     .set(updates)
-    .where(and(eq(yukiCoinStoreItemsTable.id, id), eq(yukiCoinStoreItemsTable.userId, req.dbUser.id)))
+    .where(eq(yukiCoinStoreItemsTable.id, id))
     .returning();
   if (!updated) {
     res.status(404).json({ error: "Item não encontrado na Loja Yuki Coin." });
@@ -482,12 +811,123 @@ router.patch("/yuki-coin/store/:id", requireAuth, requireStoreAdmin, async (req,
   res.json(updated);
 });
 
-router.delete("/yuki-coin/store/:id", requireAuth, requireStoreAdmin, async (req, res) => {
+router.delete("/yuki-coin/store/:id", requireAuth, requirePlatformOwner, async (req, res) => {
   const id = parseInt(Array.isArray(req.params.id) ? req.params.id[0] : req.params.id);
   await db
     .delete(yukiCoinStoreItemsTable)
-    .where(and(eq(yukiCoinStoreItemsTable.id, id), eq(yukiCoinStoreItemsTable.userId, req.dbUser.id)));
+    .where(eq(yukiCoinStoreItemsTable.id, id));
   res.json({ success: true });
+});
+
+// ── Resgate pessoal de item da Loja Yuki Coin usando o saldo de Yuki Coins do usuário logado ──
+router.post("/yuki-coin/store/:id/redeem-user", requireAuth, async (req, res) => {
+  const itemId = parseInt(Array.isArray(req.params.id) ? req.params.id[0] : req.params.id);
+  const quantity = Math.max(1, Math.round(Number(req.body?.quantity) || 1));
+  const userId = req.dbUser.id;
+
+  try {
+    const result = await db.transaction(async (tx) => {
+      const [item] = await tx
+        .select()
+        .from(yukiCoinStoreItemsTable)
+        .where(eq(yukiCoinStoreItemsTable.id, itemId))
+        .for("update");
+      if (!item || !item.active) {
+        throw Object.assign(new Error("Item indisponível ou não liberado na Loja Yuki Coin."), { status: 404 });
+      }
+      if (item.stockLimit !== null && item.redeemedCount + quantity > item.stockLimit) {
+        throw Object.assign(new Error("Limite de resgates atingido para este item."), { status: 409 });
+      }
+
+      const totalCost = item.coinCost * quantity;
+      const [wallet] = await tx
+        .select()
+        .from(yukiCoinUserWalletsTable)
+        .where(eq(yukiCoinUserWalletsTable.userId, userId))
+        .for("update");
+
+      if (!wallet || wallet.balance < totalCost) {
+        throw Object.assign(
+          new Error(`Saldo insuficiente. Necessário: ${totalCost} YC · Seu saldo atual: ${wallet?.balance ?? 0} YC.`),
+          { status: 409 },
+        );
+      }
+
+      if (item.productId) {
+        const [prod] = await tx
+          .select()
+          .from(productsTable)
+          .where(and(eq(productsTable.id, item.productId), eq(productsTable.userId, item.userId)))
+          .for("update");
+        if (prod) {
+          const [updatedProd] = await tx
+            .update(productsTable)
+            .set({ stock: sql`${productsTable.stock} - ${quantity}` })
+            .where(and(eq(productsTable.id, prod.id), gte(productsTable.stock, quantity)))
+            .returning();
+          if (!updatedProd) {
+            throw Object.assign(new Error(`Estoque insuficiente para "${prod.name}".`), { status: 409 });
+          }
+          await tx.insert(stockMovementsTable).values({
+            userId: item.userId,
+            productId: prod.id,
+            productName: prod.name,
+            type: "out",
+            quantity,
+            previousStock: prod.stock,
+            newStock: updatedProd.stock,
+            note: `Resgate Loja Yuki Coin por usuário (${totalCost} YC)`,
+          });
+        }
+      }
+
+      const [updatedWallet] = await tx
+        .update(yukiCoinUserWalletsTable)
+        .set({
+          balance: wallet.balance - totalCost,
+          totalSpent: wallet.totalSpent + totalCost,
+          updatedAt: new Date(),
+        })
+        .where(eq(yukiCoinUserWalletsTable.id, wallet.id))
+        .returning();
+
+      await tx
+        .update(yukiCoinStoreItemsTable)
+        .set({ redeemedCount: item.redeemedCount + quantity, updatedAt: new Date() })
+        .where(eq(yukiCoinStoreItemsTable.id, item.id));
+
+      const voucherCode = `YC-${Date.now().toString(36).toUpperCase().slice(-6)}`;
+
+      await tx.insert(yukiCoinUserTransactionsTable).values({
+        userId,
+        type: "redeem",
+        amount: -totalCost,
+        balanceAfter: updatedWallet.balance,
+        description: `Resgate na Loja: ${quantity}x ${item.name} (${voucherCode})`,
+        storeItemId: item.id,
+      });
+
+      await tx.insert(auditLogsTable).values({
+        userId,
+        action: "REDEEM_YUKI_COIN_USER",
+        entity: "yuki_coin_store",
+        entityId: String(item.id),
+        description: `Usuário resgatou ${quantity}x "${item.name}" por ${totalCost} YC (${voucherCode})`,
+      });
+
+      return {
+        voucherCode,
+        totalCost,
+        balanceAfter: updatedWallet.balance,
+        itemName: item.name,
+        stockDeducted: Boolean(item.productId),
+      };
+    });
+
+    res.status(201).json(result);
+  } catch (err: any) {
+    res.status(err?.status || 500).json({ error: err?.message || "Erro ao resgatar item na Loja Yuki Coin." });
+  }
 });
 
 // ── Resgate de item na Loja Yuki Coin (debita moedas + baixa estoque do produto vinculado) ──
