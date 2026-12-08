@@ -60,6 +60,7 @@ import fleetRouter from "./fleet";
 import documentsRouter from "./documents";
 import loyaltyRouter from "./loyalty";
 import storageRouter from "./storage";
+import nfeImportRouter from "./nfe_import";
 
 const router: IRouter = Router();
 
@@ -118,6 +119,7 @@ router.use(checklistsRouter);
 router.use(trainingsRouter);
 router.use(reviewsRouter);
 router.use(contractsRouter);
+router.use(nfeImportRouter);
 router.use(businessGoalsRouter);
 router.use(deliveriesRouter);
 router.use(fleetRouter);

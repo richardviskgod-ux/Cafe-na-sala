@@ -9,9 +9,10 @@ import { useToast } from "@/hooks/use-toast";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import {
   Truck, Plus, Trash2, Pencil, Phone, Mail, Globe, Building2,
-  MapPin, Tag, CreditCard, Search, CheckCircle, XCircle,
+  MapPin, Tag, CreditCard, Search, CheckCircle, XCircle, FileCode2,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { NfeImportDialog } from "@/features/products/NfeImportDialog";
 
 const BASE = import.meta.env.BASE_URL.replace(/\/$/, "");
 async function apiFetch(path: string, opts?: RequestInit) {
@@ -54,6 +55,7 @@ export default function Fornecedores() {
   const [lookupMessage, setLookupMessage] = useState("");
   const [reviewed, setReviewed] = useState(false);
   const [open, setOpen] = useState(false);
+  const [nfeOpen, setNfeOpen] = useState(false);
   const [editing, setEditing] = useState<Supplier | null>(null);
   const [form, setForm] = useState(emptyForm);
   const [search, setSearch] = useState("");
@@ -152,9 +154,14 @@ export default function Fornecedores() {
             </h1>
             <p className="text-muted-foreground text-sm mt-1">Gestão de fornecedores e parceiros comerciais</p>
           </div>
-          <Button onClick={() => setOpen(true)} className="bg-orange-600 hover:bg-orange-700 text-white">
-            <Plus className="w-4 h-4 mr-2" /> Novo Fornecedor
-          </Button>
+          <div className="flex items-center gap-2 flex-wrap">
+            <Button variant="outline" onClick={() => setNfeOpen(true)} className="border-violet-500/30 text-violet-200 hover:bg-violet-500/15">
+              <FileCode2 className="w-4 h-4 mr-2" /> Importar XML (NF-e)
+            </Button>
+            <Button onClick={() => setOpen(true)} className="bg-orange-600 hover:bg-orange-700 text-white">
+              <Plus className="w-4 h-4 mr-2" /> Novo Fornecedor
+            </Button>
+          </div>
         </div>
 
         {/* Stats */}
@@ -325,6 +332,7 @@ export default function Fornecedores() {
           </div>
         </DialogContent>
       </Dialog>
+      <NfeImportDialog open={nfeOpen} onOpenChange={setNfeOpen} />
     </DashboardLayout>
   );
 }

@@ -1,5 +1,6 @@
 import { customFetch } from "@workspace/api-client-react";
 import { useState, useMemo, useRef, useEffect } from "react";
+import { useLocation, useSearch } from "wouter";
 import { DashboardLayout } from "./DashboardLayout";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -11,7 +12,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   ShoppingCart, Plus, Minus, Trash2, Search, Banknote, CreditCard,
   Smartphone, Printer, X, Check, QrCode, AlertCircle, Loader2, Zap, Tag, ChevronDown, Share2,
-  ScanBarcode, Scale, Volume2, VolumeX, Keyboard,
+  ScanBarcode, Scale, Volume2, VolumeX, Keyboard, Wrench,
 } from "lucide-react";
 import { formatCurrency } from "@/lib/utils";
 import { cn } from "@/lib/utils";
@@ -188,6 +189,27 @@ export default function PDV() {
   const { guard } = useConfigGuard();
   const queryClient = useQueryClient();
 
+  const [, setLocation] = useLocation();
+  const searchParams = new URLSearchParams(useSearch());
+  const orderIdParam = searchParams.get("orderId");
+  const parsedOrderId = orderIdParam ? Number(orderIdParam) : null;
+  const activeOrderId = parsedOrderId && Number.isSafeInteger(parsedOrderId) && parsedOrderId > 0 ? parsedOrderId : null;
+
+  const { data: activeOrder } = useQuery<any>({
+    queryKey: ["pdv-order", activeOrderId],
+    queryFn: () => apiFetch(`/api/orders/${activeOrderId}`),
+    enabled: Boolean(activeOrderId),
+    retry: false,
+  });
+
+  useEffect(() => {
+    if (activeOrder) {
+      if (activeOrder.clientId) setClientId(activeOrder.clientId);
+      if (activeOrder.clientName) setClientName(activeOrder.clientName);
+      setMobileTab("carrinho");
+    }
+  }, [activeOrder]);
+
   const { data: products = [] } = useListProducts();
   const { data: clients = [] } = useQuery<any[]>({ queryKey: ["clients"], queryFn: () => apiFetch("/api/clients") });
   const { data: settings } = useQuery<any>({ queryKey: ["settings"], queryFn: () => apiFetch("/api/settings"), retry: false });
@@ -205,7 +227,9 @@ export default function PDV() {
     ).slice(0, fastMode ? 12 : 30);
   }, [products, search, fastMode]);
 
-  const subtotal = cart.reduce((a, i) => a + (i.customTotal ?? i.price * i.quantity), 0);
+  const subtotal = activeOrder
+    ? Number(activeOrder.grandTotal || 0)
+    : cart.reduce((a, i) => a + (i.customTotal ?? i.price * i.quantity), 0);
   const discountAmt = parseFloat(discount) || 0;
   const total = Math.max(0, subtotal - discountAmt);
   const change = payMethod === "dinheiro" && cashReceived ? Math.max(0, parseFloat(cashReceived) - total) : 0;
@@ -398,6 +422,26 @@ export default function PDV() {
     let completed = false;
     setIsSaving(true);
     try {
+      if (activeOrder) {
+        await apiPost(`/api/orders/${activeOrder.id}/checkout`, {
+          paymentMethod: payMethod,
+          discount: discountAmt,
+        });
+        completed = true;
+        queryClient.invalidateQueries();
+        setSuccess(true);
+        setPixModal(INITIAL_PIX);
+        setCardModal(INITIAL_CARD);
+        toast({ title: `OS #${String(activeOrder.id).padStart(4, "0")} cobrada com sucesso!` });
+        setTimeout(() => {
+          setSuccess(false);
+          clearCart();
+          savingSale.current = false;
+          setLocation("/pdv");
+        }, 2000);
+        return;
+      }
+
       const body = {
         items: cart.map(item => ({
           productId: item.productId,
@@ -624,7 +668,7 @@ ${change > 0 ? `<div style="display:flex;justify-content:space-between;"><span>T
         setPayMethod("debito");
       } else if (e.key === "F10") {
         e.preventDefault();
-        if (cart.length > 0 && !isSaving && !success) {
+        if ((cart.length > 0 || activeOrder) && !isSaving && !success) {
           finalizeSale();
         }
       } else if (e.key === "Escape") {
@@ -1166,6 +1210,47 @@ ${change > 0 ? `<div style="display:flex;justify-content:space-between;"><span>T
 
           <Card className="bg-black/20 border-white/5 flex-1 flex flex-col min-h-0">
             <CardContent className="p-3 flex flex-col h-full">
+              {activeOrder ? (
+                <div className="space-y-3 flex-1 flex flex-col">
+                  <div className="flex items-center justify-between gap-2 pb-2 border-b border-white/10">
+                    <div className="flex items-center gap-1.5 min-w-0">
+                      <Wrench className="w-4 h-4 text-violet-400 shrink-0" />
+                      <p className="text-xs font-bold text-white truncate">
+                        Cobrança OS #{String(activeOrder.id).padStart(4, "0")}
+                      </p>
+                    </div>
+                    <Button size="sm" variant="ghost" className="h-6 text-xs text-muted-foreground hover:text-red-400 px-2" onClick={() => setLocation("/pdv")}>
+                      <X className="w-3 h-3 mr-1" /> Sair da OS
+                    </Button>
+                  </div>
+                  <div className="rounded-xl bg-violet-500/10 border border-violet-500/25 p-2.5 space-y-1 text-xs">
+                    <p className="font-semibold text-white">{activeOrder.clientName}</p>
+                    <p className="text-violet-200/80">{activeOrder.vehicleLabel || activeOrder.device}</p>
+                    {activeOrder.pdvPaidAt && (
+                      <p className="text-amber-300 font-semibold mt-1">Esta OS já foi cobrada no PDV.</p>
+                    )}
+                  </div>
+                  <div className="flex-1 overflow-y-auto space-y-1.5 text-xs">
+                    <div className="flex items-center justify-between p-2 rounded-lg bg-white/5">
+                      <div>
+                        <p className="text-white font-medium">Mão de obra / Serviço</p>
+                        <p className="text-[11px] text-muted-foreground">{activeOrder.service || activeOrder.problem}</p>
+                      </div>
+                      <span className="font-bold text-white">{formatCurrency(Number(activeOrder.price || 0))}</span>
+                    </div>
+                    {(activeOrder.parts || []).map((part: any) => (
+                      <div key={part.id} className="flex items-center justify-between p-2 rounded-lg bg-white/5">
+                        <div className="min-w-0 pr-2">
+                          <p className="text-white font-medium truncate">{part.productName}</p>
+                          <p className="text-[10px] text-emerald-300">{part.quantity}x {formatCurrency(part.unitPrice)} · peça reservada</p>
+                        </div>
+                        <span className="font-bold text-white shrink-0">{formatCurrency(part.subtotal)}</span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              ) : (
+                <>
               <div className="flex items-center justify-between mb-2">
                 <p className="text-xs font-semibold text-white">Carrinho ({cart.length} item(s))</p>
                 {cart.length > 0 && (
@@ -1207,6 +1292,8 @@ ${change > 0 ? `<div style="display:flex;justify-content:space-between;"><span>T
                   );
                 })}
               </div>
+                </>
+              )}
             </CardContent>
           </Card>
 
@@ -1343,12 +1430,12 @@ ${change > 0 ? `<div style="display:flex;justify-content:space-between;"><span>T
                   <Printer className="w-3.5 h-3.5 mr-1" /> Imprimir
                 </Button>
                 <Button className={cn("text-xs font-bold", success ? "bg-emerald-600" : "bg-emerald-600 hover:bg-emerald-700")}
-                  disabled={cart.length === 0 || isSaving || success} onClick={finalizeSale}>
-                  {success ? <><Check className="w-3.5 h-3.5 mr-1" /> Venda OK!</>
+                  disabled={(!activeOrder && cart.length === 0) || Boolean(activeOrder?.pdvPaidAt) || isSaving || success} onClick={finalizeSale}>
+                  {success ? <><Check className="w-3.5 h-3.5 mr-1" /> {activeOrder ? "OS Paga!" : "Venda OK!"}</>
                     : isSaving ? "Processando..."
                     : payMethod === "pix" ? <><QrCode className="w-3.5 h-3.5 mr-1" /> Gerar QR PIX</>
                     : isCardMethod ? <><CreditCard className="w-3.5 h-3.5 mr-1" /> Cobrar no Cartão</>
-                    : "Finalizar Venda"}
+                    : activeOrder ? "Cobrar OS" : "Finalizar Venda"}
                 </Button>
               </div>
             </CardContent>

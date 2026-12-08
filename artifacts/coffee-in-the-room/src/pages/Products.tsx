@@ -1,7 +1,7 @@
 import { customFetch } from "@workspace/api-client-react";
 import { useState, useMemo, useRef, useEffect } from "react";
 import { useSearch } from "wouter";
-import { Plus, Package, Trash2, Zap, Pencil, FileText, AlertTriangle, TrendingUp, Search, Printer, Share2, SlidersHorizontal } from "lucide-react";
+import { Plus, Package, Trash2, Zap, Pencil, FileText, AlertTriangle, TrendingUp, Search, Printer, Share2, SlidersHorizontal, FileCode2 } from "lucide-react";
 import { useQueryClient, useMutation } from "@tanstack/react-query";
 import { DashboardLayout } from "./DashboardLayout";
 import { Button } from "@/components/ui/button";
@@ -17,6 +17,7 @@ import { ProductDetailsDrawer } from "@/features/products/ProductDetailsDrawer";
 import { CardGallery } from "@/features/products/CardGallery";
 import { printProduct } from "@/features/products/printProduct";
 import { ShareProductDialog } from "@/features/products/ShareProductDialog";
+import { NfeImportDialog } from "@/features/products/NfeImportDialog";
 
 export default function Products() {
   const searchParams = new URLSearchParams(useSearch());
@@ -28,6 +29,7 @@ export default function Products() {
   const [editingProduct, setEditingProduct] = useState<ProductRow | null>(null);
   const [detailsProductId, setDetailsProductId] = useState<number | null>(null);
   const [sharingProduct, setSharingProduct] = useState<number | null>(null);
+  const [nfeOpen, setNfeOpen] = useState(false);
   const [search, setSearch] = useState(scannedSerial);
   const [filterStatus, setFilterStatus] = useState<"all" | "low" | "out">("all");
   const [printingId, setPrintingId] = useState<number | null>(null);
@@ -146,10 +148,13 @@ tr:last-child td{border-bottom:2px solid #6d28d9;}
             <p className="text-muted-foreground text-sm">Gerencie catálogo, estoque, movimentações e histórico de preços</p>
           </div>
           <div className="grid grid-cols-2 gap-2 sm:flex">
+            <Button variant="outline" className="min-w-0 px-2 sm:px-4 text-xs sm:text-sm border-violet-500/30 text-violet-200 hover:bg-violet-500/15" onClick={() => setNfeOpen(true)}>
+              <FileCode2 className="w-4 h-4 mr-2" /> Importar XML (NF-e)
+            </Button>
             <Button variant="outline" className="min-w-0 px-2 sm:px-4 text-xs sm:text-sm border-white/10 text-muted-foreground hover:text-white" onClick={printCardapio}>
               <FileText className="w-4 h-4 mr-2" /> Catálogo PDF
             </Button>
-            <Button onClick={openAdd} className="min-w-0 px-2 sm:px-4 text-xs sm:text-sm bg-violet-600 hover:bg-violet-500">
+            <Button onClick={openAdd} className="min-w-0 px-2 sm:px-4 text-xs sm:text-sm bg-violet-600 hover:bg-violet-500 col-span-2 sm:col-span-1">
               <Plus className="w-4 h-4 mr-2" /> Novo Produto
             </Button>
           </div>
@@ -308,6 +313,7 @@ tr:last-child td{border-bottom:2px solid #6d28d9;}
         onPrint={(id) => handlePrint(id)}
         onShare={(id) => setSharingProduct(id)}
       />
+      <NfeImportDialog open={nfeOpen} onOpenChange={setNfeOpen} />
     </DashboardLayout>
   );
 }
