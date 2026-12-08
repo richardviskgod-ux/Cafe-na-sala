@@ -345,7 +345,7 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
 
   return (
     <div
-      className="min-h-screen bg-background text-foreground flex flex-col md:flex-row md:items-start"
+      className="min-h-screen bg-background text-foreground flex flex-col md:flex-row"
       translate="no"
       style={wallpaper ? { backgroundImage: `url(${wallpaper})`, backgroundSize: "cover", backgroundPosition: "center", backgroundAttachment: "fixed" } : undefined}
     >
@@ -353,7 +353,7 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
       <input ref={wallpaperInputRef} type="file" accept="image/*" className="hidden" onChange={handleWallpaperPick} />
       {/* Sidebar */}
       <aside className={cn(
-        "shrink-0 w-full md:sticky md:top-0 md:h-screen md:overflow-y-auto border-b md:border-b-0 md:border-r border-white/10 bg-black/20 backdrop-blur-xl flex flex-col z-20 transition-all duration-300",
+        "shrink-0 border-b md:border-b-0 md:border-r border-white/10 bg-black/20 backdrop-blur-xl flex flex-col z-20 transition-all duration-300",
         navCollapsed ? "md:w-[68px]" : "md:w-64"
       )}>
         {/* Logo + toggle */}
@@ -904,7 +904,7 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
       </aside>
 
       {/* Main content */}
-      <main className="flex-1 min-w-0 min-h-screen relative z-10">
+      <main className="flex-1 overflow-y-auto relative z-10 min-h-screen">
         {/* Top bar with quick search and alerts bell */}
         <div className="sticky top-0 z-30 flex justify-between md:justify-end items-center gap-3 px-4 md:px-8 py-2 bg-background/80 backdrop-blur-sm border-b border-white/5">
           <button
