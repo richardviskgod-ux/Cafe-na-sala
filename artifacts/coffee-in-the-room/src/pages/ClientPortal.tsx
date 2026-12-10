@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { CoffeeScene } from "@/components/CoffeeScene";
+import { YukiBrandLogo } from "@/components/YukiBrandLogo";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -49,8 +49,10 @@ export default function ClientPortal() {
         transition={{ duration: 0.8, ease: "easeOut" }}
         className="relative z-10 w-full max-w-md"
       >
-        <div className="bg-black/30 backdrop-blur-2xl border border-white/10 rounded-3xl p-8 shadow-2xl">
-          <CoffeeScene />
+        <div className="bg-black/40 backdrop-blur-2xl border border-purple-500/25 rounded-3xl p-8 shadow-2xl">
+          <div className="flex justify-center mb-6">
+            <YukiBrandLogo size="md" subtitle="Área do Cliente" />
+          </div>
 
           <AnimatePresence mode="wait">
             {!client ? (

@@ -9,6 +9,7 @@ import { customFetch, ApiError } from "@workspace/api-client-react";
 import { useLocation } from "wouter";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
+import { YukiBrandLogo } from "@/components/YukiBrandLogo";
 
 import Login from "./pages/Login";
 import ClientPortal from "./pages/ClientPortal";
@@ -126,7 +127,7 @@ const clerkAppearance = {
   options: {
     logoPlacement: "inside" as const,
     logoLinkUrl: basePath || "/",
-    logoImageUrl: `${window.location.origin}${basePath}/logo.svg`,
+    logoImageUrl: `${window.location.origin}${basePath}/app-icon-192.png`,
   },
   variables: {
     colorPrimary: "#9947eb", colorForeground: "#f4effa",
@@ -156,14 +157,20 @@ const clerkAppearance = {
 };
 
 function SignInPage() {
-  return <div className="min-h-screen flex items-center justify-center bg-background p-4">
-    <SignIn routing="path" path={`${basePath}/sign-in`} signUpUrl={`${basePath}/sign-up`} />
-  </div>;
+  return (
+    <div className="min-h-screen flex flex-col items-center justify-center gap-6 bg-[#07020f] p-4">
+      <YukiBrandLogo size="md" subtitle="Acesso ao sistema" />
+      <SignIn routing="path" path={`${basePath}/sign-in`} signUpUrl={`${basePath}/sign-up`} />
+    </div>
+  );
 }
 function SignUpPage() {
-  return <div className="min-h-screen flex items-center justify-center bg-background p-4">
-    <SignUp routing="path" path={`${basePath}/sign-up`} signInUrl={`${basePath}/sign-in`} />
-  </div>;
+  return (
+    <div className="min-h-screen flex flex-col items-center justify-center gap-6 bg-[#07020f] p-4">
+      <YukiBrandLogo size="md" subtitle="Criar conta" />
+      <SignUp routing="path" path={`${basePath}/sign-up`} signInUrl={`${basePath}/sign-in`} />
+    </div>
+  );
 }
 
 function ClerkQueryClientCacheInvalidator() {

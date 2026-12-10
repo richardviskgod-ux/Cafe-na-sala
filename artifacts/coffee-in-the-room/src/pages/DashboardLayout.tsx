@@ -17,6 +17,7 @@ import { FeedbackModal } from "@/components/FeedbackButton";
 import { AlertsBell } from "@/components/AlertsBell";
 import { QuickSearchPalette } from "@/components/QuickSearchPalette";
 import { FloatingWindow } from "@/components/FloatingWindow";
+import { YukiBrandLogo } from "@/components/YukiBrandLogo";
 import { ModalPortal } from "@/components/ui/modal-portal";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useUser, useClerk } from "@clerk/react";
@@ -345,7 +346,7 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
     const matched = allRoutes.find((r) => location === r.href || location.startsWith(`${r.href}/`));
     const matchedGroup = navGroups.find((g) => g.items.some((i) => location === i.href || location.startsWith(`${i.href}/`)));
     return {
-      title: matched?.name ?? "Yuki Sistema",
+      title: matched?.name ?? "Yuki Tecnologia",
       subtitle: matchedGroup?.label,
       icon: matched?.icon ?? Sparkles,
     };
@@ -420,15 +421,9 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
             <Link
               href="/dashboard"
               onClick={() => setWindowState("open")}
-              className="flex items-center gap-2 pr-2 sm:pr-3 mr-1 border-r border-white/10 shrink-0 group"
+              className="flex items-center pr-2 sm:pr-3 mr-1 border-r border-white/10 shrink-0 group"
             >
-              <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-primary to-accent flex items-center justify-center shadow-md shadow-primary/30 shrink-0">
-                <Sparkles className="w-4 h-4 text-white" />
-              </div>
-              <div className="hidden xl:block leading-tight">
-                <span className="font-display font-bold text-sm text-white block">Yuki Sistema</span>
-                <span className="text-[10px] text-violet-300/70 block">Gestão Inteligente</span>
-              </div>
+              <YukiBrandLogo size="sm" subtitle="Gestão Inteligente" hideTextBelowXl />
             </Link>
 
             {/* Fila horizontal das abas principais com dropdown automático no hover */}
