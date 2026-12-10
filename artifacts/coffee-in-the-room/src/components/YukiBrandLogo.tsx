@@ -10,17 +10,17 @@ interface YukiBrandLogoProps {
 
 const SIZE_MAP = {
   sm: {
-    box: "h-8 w-10 sm:h-9 sm:w-11 rounded-xl",
+    box: "w-9 h-9 sm:w-10 sm:h-10 rounded-xl",
     title: "text-sm",
     sub: "text-[10px]",
   },
   md: {
-    box: "h-11 w-14 sm:h-12 sm:w-14 rounded-xl",
+    box: "w-12 h-12 sm:w-14 sm:h-14 rounded-xl",
     title: "text-base",
     sub: "text-xs",
   },
   lg: {
-    box: "h-16 w-20 sm:h-20 sm:w-24 rounded-2xl",
+    box: "w-20 h-20 sm:w-24 sm:h-24 rounded-2xl",
     title: "text-xl sm:text-2xl",
     sub: "text-xs sm:text-sm",
   },
@@ -34,13 +34,13 @@ export function YukiBrandLogo({
   hideTextBelowXl = false,
 }: YukiBrandLogoProps) {
   const s = SIZE_MAP[size];
-  const logoSrc = `${import.meta.env.BASE_URL}yuki-tecnologia-logo.jpeg`;
+  const logoSrc = `${import.meta.env.BASE_URL}yuki-tecnologia-logo.png`;
 
   return (
     <div className={cn("flex items-center gap-2.5 shrink-0", className)}>
       <div
         className={cn(
-          "bg-[#05020a] border border-purple-500/45 shadow-md shadow-purple-600/25 overflow-hidden flex items-center justify-center shrink-0 p-0.5",
+          "bg-black border border-purple-500/50 shadow-md shadow-purple-600/30 overflow-hidden flex items-center justify-center shrink-0",
           s.box,
         )}
       >

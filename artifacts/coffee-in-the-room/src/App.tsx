@@ -127,7 +127,7 @@ const clerkAppearance = {
   options: {
     logoPlacement: "inside" as const,
     logoLinkUrl: basePath || "/",
-    logoImageUrl: `${window.location.origin}${basePath}/app-icon-192.png`,
+    logoImageUrl: `${window.location.origin}${basePath}/app-icon-192.png?v=2`,
   },
   variables: {
     colorPrimary: "#9947eb", colorForeground: "#f4effa",
