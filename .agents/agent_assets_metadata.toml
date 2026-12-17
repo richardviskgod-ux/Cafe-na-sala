@@ -47,3 +47,17 @@ mtime_ms = 1792679661606
 storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:907da284-fd3b-470a-b669-6cc93e70f153/15a21daf-9bca-45b3-a4c3-a61319e5759d/89ff8583-bb31-4eb8-a7ec-be107dfec6a2"
 storage_version_token = "1792679699123404"
 content_type = "text/markdown"
+
+[[outputs]]
+id = "Q0J9JYAmp-G4W1cc5RngY"
+uri = "file://generated-artifacts/preview-domain-merge/preview-production-merge.zip"
+type = "unspecified"
+title = "Pacote de mesclagem Preview → produção"
+description = "ZIP com SQL seletivo, instruções e consultas de verificação. Contém dados comerciais de todas as contas; a produção não foi alterada."
+logical_id = "37173155-dbfc-4db2-8840-604805df8746"
+content_hash = "sha256:9f206c971602e189043f67216703af948f5560d6e2b6d16ba335c8ce1ff99248"
+size = 195254
+mtime_ms = 1797526129414
+storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:907da284-fd3b-470a-b669-6cc93e70f153/37173155-dbfc-4db2-8840-604805df8746/c46a9fe1-51cf-4ff3-90a1-2bd76964ba68"
+storage_version_token = "1797526195926195"
+content_type = "application/octet-stream"
