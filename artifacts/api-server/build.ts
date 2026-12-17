@@ -9,6 +9,8 @@ const __dirname = path.dirname(__filename);
 // server deps to bundle to reduce openat(2) syscalls
 // which helps cold start times without risking some
 // packages that are not bundle compatible
+// Keep Zod external: generated schemas import "zod" while server code imports
+// "zod/v4"; bundling both entry points crashes API startup.
 const allowlist = [
   "@google/generative-ai",
   "axios",
@@ -33,7 +35,6 @@ const allowlist = [
   "uuid",
   "ws",
   "xlsx",
-  "zod",
   "zod-validation-error",
 ];
 
