@@ -8,7 +8,8 @@
     "build": "tsx ./build.ts",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test:financial": "tsx --test src/lib/financial-operations.test.ts",
-    "test:traceability": "tsx --test src/lib/traceability.test.ts"
+    "test:traceability": "tsx --test src/lib/traceability.test.ts",
+    "validate:startup": "pnpm run build && node ./scripts/validate-startup.cjs"
   },
   "dependencies": {
     "@clerk/express": "^2.1.110",
