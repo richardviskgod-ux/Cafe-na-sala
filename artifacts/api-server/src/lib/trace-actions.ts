@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { db, traceRequestsTable, traceMembershipsTable } from "@workspace/db";
 import { and, eq, sql } from "drizzle-orm";
-import { z } from "zod/v4";
+import { z } from "zod";
 import { type TraceContext, type TraceRole, TraceError } from "./trace-context";
 import { catalogAction } from "./trace-catalog";
 import { receiveUnits } from "./trace-stock";

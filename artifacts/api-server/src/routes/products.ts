@@ -4,7 +4,7 @@ import { db, productsTable, tracePartsTable } from "@workspace/db";
 import { quickSale } from "../lib/financial-operations";
 import { financialHandler, financialId } from "../lib/financial-http";
 import { and, eq } from "drizzle-orm";
-import { ZodError } from "zod/v4";
+import { ZodError } from "zod";
 import { ProductError, readProducts, readProductPhotos, saveCatalogProduct } from "../lib/product-catalog";
 import {
   CreateProductBody,

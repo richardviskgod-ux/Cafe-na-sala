@@ -1,6 +1,6 @@
 import { db, traceMembershipsTable, type User } from "@workspace/db";
 import { and, eq } from "drizzle-orm";
-import { z } from "zod/v4";
+import { z } from "zod";
 
 export type TraceTx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 export type TraceRole = "owner" | "manager" | "technician" | "viewer";

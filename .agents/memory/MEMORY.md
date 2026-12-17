@@ -2,7 +2,7 @@
 - [Product label links](product-label-links.md) — QR labels remain private and tied to the database environment used when printing; internal Code 128 is not GTIN.
 - [Drizzle correlations](drizzle-correlations.md) — single-table projections can strip column qualifiers inside correlated subqueries; test against multiple distinct entities.
 - [Automotive traceability rules](parts-traceability-policy.md) — physical units, automotive installation context, privileged releases and declared-only compliance.
-- [OpenAPI module boundaries](openapi-module-boundaries.md) — external schema references work; external parameterized Path Item references fail in this generator.
+- [OpenAPI module boundaries](openapi-module-boundaries.md) — allow known schema refs explicitly; generated Zod imports use the package root even when v4 generation is selected.
 - [Account ownership continuity](account-ownership.md) — reconnect verified identities without replacing the local account ID or losing ownership of existing business data.
 - [Optional Aurora onboarding](optional-onboarding.md) — core business access must not depend on an AI response or a minimum number of onboarding messages.
 - [Preview process continuity](preview-processes.md) — after merged startup changes, a stale web process can keep the routed port while a new process starts elsewhere.

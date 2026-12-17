@@ -1,7 +1,7 @@
 import { Router } from "express";
 import { db, settingsTable, productsTable, ordersTable } from "@workspace/db";
 import { eq, desc } from "drizzle-orm";
-import { z } from "zod/v4";
+import { z } from "zod";
 import { openai } from "@workspace/integrations-openai-ai-server";
 import { requireAuth } from "../middlewares/requireAuth";
 import { getWhatsAppStatus, listWhatsAppPhoneNumbers, sendWhatsAppMessage } from "../lib/whatsapp";

@@ -2,7 +2,7 @@ import { requireAuth } from "../middlewares/requireAuth";
 import { Router, type IRouter } from "express";
 import { db, stockMovementsTable, productsTable, tracePartsTable, auditLogsTable } from "@workspace/db";
 import { eq, and, desc, sql } from "drizzle-orm";
-import { z } from "zod/v4";
+import { z } from "zod";
 import { FinancialError, lockOwner } from "../lib/financial-operations";
 import { financialHandler } from "../lib/financial-http";
 

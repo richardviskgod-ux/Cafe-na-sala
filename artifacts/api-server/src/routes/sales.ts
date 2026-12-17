@@ -6,7 +6,7 @@ import { CreateSaleBody } from "@workspace/api-zod";
 import { cancelSale, recordSale } from "../lib/financial-operations";
 import { financialHandler, financialId } from "../lib/financial-http";
 import { checkout } from "../lib/checkout";
-import { z } from "zod/v4";
+import { z } from "zod";
 
 const router: IRouter = Router();
 const checkoutSchema = z.object({

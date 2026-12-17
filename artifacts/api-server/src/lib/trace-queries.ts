@@ -1,5 +1,5 @@
 import { and, or, eq, desc, ilike, sql, inArray, type SQL } from "drizzle-orm";
-import { z } from "zod/v4";
+import { z } from "zod";
 import {
   db, traceUnitsTable as u, tracePartsTable as p, traceLotsTable as l,
   traceInvoicesTable as inv, traceVehiclesTable as v, traceEventsTable as e,

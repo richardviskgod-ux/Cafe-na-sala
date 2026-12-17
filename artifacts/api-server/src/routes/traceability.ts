@@ -1,5 +1,5 @@
 import { Router, type RequestHandler, type Request, type Response } from "express";
-import { ZodError, z } from "zod/v4";
+import { ZodError, z } from "zod";
 import { requireAuth } from "../middlewares/requireAuth";
 import { traceContext, TraceError } from "../lib/trace-context";
 import { performTraceAction } from "../lib/trace-actions";

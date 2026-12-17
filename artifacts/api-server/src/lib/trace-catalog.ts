@@ -3,7 +3,7 @@ import {
   documentsTable, traceVehiclesTable, clientsTable, traceMembershipsTable, usersTable, priceHistoryTable,
 } from "@workspace/db";
 import { and, eq, or, sql } from "drizzle-orm";
-import { z } from "zod/v4";
+import { z } from "zod";
 import { type TraceContext, type TraceTx, TraceError, permit, partBody, idValue, optionalText, amount, day, traceEvent } from "./trace-context";
 
 export async function catalogAction(tx: TraceTx, ctx: TraceContext, action: string, payload: unknown) {

@@ -1,6 +1,6 @@
 import { pgTable, serial, integer, text, doublePrecision, index, uniqueIndex } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
-import { z } from "zod/v4";
+import { z } from "zod";
 import { productsTable } from "./products";
 
 export const productImagesTable = pgTable("product_images", {

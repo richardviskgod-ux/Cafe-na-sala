@@ -2,7 +2,7 @@ import { requireAuth } from "../middlewares/requireAuth";
 import { Router, type IRouter } from "express";
 import { db, returnsTable } from "@workspace/db";
 import { eq, and, desc } from "drizzle-orm";
-import { z } from "zod/v4";
+import { z } from "zod";
 import { financialHandler } from "../lib/financial-http";
 import { returnSale } from "../lib/sale-returns";
 
